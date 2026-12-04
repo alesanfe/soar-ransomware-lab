@@ -16,7 +16,7 @@ dependencies = [
     # PERF: C-extensions for the ASGI server — uvloop (libuv event loop,
     # no Windows wheels → platform marker) + httptools (llhttp parser).
     # uvicorn --loop auto selects uvloop automatically when installed.
-    "uvloop>=0.19,<0.22; sys_platform != 'win32'",
+    "uvloop>=0.19,<0.24; sys_platform != 'win32'",
     "httptools>=0.6,<0.7",
     # WEB-LOGS-003: WebSocket backend for uvicorn — without it /ws/logs
     # upgrades fall through to HTTP routing and 404 (tested via TestClient
