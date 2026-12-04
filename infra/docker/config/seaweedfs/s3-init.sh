@@ -16,7 +16,7 @@ run_weed() {
   out=$(echo "$1" | weed shell -master=s3:9333 2>&1) && WEED_RC=0 || WEED_RC=$?
 }
 
-for b in loki tempo; do
+for b in loki tempo backups; do
   run_weed "s3.bucket.create -name $b"
   case "$out" in
     *"already exists"* | *"create bucket"* | *Created*) : ;;

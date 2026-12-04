@@ -124,6 +124,65 @@ groups:
         maxDataPoints: 43200
         refId: B
         type: classic_conditions
+  - uid: soar_secret_age_exceeded
+    title: Secret rotation age exceeded
+    condition: B
+    for: 1h
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cert-renewer
+      team: soar-ops
+    annotations:
+      summary: A secret is older than SECRET_MAX_AGE_DAYS — run make rotate-secrets.
+      runbook: docs/20-observability-runbooks.md#RB-04
+    data:
+    - refId: A
+      datasourceUid: loki
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      model:
+        datasource:
+          type: loki
+          uid: loki
+        editorMode: code
+        expr: sum(count_over_time({compose_service="cert-renewer"} |= "SECRET_AGE_ALERT"
+          [24h]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        queryType: instant
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      model:
+        conditions:
+        - evaluator:
+            params:
+            - 0
+            type: gt
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            params: []
+            type: last
+          type: query
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: B
+        type: classic_conditions
   - uid: soar_workflow_failure_rate
     title: Elevated workflow failure rate (Elasticsearch)
     condition: B
@@ -1846,6 +1905,190 @@ groups:
         datasource:
           type: __expr__
         editorMode: code
+        expression: A
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: B
+        type: classic_conditions
+- orgId: 1
+  name: soar-edge-nginx
+  folder: SOAR Alerts
+  interval: 1m
+  rules:
+  - uid: edge_nginx_exporter_down
+    title: Edge nginx exporter unreachable
+    condition: B
+    for: 3m
+    noDataState: Alerting
+    execErrState: Error
+    labels:
+      severity: critical
+      source: prometheus
+      component: edge-nginx
+      team: soar-ops
+    annotations:
+      summary: nginx-exporter target down — the public edge may be dead or unscrapable.
+      runbook: docs/20-observability-runbooks.md
+    data:
+    - refId: A
+      datasourceUid: prometheus
+      relativeTimeRange:
+        from: 300
+        to: 0
+      model:
+        datasource:
+          type: prometheus
+          uid: prometheus
+        editorMode: code
+        expr: up{service="nginx"}
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 300
+        to: 0
+      model:
+        conditions:
+        - evaluator:
+            params:
+            - 1
+            type: lt
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            params: []
+            type: last
+          type: query
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: B
+        type: classic_conditions
+  - uid: edge_nginx_waiting_saturation
+    title: Edge nginx idle-connection saturation
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      source: prometheus
+      component: edge-nginx
+      team: soar-ops
+    annotations:
+      summary: nginx_connections_waiting > 1000 sustained — slowloris-style pile-up or
+        keepalive starvation.
+      runbook: docs/20-observability-runbooks.md
+    data:
+    - refId: A
+      datasourceUid: prometheus
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource:
+          type: prometheus
+          uid: prometheus
+        editorMode: code
+        expr: nginx_connections_waiting
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        conditions:
+        - evaluator:
+            params:
+            - 1000
+            type: gt
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            params: []
+            type: last
+          type: query
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: B
+        type: classic_conditions
+  - uid: edge_nginx_requests_drop
+    title: Edge nginx request throughput collapse
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      source: prometheus
+      component: edge-nginx
+      team: soar-ops
+    annotations:
+      summary: Handled-connections rate ~0 for 10m while the exporter is up — edge wedged
+        or upstreams unreachable.
+      runbook: docs/20-observability-runbooks.md
+    data:
+    - refId: A
+      datasourceUid: prometheus
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource:
+          type: prometheus
+          uid: prometheus
+        editorMode: code
+        expr: rate(nginx_connections_handled[5m]) < 0.01 and up{service="nginx"} == 1
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        conditions:
+        - evaluator:
+            params:
+            - 0.5
+            type: gt
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            params: []
+            type: last
+          type: query
+        datasource:
+          type: __expr__
+          uid: __expr__
         expression: A
         intervalMs: 1000
         maxDataPoints: 43200

@@ -53,18 +53,28 @@ flows:
   - {src: grafana,          dst: "prometheus|loki|tempo", port: "*", proto: tcp, tls: true, purpose: "datasources"}
   - {src: network-watcher,  dst: docker-socket-proxy,  port: 2375,  proto: tcp, tls: false, purpose: "inventario contenedores (proxy whitelisted)"}
   - {src: netns-guardian,   dst: docker.sock,          port: sock,  proto: unix, tls: false, purpose: "reparación sidecars netns (único actor con socket crudo)"}
+  - {src: cert-renewer,     dst: docker-socket-proxy,  port: 2375,  proto: tcp, tls: false, purpose: "restart del servicio dueño tras re-emitir su leaf (POST restart whitelisted)"}
   - {src: taxii,            dst: none,                 port: "-",   proto: "-",   tls: "-",   purpose: "ti_net solamente; seed estático, sin upstreams"}
+  - {src: victim-ids,       dst: none,                 port: "-",   proto: "-",   tls: "-",   purpose: "IDS en netns de victim-sim (af-packet pasivo — no emite flujos); EVE sale por volumen suricata_eve→promtail"}
 
 egress_policy:
   api:              "EGRESS_GUARD iptables — ACCEPT lo+RFC1918+link-local+conntrack → DROP resto"
   misp_db_net:      "internal:true — sin gateway NAT, egress imposible"
   shuffle-backend:  "BACKEND_INGRESS — plaintext 5001 solo loopback, resto DROP"
-  soar_net:         "egress NAT permitido (Cortex analyzers, MISP feeds, Orborus pull) — alcance documentado"
+  soar_net:         "internal:true — egress físicamente imposible (~30 servicios); antes NAT abierto"
+  logging_net:      "internal:true — egress físicamente imposible (stack observabilidad)"
+  egress_net:       "único plano NAT de servicios — solo cortex (catálogo analyzers) + shuffle-backend (catálogo apps)"
+  analyzer_net:     "NAT aislado — jobs efímeros Cortex: egress sin east-west (ningún servicio adjunto)"
+  publish_net:      "no-interna + masquerade=false — solo servicios con ports: (el host->contenedor DNAT exige plano no-interno); sin NAT saliente en Linux real (DD vpnkit lo ignora)"
+  misp_internal:    "NAT — feeds/enrichment de MISP (egress legítimo dedicado)"
   tls_inspection:   "NO — deliberado: cert pinning + mTLS romperían con MITM; detección vía metadatos (network-watcher, tenzir)"
 
 networks:
-  soar_net:        {subnet: "10.100.0.0/16", purpose: "plano principal servicios"}
-  ti_net:          {purpose: "threat-intel (taxii, es bridge)"}
+  soar_net:        {subnet: "10.100.0.0/16", internal: true, purpose: "plano principal servicios — sin egress"}
+  ti_net:          {subnet: "10.101.0.0/16", internal: true, purpose: "threat-intel (taxii, es bridge)"}
+  logging_net:     {subnet: "10.102.0.0/16", internal: true, purpose: "plano observabilidad — sin egress"}
+  publish_net:     {subnet: "10.103.0.0/16", masquerade: false, purpose: "plano publicación host — solo servicios con ports:"}
+  egress_net:      {subnet: "10.200.0.0/16", purpose: "plano egress dedicado — cortex + shuffle-backend únicamente"}
+  analyzer_net:    {subnet: "10.201.0.0/16", purpose: "plano egress aislado — jobs Cortex (sin east-west)"}
   misp_internal:   {purpose: "misp app ↔ misp-modules (egress legítimo de enrichment)"}
   misp_db_net:     {internal: true, purpose: "misp ↔ misp-db, sin egress"}
-  logging_net:     {purpose: "plano observabilidad"}

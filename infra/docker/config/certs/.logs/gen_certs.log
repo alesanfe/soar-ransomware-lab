@@ -155,3 +155,66 @@
 2026-11-11 18:54:59 [INFO] Certificate for tenzir-node verified
 2026-11-11 18:55:00 [INFO] Certificate for thehive verified
 2026-11-11 18:55:00 [INFO] All certificates verified successfully
+2026-11-17 00:44:26 [INFO] Verifying generated certificates
+2026-11-17 00:44:27 [INFO] CA certificate verified
+2026-11-17 00:44:28 [INFO] Certificate for admin verified
+2026-11-17 00:44:28 [INFO] Skipping ca-bundle (not issued by lab CA)
+2026-11-17 00:44:29 [INFO] Certificate for cortex verified
+2026-11-17 00:44:29 [INFO] Skipping debian-ca-plus-lab (not issued by lab CA)
+2026-11-17 00:44:30 [INFO] Certificate for elasticsearch verified
+2026-11-17 00:44:30 [INFO] Certificate for grafana verified
+2026-11-17 00:44:30 [INFO] Certificate for keycloak verified
+2026-11-17 00:44:31 [INFO] Certificate for loki verified
+2026-11-17 00:44:31 [INFO] Certificate for misp verified
+2026-11-17 00:44:32 [INFO] Certificate for oauth2-proxy verified
+2026-11-17 00:44:32 [INFO] Certificate for opensearch verified
+2026-11-17 00:44:32 [INFO] Certificate for prometheus verified
+2026-11-17 00:44:33 [INFO] Certificate for redis verified
+2026-11-17 00:44:33 [INFO] Certificate for shuffle-backend verified
+2026-11-17 00:44:34 [INFO] Certificate for taxii verified
+2026-11-17 00:44:34 [INFO] Certificate for tempo verified
+2026-11-17 00:44:35 [INFO] Certificate for tenzir-node verified
+2026-11-17 00:44:35 [INFO] Certificate for thehive verified
+2026-11-17 00:44:35 [INFO] All certificates verified successfully
+2026-12-03 09:15:14 [INFO] Verifying generated certificates
+2026-12-03 09:15:14 [INFO] CA certificate verified
+2026-12-03 09:15:15 [INFO] Certificate for admin verified
+2026-12-03 09:15:15 [INFO] Skipping ca-bundle (not issued by lab CA)
+2026-12-03 09:15:16 [INFO] Certificate for cortex verified
+2026-12-03 09:15:16 [INFO] Skipping debian-ca-plus-lab (not issued by lab CA)
+2026-12-03 09:15:17 [INFO] Certificate for elasticsearch verified
+2026-12-03 09:15:17 [INFO] Certificate for grafana verified
+2026-12-03 09:15:17 [INFO] Certificate for keycloak verified
+2026-12-03 09:15:18 [INFO] Certificate for loki verified
+2026-12-03 09:15:18 [INFO] Certificate for misp verified
+2026-12-03 09:15:19 [INFO] Certificate for oauth2-proxy verified
+2026-12-03 09:15:19 [INFO] Certificate for opensearch verified
+2026-12-03 09:15:20 [INFO] Certificate for prometheus verified
+2026-12-03 09:15:20 [INFO] Certificate for redis verified
+2026-12-03 09:15:21 [INFO] Certificate for shuffle-backend verified
+2026-12-03 09:15:21 [INFO] Certificate for taxii verified
+2026-12-03 09:15:22 [INFO] Certificate for tempo verified
+2026-12-03 09:15:22 [INFO] Certificate for tenzir-node verified
+2026-12-03 09:15:23 [INFO] Certificate for thehive verified
+2026-12-03 09:15:23 [INFO] All certificates verified successfully
+2026-12-03 18:15:41 [INFO] Verifying generated certificates
+2026-12-03 18:15:42 [INFO] CA certificate verified
+2026-12-03 18:15:44 [INFO] Certificate for admin verified
+2026-12-03 18:15:45 [INFO] Skipping ca-bundle (not issued by lab CA)
+2026-12-03 18:15:46 [INFO] Certificate for cortex verified
+2026-12-03 18:15:46 [INFO] Skipping debian-ca-plus-lab (not issued by lab CA)
+2026-12-03 18:15:48 [INFO] Certificate for elasticsearch verified
+2026-12-03 18:15:50 [INFO] Certificate for grafana verified
+2026-12-03 18:15:52 [INFO] Certificate for keycloak verified
+2026-12-03 18:15:56 [INFO] Certificate for loki verified
+2026-12-03 18:15:59 [INFO] Certificate for misp verified
+2026-12-03 18:16:02 [INFO] Certificate for oauth2-proxy verified
+2026-12-03 18:16:06 [INFO] Certificate for opensearch verified
+2026-12-03 18:16:09 [INFO] Certificate for prometheus verified
+2026-12-03 18:16:13 [INFO] Certificate for redis verified
+2026-12-03 18:16:17 [INFO] Certificate for shuffle-backend verified
+2026-12-03 18:16:21 [INFO] Certificate for taxii verified
+2026-12-03 18:16:27 [INFO] Certificate for tempo verified
+2026-12-03 18:16:32 [INFO] Certificate for tenzir-node verified
+2026-12-03 18:16:35 [INFO] Certificate for thehive verified
+2026-12-03 18:16:36 [INFO] All certificates verified successfully

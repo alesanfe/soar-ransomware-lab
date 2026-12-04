@@ -9,13 +9,13 @@ _meta:
   config_version: 2
 
 admin:
-  hash: "$2y$12$WFyoXdC9Q7s/u3r8nrS6Q.y882P88ihfLpql/18/9gcQhrPPBPvkm"
+  hash: "$2y$12$WzBqJzOJtTrT.Zsw7SIwzux68UmYy9i3/ToVnVApW26IxYnShj.pK"
   reserved: true
   backend_roles:
   - "admin"
   description: "Lab admin user (password = OPENSEARCH_PASSWORD)"
 
 kibanaserver:
-  hash: "$2y$12$WFyoXdC9Q7s/u3r8nrS6Q.y882P88ihfLpql/18/9gcQhrPPBPvkm"
+  hash: "$2y$12$WzBqJzOJtTrT.Zsw7SIwzux68UmYy9i3/ToVnVApW26IxYnShj.pK"
   reserved: true
   description: "OpenSearch Dashboards service account (password = OPENSEARCH_PASSWORD)"

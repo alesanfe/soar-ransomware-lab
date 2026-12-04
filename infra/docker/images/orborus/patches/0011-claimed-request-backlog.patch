@@ -1,0 +1,91 @@
+diff --git a/orborus.go b/orborus.go
+index c08563f..f818a4e 100644
+--- a/orborus.go
++++ b/orborus.go
+@@ -121,6 +121,8 @@ var pipelineApikey = ""
+ var pipelineUrl = os.Getenv("SHUFFLE_PIPELINE_URL")
+ 
+ var executionIds = []string{}
++var pendingRequests = []shuffle.ExecutionRequest{}
++var pendingRequestIds = map[string]bool{}
+ var pipelines = []shuffle.PipelineInfo{}
+ var namespacemade = false // For K8s
+ var skipPipelineMount = false
+@@ -3229,6 +3231,35 @@ func mainLoop() {
+ 		if sensorMode.Enabled { 
+ 			// Pass
+ 		} else if swarmConfig != "run" && swarmConfig != "swarm" {
++			// Re-attach parked requests first, deduplicated by ExecutionId:
++			// the backend returns unconfirmed queue entries again on every
++			// poll, so parked items would otherwise be appended twice per
++			// cycle and the backlog would grow without bound.
++			if len(pendingRequests) > 0 {
++				deployed := map[string]bool{}
++				for _, handledId := range executionIds {
++					deployed[handledId] = true
++				}
++
++				seen := map[string]bool{}
++				merged := []shuffle.ExecutionRequest{}
++				for _, inc := range pendingRequests {
++					if inc.ExecutionId != "" {
++						if seen[inc.ExecutionId] || deployed[inc.ExecutionId] {
++							continue
++						}
++						seen[inc.ExecutionId] = true
++					}
++					merged = append(merged, inc)
++				}
++				for _, inc := range executionRequests.Data {
++					merged = append(merged, inc)
++				}
++				executionRequests.Data = merged
++				pendingRequests = nil
++				pendingRequestIds = map[string]bool{}
++			}
++
+ 			if len(executionRequests.Data) == 0 {
+ 				zombiecounter += 1
+ 				if zombiecounter*sleepTime > workerTimeout {
+@@ -3242,6 +3273,12 @@ func mainLoop() {
+ 			// Anything below here verifies concurrency
+ 			executionCount = getRunningWorkers(ctx, workerTimeout)
+ 			if executionCount >= maxConcurrency {
++				for _, inc := range executionRequests.Data {
++					if inc.ExecutionId == "" || !pendingRequestIds[inc.ExecutionId] {
++						pendingRequests = append(pendingRequests, inc)
++						pendingRequestIds[inc.ExecutionId] = true
++					}
++				}
+ 				if zombiecounter*sleepTime > workerTimeout {
+ 					go zombiecheck(ctx, workerTimeout, sensorMode)
+ 					zombiecounter = 0
+@@ -3252,7 +3289,13 @@ func mainLoop() {
+ 
+ 			allowed := maxConcurrency - executionCount
+ 			if len(executionRequests.Data) > allowed {
+-				log.Printf("[WARNING] Throttle - Cutting down requests from %d to %d (MAX: %d, CUR: %d)", len(executionRequests.Data), allowed, maxConcurrency, executionCount)
++				log.Printf("[WARNING] Throttle - Parking %d claimed requests above capacity (MAX: %d, CUR: %d)", len(executionRequests.Data)-allowed, maxConcurrency, executionCount)
++				for _, inc := range executionRequests.Data[allowed:] {
++					if inc.ExecutionId == "" || !pendingRequestIds[inc.ExecutionId] {
++						pendingRequests = append(pendingRequests, inc)
++						pendingRequestIds[inc.ExecutionId] = true
++					}
++				}
+ 				executionRequests.Data = executionRequests.Data[0:allowed]
+ 			}
+ 		} else if swarmControlMode && (swarmConfig == "run" || swarmConfig == "swarm") {
+@@ -3407,6 +3450,13 @@ func mainLoop() {
+ 						}
+ 					}
+ 				}
++
++				if !strings.Contains(err.Error(), "already exists") {
++					if execution.ExecutionId == "" || !pendingRequestIds[execution.ExecutionId] {
++						pendingRequests = append(pendingRequests, execution)
++						pendingRequestIds[execution.ExecutionId] = true
++					}
++				}
+ 			}
+ 		}
+ 

@@ -1,0 +1,100 @@
+%YAML 1.1
+---
+# Suricata IDS — victim telemetry sidecar (PER-EVAL / zero-residual IDS).
+#
+# Runs in network_mode:service:victim-sim — sees every packet the lab
+# victim emits on its soar_net interface. EVE events go to stdout so the
+# existing Promtail docker-logs job ships them to Loki: real packets ->
+# real signature -> real detection pipeline, no synthetic injection.
+
+vars:
+  address-groups:
+    HOME_NET: "[10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8]"
+    EXTERNAL_NET: "any"
+
+af-packet:
+  - interface: eth0
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    tpacket-v3: yes
+
+stats:
+  enabled: yes
+
+outputs:
+  # Shared volume file — the static promtail `suricata-eve` job tails it.
+  # A netns-sharing container has no network of its own so docker_sd can
+  # never discover it; the volume is the only reliable handoff.
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: /var/log/suricata/eve.json
+      types:
+        - alert
+        - anomaly
+        - dns
+        - http
+        - tls
+        - flow
+  # stdout copy — keeps `docker logs victim_ids` useful for live drills.
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: /dev/stdout
+      types:
+        - alert
+
+default-rule-path: /etc/suricata/rules
+rule-files:
+  - lab.rules
+
+app-layer:
+  protocols:
+    tls:
+      enabled: yes
+    http:
+      enabled: yes
+    dns:
+      tcp:
+        enabled: yes
+      udp:
+        enabled: yes
+
+stream:
+  memcap: 64mb
+  checksum-validation: no
+
+host-os-policy:
+  windows: []
+  bsd: []
+  bsd-right: []
+  unix: []
+  linux: []
+  solaris: []
+  hpux10: []
+  hpux11: []
+  irix: []
+  macos: []
+  vista: []
+  windows2k3: []
+
+detect:
+  profile: medium
+  sgh-mpm-context: auto
+  inspection-recursion-limit: 3000
+
+mpm-algo: auto
+spm-algo: auto
+
+threading:
+  set-cpu-affinity: no
+  detect-thread-ratio: 1.0
+
+logging:
+  default-log-level: warning
+  outputs:
+    - console:
+        enabled: yes
+        type: message

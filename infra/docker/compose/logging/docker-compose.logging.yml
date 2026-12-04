@@ -5,14 +5,17 @@ name: soar-lab-logging
 
 services:
   grafana-db:
-    image: ${POSTGRES_IMAGE:-postgres:14-alpine}
+    image: ${POSTGRES_IMAGE:-postgres:14-alpine@sha256:862ffc2556a2db763f0439c8323490000cd01975d2798a845e4a8dd3a905862f}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_grafana_db
     environment:
       POSTGRES_USER: grafana
-      POSTGRES_PASSWORD: ${GRAFANA_DATABASE_PASSWORD}
+      # SEC-FILE-001: password via mounted file — not inspectable env.
+      # Rendered by scripts/setup/gen_secret_files.py from .env.
+      POSTGRES_PASSWORD_FILE: /run/secrets/grafana_db_password
       POSTGRES_DB: grafana
     volumes:
       - grafana_db_data:/var/lib/postgresql/data
+      - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/secrets:/run/secrets:ro
     networks:
       - logging_net
     restart: unless-stopped
@@ -40,13 +43,14 @@ services:
 
   grafana:
 
-    image: ${GRAFANA_IMAGE:-grafana/grafana:10.3.4}
+    image: ${GRAFANA_IMAGE:-grafana/grafana:10.3.4@sha256:a4c1fa9b108073012f06178259c534a27d7d3b51fbf40eac263f0e74ee403c0b}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_grafana
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
       # OBS-EVAL-003: fail-closed — an unset password must abort the stack,
       # never fall back to Grafana's built-in admin/admin.
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD required - set in .env}
+      # SEC-FILE-001: __FILE convention — secret lives on a :ro mount, not env.
+      - GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/grafana_admin_password
       - GF_USERS_ALLOW_SIGN_UP=false
       # GRAF-D10: serve HTTPS directly (lab CA) — port 8084 becomes TLS,
       # matching the nginx edge on 8444. Internal consumers verify with ca.crt.
@@ -58,7 +62,7 @@ services:
       - GF_DATABASE_HOST=${GRAFANA_DATABASE_HOST:-grafana-db}:5432
       - GF_DATABASE_NAME=${GRAFANA_DATABASE_NAME:-grafana}
       - GF_DATABASE_USER=${GRAFANA_DATABASE_USER:-grafana}
-      - GF_DATABASE_PASSWORD=${GRAFANA_DATABASE_PASSWORD}
+      - GF_DATABASE_PASSWORD__FILE=/run/secrets/grafana_db_password
       # Image rendering via sidecar
       - GF_RENDERING_SERVER_URL=http://grafana-renderer:8081/render
       - GF_RENDERING_CALLBACK_URL=https://grafana:3000/
@@ -69,16 +73,25 @@ services:
       - GF_AUTH_GENERIC_OAUTH_CLIENT_ID=soar-proxy
       # OBS-EVAL-003: same fail-open pattern fixed in SSO-EVAL-002 — a
       # committed default secret defeats the point of the secret.
-      - GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET=${OIDC_CLIENT_SECRET:?OIDC_CLIENT_SECRET required - set in .env}
+      # SEC-FILE-001: __FILE mount (file rendered by gen_secret_files.py;
+      # a missing file fails Grafana boot closed — same posture).
+      - GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET__FILE=/run/secrets/oidc_client_secret
       - GF_AUTH_GENERIC_OAUTH_SCOPES=openid profile email
       - GF_AUTH_GENERIC_OAUTH_AUTH_URL=http://localhost:${KEYCLOAK_PORT:-8087}/realms/soar/protocol/openid-connect/auth
       - GF_AUTH_GENERIC_OAUTH_TOKEN_URL=http://keycloak:8080/realms/soar/protocol/openid-connect/token
       - GF_AUTH_GENERIC_OAUTH_API_URL=http://keycloak:8080/realms/soar/protocol/openid-connect/userinfo
       - GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH=contains(roles[*], 'platform-admin') && 'Admin' || 'Viewer'
       - GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP=true
+      # No phone-home: a lab must not emit telemetry or burn 10s timeouts
+      # on update checks it cannot reach (same class as tempo usage_report).
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false
       # "SOAR API" datasource (type=json) needs this community plugin; without
       # it the provisioned datasource fails with "Unable to find datasource plugin".
-      - GF_INSTALL_PLUGINS=marcusolsson-json-datasource
+      # PER-EVAL-001: vendored under config/grafana/plugins and bind-mounted —
+      # logging_net is internal-only, so GF_INSTALL_PLUGINS' boot-time fetch
+      # from grafana.com would fail. Deterministic, offline, zero egress.
       # GRAF-ALERT-RX: the provisioned webhook contact point expands
       # $INTERNAL_SERVICE_TOKEN into the X-Service-Token header.
       # OBS-EVAL-003: fail-closed — an empty token means alert delivery
@@ -87,16 +100,21 @@ services:
     networks:
       - logging_net
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-8084}:3000"
     volumes:
       - grafana_data:/var/lib/grafana
+      # Vendored community plugin (replaces GF_INSTALL_PLUGINS network fetch)
+      - ../../../infra/docker/config/grafana/plugins/marcusolsson-json-datasource:/var/lib/grafana/plugins/marcusolsson-json-datasource:ro
       - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/config/grafana-datasources.yml:/etc/grafana/provisioning/datasources/grafana-datasources.yml:ro
       # GRAF-D10: server cert (+ lab CA for the healthcheck and any backend
       # fetch outside the datasource proxy path).
       - ../config/certs/grafana.crt:/etc/grafana/tls/grafana.crt:ro
       - ../config/certs/grafana.key:/etc/grafana/tls/grafana.key:ro
       - ../config/certs/ca.crt:/etc/grafana/tls/ca.crt:ro
+      # SEC-FILE-001: __FILE secrets (gen_secret_files.py renders them from .env)
+      - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/secrets:/run/secrets:ro
     configs:
       - source: grafana_dashboards
         target: /etc/grafana/provisioning/dashboards/grafana-kpi-dashboard.yml
@@ -154,7 +172,7 @@ services:
   # single-node all-in-one (master+volume+filer+s3), autoCreateBucket
   # removes the need for a bucket-init sidecar.
   s3:
-    image: ${S3_IMAGE:-chrislusf/seaweedfs:4.53}
+    image: ${S3_IMAGE:-chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_s3
     # GRAF-D5: replicaPlacement 010 — every file gets a second copy on a
     # different rack (s3-vol2 below). Data-level redundancy inside the lab
@@ -169,6 +187,8 @@ services:
       LOKI_S3_SECRET_KEY: ${LOKI_S3_SECRET_KEY:?LOKI_S3_SECRET_KEY required - set in .env}
       TEMPO_S3_ACCESS_KEY: ${TEMPO_S3_ACCESS_KEY:?TEMPO_S3_ACCESS_KEY required - set in .env}
       TEMPO_S3_SECRET_KEY: ${TEMPO_S3_SECRET_KEY:?TEMPO_S3_SECRET_KEY required - set in .env}
+      BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY:?BACKUP_S3_ACCESS_KEY required - set in .env}
+      BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY:?BACKUP_S3_SECRET_KEY required - set in .env}
     volumes:
       - s3_data:/data
       - ../config/seaweedfs/iam.config.json:/etc/seaweedfs/iam.config.json:ro
@@ -190,7 +210,7 @@ services:
       resources:
         limits:
           cpus: '0.5'
-          memory: 512M
+          memory: 1G
         reservations:
           cpus: '0.1'
           memory: 128M
@@ -202,7 +222,7 @@ services:
 
   # Image renderer sidecar for Grafana panel PNG export
   grafana-renderer:
-    image: ${GRAFANA_RENDERER_IMAGE:-grafana/grafana-image-renderer:3.10.4}
+    image: ${GRAFANA_RENDERER_IMAGE:-grafana/grafana-image-renderer:3.10.4@sha256:8b03bbd016ab4f117357c8d2640ba30f8f7fc557f4176cadd684052adb84e76c}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_grafana_renderer
     # GRAF-D9: default Docker /dev/shm is 64MB — Chromium tabs crash under
     # render bursts (renderer degrades). 512m gives the pool real room.
@@ -251,7 +271,7 @@ services:
   # Data redundancy (survives a volume-container crash); same host, so it
   # does NOT protect against host/WSL failure — documented limitation.
   s3-vol2:
-    image: ${S3_IMAGE:-chrislusf/seaweedfs:4.53}
+    image: ${S3_IMAGE:-chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_s3_vol2
     command: >
       volume -mserver=s3:9333 -ip=s3-vol2 -ip.bind=0.0.0.0
@@ -300,7 +320,7 @@ services:
   # service_completed_successfully, so any failure blocks the pipeline at
   # boot with a clear log instead of a late NoSuchBucket.
   s3-init:
-    image: ${S3_IMAGE:-chrislusf/seaweedfs:4.53}
+    image: ${S3_IMAGE:-chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_s3_init
     entrypoint: ["/bin/sh", "-eu", "/etc/seaweedfs/s3-init.sh"]
     environment:
@@ -319,7 +339,7 @@ services:
     restart: "no"
 
   loki:
-    image: ${LOKI_IMAGE:-grafana/loki:2.9.10}
+    image: ${LOKI_IMAGE:-grafana/loki:2.9.10@sha256:35b02acc67654ddc38273e519b4f26f3967a907b9db5489af300c21f37ee1ae7}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_loki
     # expand-env lets loki-config.yml read ${S3_*} instead of baking
     # credentials into the committed file.
@@ -370,15 +390,23 @@ services:
         max-file: "3"
 
   promtail:
-    image: ${PROMTAIL_IMAGE:-grafana/promtail:2.9.9}
+    image: ${PROMTAIL_IMAGE:-grafana/promtail:2.9.9@sha256:1f471ceccc87375fbe9d6593a3ebff247f492985270770076d6ef9728cfcc6a8}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_promtail
     command: -config.file=/etc/promtail/config.yml
+    environment:
+      # Docker 29 daemon rejects API < 1.40; promtail's docker client pins
+      # 1.24 unless told otherwise — without this, docker_sd discovers zero
+      # containers and ALL container logs stop reaching Loki.
+      DOCKER_API_VERSION: ${DOCKER_API_VERSION:-1.45}
     networks:
       - logging_net
       - soar_net
     volumes:
       - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/config/promtail-config.yml:/etc/promtail/config.yml:ro
       - ../config/certs/ca.crt:/etc/promtail/ca.crt:ro
+      # IDS-EVAL-003: suricata-eve static job tails eve.json — the victim
+      # IDS sidecar shares the victim netns so docker_sd cannot see it.
+      - suricata_eve:/var/log/suricata:ro
     depends_on:
       - loki
       # OBS-EVAL-007: container discovery + log tailing now go through the
@@ -414,7 +442,7 @@ services:
   # API -> otel-collector (OTLP/HTTP :4318) -> Tempo -> Grafana datasource.
 
   otel-collector:
-    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector:0.114.0}
+    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector:0.114.0@sha256:f18d8a998ad75ccabad3318e96c442969c9b7e095b77e4912799951b3c0fbc26}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_otel_collector
     command: ["--config=/etc/otel-collector-config.yaml"]
     volumes:
@@ -460,7 +488,7 @@ services:
         max-file: "3"
 
   tempo:
-    image: ${TEMPO_IMAGE:-grafana/tempo:2.6.1}
+    image: ${TEMPO_IMAGE:-grafana/tempo:2.6.1@sha256:ef4384fce6e8ad22b95b243d8fc165628cda655376fd50e7850536ad89d71d50}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_tempo
     # expand-env injects the S3 credentials into tempo.yaml at boot.
     command: ["-config.file=/etc/tempo.yaml", "-config.expand-env=true"]
@@ -518,7 +546,7 @@ services:
   # span/service-graph metrics. Feeds the "SOAR Saturation" dashboard.
 
   prometheus:
-    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v2.53.5}
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v2.53.5@sha256:7a34573f0b9c952286b33d537f233cd5b708e12263733aa646e50c33f598f16c}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -530,6 +558,10 @@ services:
     volumes:
       - ../config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ../config/prometheus-web.yml:/etc/prometheus/web.yml:ro
+      - ../config/prometheus-rules:/etc/prometheus/rules:ro
+      # P1.3: metrics-scoped service token (generated from .env by
+      # scripts/setup/gen_metrics_token.py; runtime/ is gitignored).
+      - ../../../runtime/secrets/metrics-token:/etc/prometheus/secrets/metrics-token:ro
       # GRAF-D10: server cert + lab CA (CA verifies the https scrape
       # targets: loki, tempo, grafana and itself).
       - ../config/certs/prometheus.crt:/etc/prometheus/tls/prometheus.crt:ro
@@ -571,7 +603,7 @@ services:
         max-file: "3"
 
   cadvisor:
-    image: ${CADVISOR_IMAGE:-gcr.io/cadvisor/cadvisor:v0.49.1}
+    image: ${CADVISOR_IMAGE:-gcr.io/cadvisor/cadvisor:v0.49.1@sha256:3cde6faf0791ebf7b41d6f8ae7145466fed712ea6f252c935294d2608b1af388}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_cadvisor
     # OBS-021/132: docker_only + 60s housekeeping + trimmed metric set —
     # a busy lab host (many recreate events) otherwise leaves cAdvisor
@@ -624,7 +656,7 @@ services:
   # shards, disk watermarks, heap, rejections) as Prometheus metrics —
   # feeds the ES health panels and alerts (GRAF-029..031).
   elasticsearch-exporter:
-    image: ${ES_EXPORTER_IMAGE:-prometheuscommunity/elasticsearch-exporter:v1.7.0}
+    image: ${ES_EXPORTER_IMAGE:-prometheuscommunity/elasticsearch-exporter:v1.7.0@sha256:4786d49bef9ec045c155d5544abc420e6f58394170db7b6a05c5e7a5f15fb9ed}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_elasticsearch_exporter
     command:
       - "--es.uri=https://elasticsearch:9200"
@@ -673,7 +705,7 @@ services:
   # the S3 services, plus probe_ssl_earliest_cert_expiry for the
   # certificate-expiry alerts (OBS-046/048).
   blackbox-exporter:
-    image: ${BLACKBOX_IMAGE:-prom/blackbox-exporter:v0.25.0}
+    image: ${BLACKBOX_IMAGE:-prom/blackbox-exporter:v0.25.0@sha256:b04a9fef4fa086a02fc7fcd8dcdbc4b7b35cc30cdee860fdc6a19dd8b208d63e}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_blackbox_exporter
     command: ["--config.file=/etc/blackbox/blackbox.yml"]
     volumes:
@@ -754,12 +786,20 @@ networks:
   ti_net:
     name: ti_net
     external: true
+  publish_net:
+    name: publish_net
+    external: true
 
 # GRAF-D6: real named volumes (VM ext4) instead of Windows bind-mounts.
 # Hot IO paths (postgres fsync, Loki index/cache, Tempo WAL, Prometheus
 # tsdb) get 10-50x lower fsync latency and stop depending on the host
 # C:\ drive fill level.
 volumes:
+  # IDS-EVAL-003: shared with the victim overlay's victim-ids sidecar —
+  # explicit name so both compose projects resolve the same volume.
+  suricata_eve:
+    name: suricata_eve
+    driver: local
   grafana_db_data:
     driver: local
   grafana_data:

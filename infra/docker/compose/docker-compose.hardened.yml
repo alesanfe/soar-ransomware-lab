@@ -39,6 +39,30 @@ services:
       resources:
         limits:
           pids: 128
+          cpus: '0.25'  # haproxy single-thread forwarding
+          memory: 64M
+
+  # Resource bounds for the housekeeping sidecars (one-shot/periodic —
+  # they still get a ceiling like every other container).
+  backup-agent:
+    deploy:
+      resources:
+        limits:
+          pids: 128
+          cpus: '0.5'
+          # 256M OOM'd on 2026-11-16 uploads (opensearch_data/misp_db
+          # tar.gz.enc — "[Errno 12] Out of memory", uploads aborted).
+          # Encrypt+upload buffers enough of a multi-hundred-MB tar to
+          # need double the headroom; still bounded.
+          memory: 512M
+
+  cert-renewer:
+    deploy:
+      resources:
+        limits:
+          pids: 64
+          cpus: '0.25'
+          memory: 64M
 
   api:
     # Non-root user (SOAR-014). docker.sock is gone — Docker API access goes
@@ -61,9 +85,20 @@ services:
       - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/backups:/app/runtime/backups
       - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/logs:/app/runtime/logs
       - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/coverage:/app/runtime/coverage
+      # A1.4: persistent RSA keypair store for RS256 JWT signing.
+      - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/secrets:/app/runtime/secrets
       - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/data/api:/app/runtime/data
+      # TC-33: staged real-sample mirror for hash-verification tests (read-only).
+      - gminst4ll_samples:/app/runtime/test-fixtures/gminst4ll/malware_samples:ro
       - ../../../reports/validation/results:/app/reports/validation/results
+      - ../../../reports/junit:/app/reports/junit
       - ../../../reports/perf:/app/reports/perf
+      - ../../../reports/mutmut:/app/reports/mutmut
+      - ../../../reports/architecture:/app/reports/architecture
+      - ../../../reports/coverage:/app/reports/coverage
+      # Host-generated dependency audit artifacts (pip_audit_host.py) —
+      # the container cannot reach OSV/PyPI under the egress guard.
+      - ../../../reports/security:/app/reports/security
       - ../../../src:/app/src
       - ../../../tests:/app/tests
       - ../../../scripts:/app/scripts
@@ -72,11 +107,21 @@ services:
       - ../../../bandit.yaml:/app/bandit.yaml
       - ../../../lychee.toml:/app/lychee.toml:ro
       - ../../../pyproject.toml:/app/pyproject.toml
+      - ../../../.importlinter:/app/.importlinter:ro
       # Internal CA for TLS verification of lab services (MISP-001).
       - ../../../infra/docker/config/certs/ca.crt:/app/certs/ca.crt:ro
       # certifi+lab-CA bundle for REQUESTS_CA_BUNDLE (external+internal TLS).
       - ../../../infra/docker/config/certs/ca-bundle.crt:/app/certs/ca-bundle.crt:ro
       - ../../../docs:/app/docs:ro
+      - ../../../datasets:/app/datasets:ro
+      - ../../../charts:/app/charts:ro
+      - ../../../.gitignore:/app/.gitignore:ro
+      # Read-only git metadata: architecture gates (pki_secrets, supply_chain,
+      # residual_hardening) parse `git ls-files` / `.git/index` — without it
+      # they can only skip.
+      - ../../../.git:/app/.git:ro
+      - ../../../.env:/app/.env:ro
+      - ../../../.env.full:/app/.env.full:ro
       - ../../../detections:/app/detections
       - ../../../playbooks:/app/playbooks:ro
       - ../../../apps:/app/apps:ro
@@ -100,7 +145,10 @@ services:
     deploy:
       resources:
         limits:
-          pids: 256  # uvicorn workers + pytest subprocesses during in-container runs
+          # uvicorn workers + pytest/mutmut pools — mutmut sizes its
+          # worker pool from host cpu_count() (unaware of the 1.0 cpu
+          # cap), so transient fork spikes need real headroom.
+          pids: 512
 
   api-egress-guard:
     # Zero-trust egress for the api (TC-20): a NET_ADMIN sidecar sharing the
@@ -108,7 +156,7 @@ services:
     # destinations and DROP everything else. The api image stays hardened —
     # the cap lives only on this minimal sidecar (same pattern as the TC-37
     # netem injector). LAB profile (make up-lab) omits this file entirely.
-    image: ${NETSHOOT_IMAGE:-nicolaka/netshoot:v0.14}
+    image: ${NETSHOOT_IMAGE:-nicolaka/netshoot:v0.14@sha256:7f08c4aff13ff61a35d30e30c5c1ea8396eac6ab4ce19fd02d5a4b3b5d0d09a2}
     container_name: soar_api_egress_guard
     network_mode: "service:api"
     cap_add:
@@ -178,8 +226,12 @@ services:
     # fresh `container:<name>` reference (same spec, live netns). It needs
     # raw docker.sock (the proxy whitelists GET/POST only; container rm is
     # a DELETE) — it is the sole repair actor, api/watcher stay proxied.
-    image: ${NETSHOOT_IMAGE:-nicolaka/netshoot:v0.14}
+    image: ${NETSHOOT_IMAGE:-nicolaka/netshoot:v0.14@sha256:7f08c4aff13ff61a35d30e30c5c1ea8396eac6ab4ce19fd02d5a4b3b5d0d09a2}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_netns_guardian
+    # NET-SEG-001: only talks to the docker unix socket — no NIC at all.
+    # This also removes the last tenant of the default bridge network
+    # (soar_default), which has no isolation guarantees.
+    network_mode: "none"
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -200,6 +252,12 @@ services:
       interval: 60s
       timeout: 5s
       retries: 3
+    deploy:
+      resources:
+        limits:
+          pids: 64  # shell loop + docker inspect
+          cpus: '0.1'
+          memory: 32M
     logging:
       driver: json-file
       options:
@@ -280,22 +338,32 @@ services:
         condition: service_started
       docker-socket-proxy:
         condition: service_started
+    cap_drop: [ALL]  # Go; Docker API use is TCP through the restricted proxy
     deploy:
       resources:
         limits:
-          pids: 256
+          # akka engine executing every workflow node — 256 starved it
+          # under e2e campaign load
+          pids: 4096
 
   thehive:
     security_opt:
       - no-new-privileges:true
+    cap_drop: [ALL]  # JVM as `thehive` user; no privileged ops
+    tmpfs:
+      - /tmp:size=64m  # JVM scratch
     deploy:
       resources:
         limits:
-          pids: 1024  # JVM + ES client threads
+          pids: 4096  # JVM + ES client threads; akka/janusgraph growth over campaigns
 
   cortex:
     security_opt:
       - no-new-privileges:true
+    # Entrypoint chowns config + su's to the cortex user before exec'ing
+    # the JVM (verified live: bare cap_drop -> "su: cannot set groups").
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE, SETUID, SETGID]
     # SOAR-012: analyzer spawning goes through the restricted proxy — raw
     # socket mount removed. The image inlines DOCKER_HOST into the `su -`
     # command (login shell would drop it, see images/cortex/Dockerfile).
@@ -322,7 +390,9 @@ services:
     deploy:
       resources:
         limits:
-          pids: 1024  # JVM + analyzer subprocess spawner
+          # docker-java leaks native threads per analyzer job (~200+/4.7h
+          # observed -> pthread_create EAGAIN -> JVM fatal exit at 1024)
+          pids: 8192  # JVM + analyzer subprocess spawner
 
   # === Runtime hardening sweep (DK-P1-009/010/011/012) ===
   # pids_limit values are calibrated with ~2-4x headroom over steady state
@@ -335,6 +405,13 @@ services:
       resources:
         limits:
           pids: 2048  # JVM thread pools
+    # DK-P2-001: JVM runs as uid 1000 internally — entrypoint needs
+    # chroot+setuid to drop to the elasticsearch user (verified live:
+    # cap_drop ALL alone breaks `chroot: cannot change root directory`).
+    cap_drop: [ALL]
+    cap_add: [SYS_CHROOT, CHOWN, DAC_OVERRIDE, SETUID, SETGID, FOWNER]
+    tmpfs:
+      - /tmp:size=64m  # JVM hsperfdata + lucene scratch
     security_opt:
       - no-new-privileges:true
 
@@ -343,6 +420,10 @@ services:
       resources:
         limits:
           pids: 2048
+    cap_drop: [ALL]
+    cap_add: [SYS_CHROOT, CHOWN, DAC_OVERRIDE, SETUID, SETGID, FOWNER]
+    tmpfs:
+      - /tmp:size=64m
     security_opt:
       - no-new-privileges:true
 
@@ -351,6 +432,7 @@ services:
       resources:
         limits:
           pids: 512
+    cap_drop: [ALL]  # node process, uid 1000
     security_opt:
       - no-new-privileges:true
 
@@ -359,12 +441,17 @@ services:
       resources:
         limits:
           pids: 128
+    # nginx upstream image binding :80 — same minimal cap set as soar_nginx:
+    # bind privilege + master→worker uid drop only.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
     security_opt:
       - no-new-privileges:true
 
   shuffle-backend:
     # SOAR-012: any Docker API use goes through the restricted proxy —
     # raw socket mount removed (env reaches the PID1 Go process directly).
+    cap_drop: [ALL]  # Go worker; socket access is TCP to the proxy, no caps
     environment:
       - DOCKER_HOST=tcp://docker-socket-proxy:2375
     volumes: !override
@@ -379,8 +466,24 @@ services:
     deploy:
       resources:
         limits:
-          pids: 512  # Go worker + app runner supervision
+          pids: 4096  # Go worker + app runner supervision; webhook/API burst headroom
     security_opt:
+      - no-new-privileges:true
+
+  shuffle-backend-tls:
+    # nginx TLS sidecar sharing shuffle-backend's netns (:5443, unprivileged).
+    # Same cap posture as the `nginx` edge minus NET_BIND_SERVICE; certs are
+    # world-readable (644) so workers need no DAC_OVERRIDE.
+    # security_opt is a LIST: plain YAML appends to the base core.yml value,
+    # producing a duplicate no-new-privileges entry that compose v5 rejects.
+    # !override replaces the base list (same single item — see orborus note).
+    deploy:
+      resources:
+        limits:
+          pids: 128  # nginx master + worker pool only
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    security_opt: !override
       - no-new-privileges:true
 
   tenzir-node:
@@ -388,6 +491,7 @@ services:
       resources:
         limits:
           pids: 512
+    cap_drop: [ALL]  # runs as tenzir:tenzir; no privileged ops
     security_opt:
       - no-new-privileges:true
 
@@ -408,6 +512,10 @@ services:
       resources:
         limits:
           pids: 256
+    cap_drop: [ALL]  # runs as misp user; flask + module workers only
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777  # python temp + module scratch
     security_opt:
       - no-new-privileges:true
 
@@ -416,6 +524,10 @@ services:
       resources:
         limits:
           pids: 1024  # apache + php-fpm + background workers
+    # apache+php-fpm entrypoint manages uid drop itself; AUDIT_WRITE was
+    # already granted upstream — keep it, drop the rest.
+    cap_drop: [ALL]
+    cap_add: [AUDIT_WRITE, CHOWN, DAC_OVERRIDE, SETUID, SETGID, FOWNER]
     security_opt:
       - no-new-privileges:true
 
@@ -424,6 +536,10 @@ services:
       resources:
         limits:
           pids: 512  # postgres
+    # postgres alpine entrypoint: chown datadir then su-exec to postgres —
+    # same minimal set as misp-db.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETUID, SETGID, FOWNER]
 
   grafana:
     deploy:
@@ -443,16 +559,23 @@ services:
     cap_drop: [ALL]  # renderer runs chrome with --no-sandbox upstream
     read_only: true
     tmpfs:
-      - /tmp:size=64m
+      - /tmp:size=64m,mode=1777
+      # Chromium writes its NSS cert DB ($HOME/.pki/nssdb) and profile
+      # state under $HOME on TLS page loads — with a read-only rootfs the
+      # tab crashes ("frame got detached") on heavier dashboards.
+      # mode=1777: tmpfs defaults to root:755, but the container runs uid 472.
+      - /home/grafana:size=256m,mode=1777
+      - /var/tmp:size=64m,mode=1777
 
   loki:
     deploy:
       resources:
         limits:
-          pids: 1024  # Go service: goroutines count as PIDs; S3 backend + TLS add
-          # I/O workers. Observed slow thread growth under sustained query load
-          # (512 exhausted after ~5h of E2E traffic) — 1024 with headroom while
-          # keeping a bound; revisit if it leaks beyond this.
+          pids: 2048  # Go service: goroutines count as PIDs; S3 backend + TLS add
+          # I/O workers. Slow thread growth under sustained query load is
+          # real: 512 died after ~5h, 1024 after ~11h. Raised to match the
+          # tempo bound (2048) — the remaining margin is deliberate; the
+          # long-term fix is upstream Loki thread reuse, not more headroom.
     read_only: true
     tmpfs:
       - /tmp:size=64m
@@ -471,10 +594,30 @@ services:
       resources:
         limits:
           pids: 512  # seaweedfs spawns master+volume+filer+s3 goroutines
+    cap_drop: [ALL]  # Go service on high ports only
+    # /data is owned by the image's `seaweed` user (uid 1000). Running as
+    # capless root left weed unable to write its own volume (`.vid_stamp.tmp`
+    # permission denied every 30s — root without CAP_DAC_OVERRIDE can't
+    # enter foreign-owned dirs). Run as the volume owner instead: non-root
+    # AND no extra caps.
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
 
   s3-init:
     security_opt:
       - no-new-privileges:true
+    cap_drop: [ALL]  # one-shot HTTP probes only
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    deploy:
+      resources:
+        limits:
+          pids: 64
+          cpus: '0.25'
+          memory: 64M
 
   promtail:
     deploy:
@@ -514,6 +657,10 @@ services:
         limits:
           pids: 256  # per-container watcher goroutines
     read_only: true  # metrics collector — never writes to its own rootfs
+    # cap_drop intentionally ABSENT (DK-P2-002): cadvisor reads /proc and
+    # /sys of every container plus cgroup fs — it requires the full root
+    # capability set (DAC_READ_SEARCH/SYS_PTRACE-equivalent). Documented
+    # exception; it exposes metrics only on the internal logging_net.
 
   blackbox-exporter:
     deploy:
@@ -537,6 +684,13 @@ services:
       resources:
         limits:
           pids: 512  # same goroutine profile as s3
+    # Image entrypoint su-execs to an unprivileged user (verified:
+    # cap_drop ALL alone -> "setgroups: Operation not permitted").
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, FOWNER, DAC_OVERRIDE]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
 
   docs-site:
     deploy:

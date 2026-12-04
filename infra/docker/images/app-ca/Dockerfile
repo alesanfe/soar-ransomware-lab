@@ -12,7 +12,7 @@
 #
 # Build context must be infra/docker (config/certs/ca.crt is copied from there):
 #   docker build -f images/app-ca/Dockerfile --build-arg BASE_IMAGE=frikky/shuffle:http_1.4.0 -t frikky/shuffle:http_1.4.0 infra/docker
-ARG BASE_IMAGE
+ARG BASE_IMAGE=frikky/shuffle:http_1.4.0@sha256:d7f54aaed7d6565a2f032d5762be781a83f22d68a3b3694757ceee6a6871153a
 FROM ${BASE_IMAGE}
 USER root
 COPY config/certs/ca.crt /usr/local/share/ca-certificates/lab-ca.crt

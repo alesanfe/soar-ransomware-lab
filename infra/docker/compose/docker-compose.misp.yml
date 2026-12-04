@@ -4,7 +4,7 @@ name: soar-lab-misp
 
 services:
   misp-db:
-    image: ${MISP_DB_IMAGE:-mariadb:10.11}
+    image: ${MISP_DB_IMAGE:-mariadb:10.11@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_misp_db
     environment:
       # MISP-EVAL-011: passwords via _FILE so `docker inspect` exposes no
@@ -15,6 +15,9 @@ services:
       MYSQL_PASSWORD_FILE: /run/secrets/misp_db_password
     volumes:
       - misp_db:/var/lib/mysql
+      # DR-ZERO-002: RELOAD grant for the backup-agent's FTWRL (first init
+      # only — live stacks get it via the documented one-time GRANT).
+      - ../config/misp/initdb/99-backup-agent-reload.sql:/docker-entrypoint-initdb.d/99-backup-agent-reload.sql:ro
     secrets:
       - misp_db_root_password
       - misp_db_password
@@ -45,7 +48,7 @@ services:
         max-file: "3"
 
   misp-modules:
-    image: ${MISP_MODULES_IMAGE:-ghcr.io/misp/misp-docker/misp-modules:v3.0.9}
+    image: ${MISP_MODULES_IMAGE:-ghcr.io/misp/misp-docker/misp-modules:v3.0.9@sha256:99572d207973f804e153861bfa9d7b0da0c69c8687babc8e5534a360e1156613}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_misp_modules
     # MISP-EVAL-012: functional probe — run a real dns module query
     # instead of a bare TCP connect, which would pass on a dead worker.
@@ -73,7 +76,7 @@ services:
         max-file: "3"
 
   misp:
-    image: ${MISP_CORE_IMAGE:-ghcr.io/misp/misp-docker/misp-core:v2.5.44}
+    image: ${MISP_CORE_IMAGE:-ghcr.io/misp/misp-docker/misp-core:v2.5.44@sha256:0eaa4e423d5cd965b7b76aa5665e81d5c05a35bc46a4ffec2ca52e0cfe627e86}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_misp
     cap_add:
       - AUDIT_WRITE

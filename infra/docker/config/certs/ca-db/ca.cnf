@@ -1,0 +1,15 @@
+[ca]
+default_ca = lab
+[lab]
+database = C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/certs/ca-db/index.txt
+new_certs_dir = C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/certs
+certificate = C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/certs/ca.crt
+private_key = C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/certs/ca.key
+serial = C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/certs/ca-db/serial
+crlnumber = C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/certs/ca-db/crlnumber
+default_md = sha256
+default_crl_days = 30
+default_days = 365
+policy = policy_any
+[policy_any]
+commonName = supplied

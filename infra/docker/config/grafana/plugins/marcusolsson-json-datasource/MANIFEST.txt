@@ -1,0 +1,34 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+{
+  "manifestVersion": "2.0.0",
+  "signatureType": "grafana",
+  "signedByOrg": "grafana",
+  "signedByOrgName": "Grafana Labs",
+  "plugin": "marcusolsson-json-datasource",
+  "version": "1.4.4",
+  "time": 1793309182578,
+  "keyId": "7e4d0c6a708866e7",
+  "files": {
+    "README.md": "cce817fbbc12cbeccc8f3a6d88d6542cdc7b71d4286f7f3953737e5db902eef3",
+    "CHANGELOG.md": "29cfc13f4c43a67cfe4649b2619f19d21ee778525f90b9390e574cd881187201",
+    "plugin.json": "966c19bc1fe7518f1ae033e727ca4c633cffe9323791c640fafaa604e6197284",
+    "module.js": "bb1faf25bcc40dbaf19c9fa20de50dcdd8791cad208d90b23425e9e1b4f9253d",
+    "img/logo.svg": "970745c7099fd3fe4f8c8cac1de5e38410fbee44e02bac0534cefa9f6c21d984",
+    "img/light.png": "caa7b8fa6179e4e388de0380e122b8531eb16ff6b8f3eaa23faa1f362363b0da",
+    "img/dark.png": "52a33e32b68f611273ef247dce0e60c3553fa2e54bf47b44ff93a7336bd3dbb9",
+    "LICENSE": "1fc73e522961e161c9379bf3933e639068753fee8330b0f4e9b3c57ced59cc64",
+    "module.js.map": "50cd89718723566e75a9adf2bc091d8c43a2f92b808d7f5825ffe11783fbea50"
+  }
+}
+-----BEGIN PGP SIGNATURE-----
+
+wsA+BAETCgBtBYJq47n+CRB+TQxqcIhm50UUAAAAAAAcACBzYWx0QG5vdGF0
+aW9ucy5vcGVucGdwanMub3JnmmMjyY7xi2wj3N5QpNK/+sRf745Jo+cA4wym
+JyrgKxEWIQTzOyW2kQdOhGNlcPN+TQxqcIhm5wAATTwCCQFJOWFrKfH7XRTD
+Bw2aDT820W4lUQuNg2YE0qS3iETTT32jixXV1rJ6/cRIi0uJ5jM6kpyIGdMJ
+Uc+VyzB9dP/oagIIrfIg15baa2ZqgF8ekeIXqx55ZJLgnDa+BCdepR7SZS53
+s5qrMsonOR1equULHXPaTiJQDUJGLELMaTXoLCSgJaM=
+=9ZwG
+-----END PGP SIGNATURE-----

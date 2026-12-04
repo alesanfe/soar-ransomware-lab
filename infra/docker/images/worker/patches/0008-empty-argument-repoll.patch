@@ -1,0 +1,50 @@
+From: SOAR Lab <local>
+Date: 2026-11-17
+Subject: worker: re-poll when backend serves execution with empty argument
+
+Under concurrent webhook bursts the backend can transiently answer the
+worker's streams/results poll with an execution document whose
+execution_argument is still uncommitted. The worker then ran all nodes
+with unresolvable exec.* variables (shuffle_variable_error) and died
+without ever persisting a workflowexecution document, permanently losing
+an accepted execution.
+
+Re-poll up to 20 poll-intervals (~40s) while the argument is empty;
+after the budget is exhausted proceed exactly as before so executions
+with a legitimately empty argument are unaffected.
+
+--- a/functions/onprem/worker/worker.go	2026-11-17 18:16:13.215949600 +0100
++++ b/functions/onprem/worker/worker.go	2026-11-17 18:16:20.446716800 +0100
+@@ -271,6 +271,13 @@
+ var portMappings map[string]int
+ var baseport = 33333
+ 
++// Empty-argument re-poll budget for getStreamResultsWrapper: under concurrent
++// webhook bursts the backend can transiently serve the execution document
++// before execution_argument is committed. Re-poll instead of running nodes
++// with unresolvable exec.* variables (worker dies without persisting).
++var emptyArgPolls = 0
++var emptyArgMaxPolls = 20
++
+ type UserInputSubflow struct {
+ 	Argument    string `json:"execution_argument"`
+ 	ContinueUrl string `json:"continue_url"`
+@@ -4962,6 +4969,18 @@
+ 		return environments, err
+ 	}
+ 
++	if workflowExecution.Status == "EXECUTING" && len(workflowExecution.ExecutionArgument) == 0 {
++		emptyArgPolls++
++		if emptyArgPolls <= emptyArgMaxPolls {
++			log.Printf("[WARNING][%s] Empty execution_argument (poll %d/%d) - re-polling backend", workflowExecution.ExecutionId, emptyArgPolls, emptyArgMaxPolls)
++			time.Sleep(time.Duration(sleepTime) * time.Second)
++			return environments, errors.New(fmt.Sprintf("empty execution_argument (poll %d/%d)", emptyArgPolls, emptyArgMaxPolls))
++		}
++		if emptyArgPolls == emptyArgMaxPolls+1 {
++			log.Printf("[WARNING][%s] Proceeding with empty execution_argument after %d polls", workflowExecution.ExecutionId, emptyArgPolls)
++		}
++	}
++
+ 	if firstRequest {
+ 		firstRequest = false
+ 

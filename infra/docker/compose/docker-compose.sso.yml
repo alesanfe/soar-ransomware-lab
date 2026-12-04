@@ -19,7 +19,7 @@
 
 services:
   keycloak:
-    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0}
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0@sha256:09a381c715ab0b111835b70f2905955274843a219c6f27efb348e4d9f4086858}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_keycloak
     # SSO-EVAL-002: realm is a template with secret placeholders — the
     # entrypoint renders it from env at container start (fail-closed).
@@ -55,6 +55,7 @@ services:
       - "127.0.0.1:${KEYCLOAK_PORT:-8071}:8443"
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     healthcheck:
       # KC26 serves /health on the management port (9000) over HTTPS —
       # a plain /dev/tcp GET gets TLS bytes and never matches '200',
@@ -84,7 +85,7 @@ services:
         max-file: "3"
 
   oauth2-proxy-web:
-    image: ${OAUTH2_PROXY_IMAGE:-quay.io/oauth2-proxy/oauth2-proxy:v7.7.1}
+    image: ${OAUTH2_PROXY_IMAGE:-quay.io/oauth2-proxy/oauth2-proxy:v7.7.1@sha256:f6a4aa83a27e316114bf79664302b1ffb2cc8ce697fb479273af4feb3fb16fe3}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_oauth2_web
     depends_on:
       keycloak:
@@ -137,6 +138,7 @@ services:
       - "127.0.0.1:${OAUTH2_WEB_PORT:-8072}:8443"
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     restart: unless-stopped
     deploy:
       resources:
@@ -154,7 +156,7 @@ services:
         max-file: "3"
 
   oauth2-proxy-shuffle:
-    image: ${OAUTH2_PROXY_IMAGE:-quay.io/oauth2-proxy/oauth2-proxy:v7.7.1}
+    image: ${OAUTH2_PROXY_IMAGE:-quay.io/oauth2-proxy/oauth2-proxy:v7.7.1@sha256:f6a4aa83a27e316114bf79664302b1ffb2cc8ce697fb479273af4feb3fb16fe3}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_oauth2_shuffle
     depends_on:
       keycloak:
@@ -201,6 +203,7 @@ services:
       - "127.0.0.1:${OAUTH2_SHUFFLE_PORT:-8073}:8443"
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     restart: unless-stopped
     deploy:
       resources:

@@ -23,6 +23,14 @@
       ],
       "actions": [],
       "policyNames": ["tempo-bucket-only"]
+    },
+    {
+      "name": "backup",
+      "credentials": [
+        { "accessKey": "%%BACKUP_S3_ACCESS_KEY%%", "secretKey": "%%BACKUP_S3_SECRET_KEY%%" }
+      ],
+      "actions": [],
+      "policyNames": ["backups-bucket-only"]
     }
   ],
   "policies": [
@@ -48,6 +56,19 @@
             "Effect": "Allow",
             "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket", "s3:GetBucketLocation", "s3:ListMultipartUploads", "s3:ListBucketMultipartUploads", "s3:AbortMultipartUpload"],
             "Resource": ["arn:aws:s3:::tempo", "arn:aws:s3:::tempo/*"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "backups-bucket-only",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket", "s3:GetBucketLocation", "s3:ListMultipartUploads", "s3:ListBucketMultipartUploads", "s3:AbortMultipartUpload"],
+            "Resource": ["arn:aws:s3:::backups", "arn:aws:s3:::backups/*"]
           }
         ]
       }

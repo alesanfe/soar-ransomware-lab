@@ -1,0 +1,18 @@
+# SOAR lab victim-plane rules (sid range 9001000+ — local namespace).
+# soar_net is internal:true — the victim has NO default route, so honest
+# detection targets what can actually cross eth0: packets toward the
+# in-subnet gateway and lab services. EVE events flow
+# stdout -> promtail -> loki -> detection pipeline.
+
+# T1071 — C2 beacon: victim touching TLS anywhere is suspicious (the
+# victim is a sleep supervisor — it has no legitimate network activity).
+alert tcp $HOME_NET any -> any 443 (msg:"SOAR-LAB victim egress TLS attempt (T1071 C2 candidate)"; classtype:trojan-activity; sid:9001001; rev:2;)
+
+# T1071 — beacon to a classic C2 port (4444/5555/6666): the drill emits
+# a real SYN to the subnet gateway; connection refused is expected —
+# the attempt itself is the detection signal.
+alert tcp $HOME_NET any -> any [4444,5555,6666] (msg:"SOAR-LAB victim probes classic C2 port (T1071)"; classtype:trojan-activity; sid:9001003; rev:2;)
+
+# T1021 — lateral movement: an SSH probe off the victim plane is never
+# legitimate in this lab.
+alert tcp $HOME_NET any -> any 22 (msg:"SOAR-LAB victim SSH probe (T1021 lateral candidate)"; classtype:trojan-activity; sid:9001005; rev:1;)

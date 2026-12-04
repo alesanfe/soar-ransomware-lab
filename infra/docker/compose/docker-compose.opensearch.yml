@@ -16,6 +16,9 @@ networks:
     ipam:
       config:
         - subnet: 10.100.0.0/16
+  publish_net:
+    name: publish_net
+    external: true
 
 volumes:
   # GRAF-D6/GRAF-D8: real named volume (VM ext4), not a Windows bind-mount —
@@ -26,7 +29,7 @@ volumes:
 
 services:
   opensearch:
-    image: ${OPENSEARCH_IMAGE:-opensearchproject/opensearch:2.10.0}
+    image: ${OPENSEARCH_IMAGE:-opensearchproject/opensearch:2.10.0@sha256:c8f3ebd2a9340acbed0df8b7ba057dd013df829c5385fb03f4053473bdd8c1b6}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_opensearch
     environment:
       - cluster.name=soar-opensearch
@@ -80,6 +83,7 @@ services:
       - "127.0.0.1:${OPENSEARCH_PORT:-19201}:9200"
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     healthcheck:
       test: [ "CMD-SHELL", "curl -fsS --cacert /usr/share/opensearch/config/certs/ca.crt -u \"admin:$${OPENSEARCH_INITIAL_ADMIN_PASSWORD}\" 'https://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=10s' || exit 1" ]
       interval: 30s
@@ -102,7 +106,7 @@ services:
         max-file: "3"
 
   opensearch-dashboards:
-    image: ${OPENSEARCH_DASHBOARDS_IMAGE:-opensearchproject/opensearch-dashboards:2.10.0}
+    image: ${OPENSEARCH_DASHBOARDS_IMAGE:-opensearchproject/opensearch-dashboards:2.10.0@sha256:485a0019e5d62c8b98ba43b004656a4f9a0bad3fb397ba18b5ab0b64e3f23e15}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_opensearch_dashboards
     environment:
       - OPENSEARCH_HOSTS=["${SHUFFLE_OPENSEARCH_URL:-https://opensearch:9200}"]
@@ -119,6 +123,7 @@ services:
       - "127.0.0.1:${OPENSEARCH_DASHBOARDS_PORT:-5602}:5601"
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     depends_on:
       - opensearch
     healthcheck:

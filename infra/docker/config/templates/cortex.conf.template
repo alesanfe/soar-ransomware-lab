@@ -56,7 +56,7 @@
       "parallelism-max": 4
     },
     "docker": {
-      "network": "soar_net"
+      "network": "analyzer_net"
     }
   },
   "responder": {

@@ -1,6 +1,6 @@
-# Optional overlay: TAXII 2.1 threat-intel feed endpoint (medallion).
-# Not part of the default stack — opt in with:
-#   docker compose ... -f docker-compose.taxii.yml up -d taxii
+# TAXII 2.1 threat-intel feed endpoint (medallion).
+# Part of the default stack (included in Makefile COMPOSE_FILES) — TC-41
+# validates the feed contract end-to-end.
 # Internal-only service: the lab consumes it from inside ti_net.
 services:
   taxii:

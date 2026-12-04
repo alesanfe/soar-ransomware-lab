@@ -1,0 +1,23 @@
+2026-12-03 09:14:54 [INFO] Created directories: C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/nginx/ssl, C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/nginx/ssl/.logs
+2026-12-03 09:14:54 [INFO] Starting certificate generation
+2026-12-03 09:14:54 [INFO] Certificate directory: C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/nginx/ssl
+2026-12-03 09:14:54 [INFO] Hostnames: soar.local
+2026-12-03 09:14:54 [INFO] Generating CA certificate
+2026-12-03 09:14:56 [INFO] CA certificate generated successfully
+2026-12-03 09:14:56 [INFO] Generating server certificate for soar.local
+2026-12-03 09:14:57 [INFO] Server certificate for soar.local generated successfully
+2026-12-03 09:14:57 [INFO] Creating certificate bundle
+2026-12-03 09:14:57 [INFO] Certificate bundle created: C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/nginx/ssl/fullchain.pem
+2026-12-03 09:14:57 [INFO] CRL generated: C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/nginx/ssl/crl.pem
+2026-12-03 09:14:57 [INFO] Verifying generated certificates
+2026-12-03 09:14:57 [INFO] CA certificate verified
+2026-12-03 09:14:58 [INFO] Skipping misp (not issued by lab CA)
+2026-12-03 09:14:59 [INFO] Certificate for soar.local verified
+2026-12-03 09:14:59 [INFO] All certificates verified successfully
+2026-12-03 09:14:59 [INFO] Certificate generation completed successfully
+2026-12-03 09:14:59 [INFO] Generated files:
+2026-12-03 09:14:59 [INFO]   - C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/nginx/ssl/ca.key (CA private key)
+2026-12-03 09:14:59 [INFO]   - C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/nginx/ssl/ca.crt (CA certificate)
+2026-12-03 09:14:59 [INFO]   - C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/nginx/ssl/fullchain.pem (Certificate bundle)
+2026-12-03 09:14:59 [INFO]   - C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/nginx/ssl/soar.local.key (Private key)
+2026-12-03 09:14:59 [INFO]   - C:/Users/alex0/Documents/Projects/soar-ransomware-lab/infra/docker/config/nginx/ssl/soar.local.crt (Certificate)

@@ -2,6 +2,11 @@
 # Scrapes the SOAR API /metrics exposition, cAdvisor container stats and
 # the observability backends themselves. Tempo remote-writes derived
 # span/service-graph metrics here (--enable-feature=remote-write-receiver).
+# OBS-P2-001: container/saturation rules — evaluated in-server so the
+# signals exist as ALERTS series even without a dedicated alertmanager.
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
 global:
   scrape_interval: 15s
   evaluation_interval: 30s
@@ -11,6 +16,11 @@ global:
 scrape_configs:
   - job_name: soar-api
     metrics_path: /metrics
+    # P1.3: /metrics is no longer anonymous — the scrape authenticates with
+    # the metrics-scoped service token (Authorization: Service-Token …).
+    authorization:
+      type: Service-Token
+      credentials_file: /etc/prometheus/secrets/metrics-token
     static_configs:
       - targets: ["api:8000"]
         labels: {service: soar-api}
@@ -75,6 +85,14 @@ scrape_configs:
       - targets: ["elasticsearch-exporter:9114"]
         labels: {service: elasticsearch}
 
+  # P35: edge nginx via nginx-prometheus-exporter (stub_status on
+  # /nginx-status, internal allow-list). Feeds EDGE-* alerts.
+  - job_name: nginx
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["nginx-exporter:9113"]
+        labels: {service: nginx}
+
   # === Core SOAR service metrics (CORE-OBS-002/005) ===
   - job_name: thehive-jmx
     static_configs:
@@ -117,7 +135,8 @@ scrape_configs:
           - https://cortex:9443/api/status
           # MISP-EVAL-002: threat-intel stack — public heartbeat (lab CA)
           - https://misp/users/heartbeat
-          # SSO-EVAL-004: TLS-only SSO plane (lab CA)
+          # SSO stack — TLS-only plane (KC26 /health on mgmt :9000 is HTTPS,
+          # oauth2-proxy fronts :8443; lab CA)
           - https://keycloak:9000/health/ready
           - https://oauth2-proxy-web:8443/ping
           - https://oauth2-proxy-shuffle:8443/ping
@@ -194,6 +213,8 @@ scrape_configs:
           - redis:6379
           - shuffle-backend:5443
           - tenzir-node:5160
+          # P37: edge TLS cert expiry feeds obs_cert_expiry_* alerts
+          - nginx:443
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

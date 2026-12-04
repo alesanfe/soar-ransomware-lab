@@ -462,7 +462,7 @@
       "uid": "loki"
      },
      "editorMode": "code",
-     "expr": "{compose_service=~\"$service\"} |~ \"(?i)error|exception|traceback|fatal\" !~ \"MultiAuthSrv|o\\.e\\.c\\.Authenticated|Authentication using API key|Use of initial user|AuthenticationError\"",
+     "expr": "{compose_service=~\"$service\"} |~ \"(?i)error|exception|traceback|fatal\" !~ \"MultiAuthSrv|o[.]e[.]c[.]Authenticated|Authentication using API key|Use of initial user|AuthenticationError\"",
      "queryType": "range",
      "refId": "A"
     }
@@ -715,7 +715,7 @@
      },
      "method": "POST",
      "urlPath": "/workflowexecution/_search",
-     "body": "{\"size\": 50, \"sort\": [{\"started_at\": \"desc\"}], \"_source\": [\"execution_id\", \"status\", \"started_at\", \"completed_at\", \"last_node\", \"workflow_id\"], \"script_fields\": {\"started_iso\": {\"script\": {\"source\": \"return java.time.Instant.ofEpochSecond(doc['started_at'].value).toString()\"}}, \"duration_s\": {\"script\": {\"source\": \"return doc['completed_at'].size() == 0 || doc['completed_at'].value <= 0 ? -1 : doc['completed_at'].value - doc['started_at'].value\"}}}}",
+     "body": "{\"size\": 50, \"sort\": [{\"started_at\": \"desc\"}], \"_source\": [\"execution_id\", \"status\", \"started_at\", \"completed_at\", \"last_node\", \"workflow_id\"], \"script_fields\": {\"started_iso\": {\"script\": {\"source\": \"return params._source.started_at != null ? java.time.Instant.ofEpochSecond(params._source.started_at).toString() : null\"}}, \"duration_s\": {\"script\": {\"source\": \"def c = params._source.completed_at; def s = params._source.started_at; return (c == null || s == null || c <= 0) ? -1 : c - s\"}}}}",
      "fields": [
       {
        "name": "execution_id",
@@ -804,6 +804,6 @@
  "timezone": "browser",
  "title": "SOAR Logs & Errors",
  "uid": "soar-logs",
- "version": 1794258554,
+ "version": 1796296942,
  "weekStart": ""
 }

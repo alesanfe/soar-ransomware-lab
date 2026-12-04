@@ -6,7 +6,7 @@ name: soar-lab-core
 
 services:
   redis:
-    image: ${REDIS_IMAGE:-redis:7-alpine}
+    image: ${REDIS_IMAGE:-redis:7-alpine@sha256:8da19c7399dca900c6822a1cf30f9d2285585e2c4b457ff4095b0f4500054d3f}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_redis
     user: root
     # TLS on :6379 (lab PKI) — plaintext port disabled. Clients use
@@ -57,7 +57,7 @@ services:
         max-file: "3"
 
   thehive:
-    image: ${THEHIVE_IMAGE:-strangebee/thehive:5.7.8-1}
+    image: ${THEHIVE_IMAGE:-strangebee/thehive:5.7.8-1@sha256:0f0a306667b8a7b73a85b03a4e485d46e4a50e5f5ec9972afd6465ea2e5280bc}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_thehive
     ports:
       - "127.0.0.1:${THEHIVE_HOST_PORT:-8100}:9443"
@@ -97,6 +97,7 @@ services:
       - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/config/thehive.conf:/etc/thehive/application.conf:ro
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     healthcheck:
       test: [ "CMD-SHELL", "curl -fsS --cacert /opt/certs/ca.crt https://localhost:9443/api/v1/status/public" ]
       interval: 30s
@@ -147,6 +148,8 @@ services:
       - ../../../infra/docker/config/certs/ca.crt:/opt/certs/ca.crt:ro
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
+      - egress_net  # analyzer/responder catalog (download.thehive-project.org)
     healthcheck:
       test: [ "CMD-SHELL", "curl -s --max-time 25 -o /dev/null -w '%{http_code}' --cacert /opt/certs/ca.crt https://localhost:9443/ | grep -qE '^[23]'" ]
       interval: 30s
@@ -172,7 +175,7 @@ services:
         max-file: "3"
 
   shuffle-frontend:
-    image: ${SHUFFLE_FRONTEND_IMAGE:-ghcr.io/shuffle/shuffle-frontend:2.2.1}
+    image: ${SHUFFLE_FRONTEND_IMAGE:-ghcr.io/shuffle/shuffle-frontend:2.2.1@sha256:0561dd421382f70d15cada11a324b40762f0930522fcc1b51edcce9c87cc0f00}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_shuffle_frontend
     ports:
       - "127.0.0.1:${SHUFFLE_UI_PORT:-8081}:80"
@@ -188,6 +191,7 @@ services:
       - ../../../infra/docker/config/certs/ca.crt:/etc/nginx/ssl/ca.crt:ro
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
       - ti_net
     depends_on:
       shuffle-backend:
@@ -216,7 +220,7 @@ services:
         max-file: "3"
 
   shuffle-backend:
-    image: ${SHUFFLE_BACKEND_IMAGE:-ghcr.io/shuffle/shuffle-backend:2.2.1}
+    image: ${SHUFFLE_BACKEND_IMAGE:-ghcr.io/shuffle/shuffle-backend:2.2.1@sha256:0cc1775e48b7d94b7f16d0be713aa274ced52be24ad521beaaf58c67023fd2e5}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_shuffle_backend
     environment:
       SHUFFLE_ELASTIC: "true"
@@ -253,7 +257,9 @@ services:
       - "127.0.0.1:${SHUFFLE_API_PORT:-15001}:5443"
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
       - ti_net
+      - egress_net  # app/workflow catalog fetch
     depends_on:
       opensearch:
         condition: service_healthy
@@ -282,9 +288,11 @@ services:
   # http.ListenAndServe, so plaintext stays on loopback (never crosses the
   # bridge) and callers use https://shuffle-backend:5443.
   shuffle-backend-tls:
-    image: ${NGINX_IMAGE:-nginx:1.27-alpine}
+    image: ${NGINX_IMAGE:-nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_shuffle_backend_tls
     network_mode: "service:shuffle-backend"
+    security_opt:
+      - no-new-privileges:true
     read_only: true
     tmpfs:
       - /tmp
@@ -299,11 +307,13 @@ services:
       shuffle-backend:
         condition: service_started
     healthcheck:
-      # Loopback probe to the backend through the shared netns: if the
-      # backend was recreated, this sidecar stays pinned to the DEAD netns
-      # (same stale-ID trap as api-egress-guard) and 127.0.0.1:5001 vanishes
-      # → unhealthy flags the drift. Plaintext is loopback-only, no creds.
-      test: [ "CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5001/api/v1/health || exit 1" ]
+      # End-to-end probe through the TLS terminator itself: hitting
+      # https://localhost:5443 exercises BOTH the nginx listener and its
+      # upstream (127.0.0.1:5001) — if the backend was recreated this
+      # sidecar is pinned to the DEAD netns and the upstream refuses, and
+      # if nginx dies the listener vanishes. A :5001-only probe would
+      # report healthy while :5443 was dead (verified live 2026-11-15).
+      test: [ "CMD-SHELL", "wget -q -O /dev/null --no-check-certificate https://127.0.0.1:5443/api/v1/health || exit 1" ]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -329,7 +339,7 @@ services:
   # plaintext stays loopback-only (sidecar + healthcheck), TLS callers
   # use :5443. Same NET_ADMIN sidecar pattern as api-egress-guard.
   shuffle-backend-ingress-guard:
-    image: ${NETSHOOT_IMAGE:-nicolaka/netshoot:v0.14}
+    image: ${NETSHOOT_IMAGE:-nicolaka/netshoot:v0.14@sha256:7f08c4aff13ff61a35d30e30c5c1ea8396eac6ab4ce19fd02d5a4b3b5d0d09a2}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_shuffle_backend_ingress_guard
     network_mode: "service:shuffle-backend"
     cap_add:
@@ -382,6 +392,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     healthcheck:
       test: [ "CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/health')\" || exit 1" ]
       interval: 15s
@@ -404,7 +415,7 @@ services:
         max-file: "3"
 
   tenzir-node:
-    image: ${TENZIR_IMAGE:-tenzir/tenzir:v6.8.1}
+    image: ${TENZIR_IMAGE:-tenzir/tenzir:v6.8.1@sha256:552be0c8e4d41429487ec918c765e7ad2a02b9874e07c9dde62678858caf622c}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_tenzir_node
     entrypoint: [ "tenzir-node" ]
     # TENZIR_WEB_MODE (CORE-SEC-003 / SOAR-016): "server" — TLS (lab CA
@@ -417,11 +428,16 @@ services:
     volumes:
       - ../config/certs/tenzir-node.crt:/etc/tenzir/tls/tenzir-node.crt:ro
       - ../config/certs/tenzir-node.key:/etc/tenzir/tls/tenzir-node.key:ro
+      # Named vols (not the image's anonymous VOLUME defaults): tokens and
+      # event state must survive `docker compose down/up` (TC-22).
+      - tenzir_cache:/var/cache/tenzir
+      - tenzir_data:/var/lib/tenzir
     ports:
       - "127.0.0.1:${TENZIR_API_PORT:-15160}:5160"
       - "127.0.0.1:${TENZIR_LOG_PORT:-15140}:1514"
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     healthcheck:
       test: [ "CMD-SHELL", "tenzir --connection-timeout=30s --connection-retry-delay=1s 'api \"/ping\"' || exit 1" ]
       interval: 30s
@@ -451,7 +467,7 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_orborus
     environment:
       SHUFFLE_APP_SDK_TIMEOUT: 300
-      SHUFFLE_ORBORUS_EXECUTION_CONCURRENCY: "5"
+      SHUFFLE_ORBORUS_EXECUTION_CONCURRENCY: "10"
       SHUFFLE_ORBORUS_EXECUTION_TIMEOUT: "600"
       SHUFFLE_ORBORUS_UUID: "69a3f786-b6ee-4410-9c54-7b8277710cec"
       ENVIRONMENT_NAME: ${SHUFFLE_ENV_NAME:-Shuffle}
@@ -516,7 +532,12 @@ services:
       # pipelines stay OFF. Verified live: rm'd orphan came back until
       # SHUFFLE_SKIP_PIPELINES was set.
       SHUFFLE_SKIP_PIPELINES: ${SHUFFLE_SKIP_PIPELINES:-true}
-      SHUFFLE_PIPELINE_URL: ${SHUFFLE_PIPELINE_URL:-}
+      # An EMPTY value doesn't disable Orborus's ~1/s pipeline poll — the
+      # Go code falls back to http://tenzir-node:5160, which is TLS-only,
+      # spamming "prepare connection error (SSL routines)" every second.
+      # Point it at the real HTTPS endpoint (harmless while pipelines stay
+      # skipped; correct scheme if re-enabled).
+      SHUFFLE_PIPELINE_URL: ${SHUFFLE_PIPELINE_URL:-${TENZIR_URL:-https://tenzir-node:5160}}
       SHUFFLE_APP_NETWORK: soar_net
       SHUFFLE_BASE_IMAGE_NAME: ghcr.io/shuffle/shuffle-worker
       ORBORUS_CONTAINER_NAME: ${COMPOSE_PROJECT_NAME:-soar}_orborus
@@ -525,6 +546,7 @@ services:
       - ../config/certs/ca.crt:/etc/ssl/certs/lab-ca.crt:ro
     networks:
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     depends_on:
       opensearch:
         condition: service_healthy
@@ -558,7 +580,7 @@ services:
   redis-exporter:
     # CORE-OBS-005: dedicated Redis metrics exporter — non-root static
     # image, cap_drop ALL, read-only FS, creds via env (never argv).
-    image: ${REDIS_EXPORTER_IMAGE:-oliver006/redis_exporter:v1.66.0}
+    image: ${REDIS_EXPORTER_IMAGE:-oliver006/redis_exporter:v1.66.0@sha256:d98e6db8094f491b95791e9f776b0ba30a20aeacb90e18334935d5e51bf2e6a1}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_redis_exporter
     environment:
       # Server is TLS-only (lab PKI) — exporter must use rediss + CA.
@@ -570,6 +592,7 @@ services:
     networks:
       - ti_net
       - soar_net
+      - publish_net  # host port publish (PER-EVAL-002)
     depends_on:
       redis:
         condition: service_healthy
@@ -586,6 +609,7 @@ services:
         limits:
           cpus: '0.25'
           memory: 128M
+          pids: 64  # static Go exporter — handful of goroutines
         reservations:
           cpus: '0.1'
           memory: 32M

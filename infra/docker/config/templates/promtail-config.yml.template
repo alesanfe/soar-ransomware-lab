@@ -65,6 +65,17 @@ scrape_configs:
           expression: "(?i)(cookie[\"']?\\s*[:=]\\s*)([^\\s;]+)"
           replace: "${1}<REDACTED>"
 
+  # IDS-EVAL-003: Suricata EVE from the victim IDS sidecar. The container
+  # shares victim-sim's netns so docker_sd never discovers it — a static
+  # file tail over the shared suricata_eve volume is the handoff.
+  - job_name: suricata-eve
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: suricata
+          container: victim_ids
+          __path__: /var/log/suricata/eve.json
+
   # NOTE: a `system-logs` job scraping /var/log/** was removed — the path
   # resolves INSIDE the promtail container (no host mount exists), so it
   # only ever tailed image-build leftovers (apt/dpkg/faillog) and, under

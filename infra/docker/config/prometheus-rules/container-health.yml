@@ -1,0 +1,78 @@
+# OBS-P2-001: container-level health/saturation rules evaluated by
+# Prometheus itself (complements the Grafana-provisioned alert groups).
+groups:
+  - name: container_health
+    rules:
+      - alert: ContainerDown
+        # cAdvisor last-seen older than 2m => container exited/crashed
+        expr: (time() - container_last_seen{job="cadvisor", image!=""}) > 120
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "container {{ $labels.name }} down >2m"
+
+      - alert: ContainerRestartLoop
+        expr: changes(container_start_time_seconds{job="cadvisor", image!=""}[15m]) > 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "container {{ $labels.name }} restarted >3x in 15m"
+
+      - alert: ContainerCpuSaturation
+        expr: |
+          sum by (name) (rate(container_cpu_usage_seconds_total{job="cadvisor", image!=""}[5m]))
+            / on(name) group_left
+          max by (name) (container_spec_cpu_quota{job="cadvisor", image!=""} / container_spec_cpu_period{job="cadvisor", image!=""})
+            > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.name }} cpu >90% of limit"
+
+      - alert: ContainerMemSaturation
+        expr: |
+          container_memory_working_set_bytes{job="cadvisor", image!=""}
+            / container_spec_memory_limit_bytes{job="cadvisor", image!=""} > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.name }} memory >90% of limit"
+
+      - alert: ContainerPidsSaturation
+        expr: |
+          container_processes{job="cadvisor", image!=""}
+            / container_spec_pids_limit{job="cadvisor", image!=""} > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.name }} pids >80% of limit"
+
+      - alert: TlsCertExpiring30d
+        expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 30
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS cert for {{ $labels.instance }} expires in <30d"
+
+      - alert: TlsCertExpiring7d
+        expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 7
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "TLS cert for {{ $labels.instance }} expires in <7d"
+
+      - alert: HealthcheckCoverageMissing
+        # scrape target down = service whose health signal vanished
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "scrape target {{ $labels.job }}/{{ $labels.instance }} down"

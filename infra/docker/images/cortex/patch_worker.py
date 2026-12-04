@@ -6,9 +6,16 @@ instead of the default python-requests UA, which Cloudflare blocks with
 HTTP 403.
 """
 import os
-import cortexutils.worker
+import importlib.util
 
-wf = cortexutils.worker.__file__
+# find_spec locates the module WITHOUT executing it — importing
+# cortexutils.worker directly would crash on images whose worker.py is
+# already corrupted by a previous double-patch (IndentationError), making
+# the repair impossible.
+_spec = importlib.util.find_spec("cortexutils.worker")
+if _spec is None or not _spec.origin:
+    raise SystemExit("cortexutils.worker not found in image")
+wf = _spec.origin
 with open(wf) as f:
     src = f.read()
 
@@ -31,7 +38,15 @@ new = (
     "                        self.error('Input file does not exist')"
 )
 
-if old in src:
+# Idempotency: the patched block still contains `old` verbatim, so a plain
+# `old in src` check re-patches an already-patched file into nested/broken
+# try/except (IndentationError at import). The fallback path string is the
+# reliable "already patched" marker.
+_PATCHED_MARKER = "/job/input/input.json"
+
+if _PATCHED_MARKER in src:
+    print("Already patched %s — skipping stdin patch" % wf)
+elif old in src:
     src = src.replace(old, new, 1)
     with open(wf, "w") as f:
         f.write(src)

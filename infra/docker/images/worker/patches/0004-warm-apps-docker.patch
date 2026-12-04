@@ -36,7 +36,7 @@ index fb7b3e5..7877cfb 100644
  	// This is an escape hatch for development only
  	// Typically meant to be used when you aren't sure how to make a workflow run in bad scenarios, and want to rapidly debug it.
  	if shutdownDisabled == "true" {
-@@ -874,8 +896,187 @@ func deployk8sApp(image string, identifier string, env []string) error {
+@@ -874,8 +896,188 @@ func deployk8sApp(image string, identifier string, env []string) error {
  
  //** ENDREMOVE ***/
  
@@ -88,6 +88,7 @@ index fb7b3e5..7877cfb 100644
 +			fmt.Sprintf("BASE_URL=%s", appCallbackUrl),
 +			fmt.Sprintf("SHUFFLE_LOGS_DISABLED=%s", logsDisabled),
 +			fmt.Sprintf("SHUFFLE_APP_SDK_WAITRESS_THREADS=%s", waitressThreads),
++			fmt.Sprintf("SHUFFLE_APP_SDK_TIMEOUT=%s", os.Getenv("SHUFFLE_APP_SDK_TIMEOUT")),
 +		},
 +	}
 +	hostConfig := &container.HostConfig{

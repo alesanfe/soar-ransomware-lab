@@ -21,8 +21,13 @@ networks:
     name: bridge
     external: true
   soar_net:
+    # Internal-only plane (PER-EVAL-001): no NAT route means none of the
+    # ~29 east-west services can reach the internet at all — physical egress
+    # control, not policy. Services that legitimately need outbound access
+    # (cortex analyzer catalog, shuffle app catalog) attach to egress_net.
     name: soar_net
     driver: bridge
+    internal: true
     driver_opts:
       com.docker.network.bridge.name: soar_net
     ipam:
@@ -36,17 +41,65 @@ networks:
       com.docker.network.bridge.name: ti_net
     ipam:
       config:
-        - subnet: 172.22.0.0/16
+        - subnet: 10.101.0.0/16
   logging_net:
     name: logging_net
     driver: bridge
+    internal: true
     driver_opts:
       com.docker.network.bridge.name: logging_net
     ipam:
       config:
-        - subnet: 172.23.0.0/16
+        - subnet: 10.102.0.0/16
+  publish_net:
+    # Host-publish plane (PER-EVAL-002): Docker silently drops `ports:`
+    # bindings when EVERY network a container joins is internal — all edge
+    # services lost their host ports when soar_net/logging_net/ti_net went
+    # internal (verified live: NetworkSettings.Ports = {}). Non-internal is
+    # required for inbound DNAT; enable_ip_masquerade=false keeps outbound
+    # unroutable on real Linux so published services still get no NAT egress
+    # (Docker Desktop's vpnkit bypasses the flag — documented limitation).
+    name: publish_net
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: publish_net
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: 10.103.0.0/16
+  egress_net:
+    # Dedicated egress plane: the ONLY network with a NAT route in the
+    # hardened topology (besides misp_internal feeds). Attached solely to
+    # services that fetch external resources — cortex (analyzer catalog)
+    # and shuffle-backend (app catalog).
+    name: egress_net
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: egress_net
+    ipam:
+      config:
+        - subnet: 10.200.0.0/16
+  analyzer_net:
+    # Isolated egress plane for ephemeral Cortex analyzer/responder job
+    # containers: they need internet for OSINT lookups but must NOT reach
+    # any lab service (zero east-west — no compose service attaches here).
+    # Pre-created by `make up` (compose labels) since nothing references it.
+    name: analyzer_net
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: analyzer_net
+    ipam:
+      config:
+        - subnet: 10.201.0.0/16
 
 volumes:
+  # TC-33: real malware samples for hash-verification E2E tests. Named
+  # volume (VM ext4) — NOT a Windows bind-mount: Defender quarantines the
+  # samples on sight and 9p mounts go stale for host-created files.
+  # Populated by `make fetch-gminst4ll-samples` (bridge-network container).
+  gminst4ll_samples:
+    name: soar_gminst4ll_samples
+    driver: local
   # Core SOAR volumes
   # GRAF-D6: real named volume (VM ext4), not a Windows bind-mount —
   # Elasticsearch watermarks must measure the Docker data disk, not the
@@ -89,6 +142,14 @@ volumes:
       type: none
       o: bind
       device: ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/data/redis
+  # Tenzir node state (web tokens, event archive/index). The image declares
+  # these as VOLUME -> anonymous vols, which `docker compose down` destroys —
+  # losing the X-Tenzir-Token minted by init_tenzir_token.sh and breaking
+  # every token-authenticated call after a down/up cycle (TC-22).
+  tenzir_cache:
+    driver: local
+  tenzir_data:
+    driver: local
   nginx_logs:
     driver: local
     driver_opts:
@@ -128,6 +189,10 @@ volumes:
   # them here as bind-mounts would leak driver_opts through the compose
   # merge and silently re-bind them to runtime/data.
 
+  # cert-renewer health markers + ephemeral CA-db config (tiny)
+  cert_renewer_state:
+    driver: local
+
 services:
   # --- Restricted Docker API proxy (SOAR-012) ---
   # Lives in the DEFAULT set (moved out of the hardened overlay in
@@ -135,7 +200,7 @@ services:
   # depends_on from a default-set compose cannot resolve a service that
   # only exists in the optional hardened overlay.
   docker-socket-proxy:
-    image: ${DOCKER_PROXY_IMAGE:-tecnativa/docker-socket-proxy:v0.4.1}
+    image: ${DOCKER_PROXY_IMAGE:-tecnativa/docker-socket-proxy:v0.4.1@sha256:3400c429c5f9e1b21d62130fb93b16e2e772d4fb7695bd52fc2b743800b9fe9e}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_docker_proxy
     environment:
       # Whitelist the minimum verb groups the consumers need.
@@ -188,7 +253,7 @@ services:
         max-file: "3"
 
   elasticsearch:
-    image: ${ELASTICSEARCH_IMAGE:-docker.elastic.co/elasticsearch/elasticsearch:7.10.2}
+    image: ${ELASTICSEARCH_IMAGE:-docker.elastic.co/elasticsearch/elasticsearch:7.10.2@sha256:d528cec81720266974fdfe7a0f12fee928dc02e5a2c754b45b9a84c84695bfd9}
     container_name: ${COMPOSE_PROJECT_NAME:-soar}_elasticsearch
     environment:
       - discovery.type=single-node
@@ -227,6 +292,7 @@ services:
     networks:
       - soar_net
       - ti_net
+      - publish_net  # host port publish (PER-EVAL-002)
     healthcheck:
       test: [ "CMD-SHELL", "curl -fsS --cacert /usr/share/elasticsearch/config/certs/ca.crt -u elastic:${ELASTIC_PASSWORD} 'https://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=10s' || exit 1" ]
       interval: 30s
@@ -242,6 +308,164 @@ services:
         reservations:
           cpus: '${ELASTICSEARCH_CPU_RESERVATION:-1.0}'
           memory: ${ELASTICSEARCH_MEMORY_RESERVATION:-2G}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # DR-ZERO-001..004: scheduled application-consistent backups.
+  # Mounts every stateful volume :ro (no docker socket needed — unlike the
+  # host-side scripts which spawn helper containers), quiesces the data
+  # stores (ES/OS _flush, redis SAVE, pg CHECKPOINT, sqlite wal_checkpoint,
+  # MariaDB FTWRL), encrypts AES-256-CBC, replicates to the `backups`
+  # bucket with a bucket-scoped identity, and prunes to BACKUP_KEEP sets
+  # locally AND remotely. Output layout matches backup_*_stack.sh so the
+  # existing drill restores agent sets unchanged.
+  backup-agent:
+    build:
+      context: ../images/backup-agent
+      dockerfile: Dockerfile
+    image: ${BACKUP_AGENT_IMAGE:-soar-backup-agent:1.0.0}
+    container_name: ${COMPOSE_PROJECT_NAME:-soar}_backup_agent
+    environment:
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?BACKUP_PASSPHRASE required - set in .env}
+      BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY:?}
+      BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY:?}
+      BACKUP_AGENT_INTERVAL: ${BACKUP_AGENT_INTERVAL:-86400}
+      BACKUP_AGENT_FIRST_DELAY: ${BACKUP_AGENT_FIRST_DELAY:-120}
+      BACKUP_KEEP: ${BACKUP_KEEP:-5}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-backups}
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?}
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_PASSWORD:?}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      GRAFANA_DATABASE_PASSWORD: ${GRAFANA_DATABASE_PASSWORD:?}
+      MISP_DB_PASSWORD: ${MISP_DB_PASSWORD:?}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - es_data:/sources/es_data:ro
+      - thehive_data:/sources/thehive_data:ro
+      - thehive_files:/sources/thehive_files:ro
+      - cortex_data:/sources/cortex_data:ro
+      - shuffle_apps:/sources/shuffle_apps:ro
+      - shuffle_files:/sources/shuffle_files:ro
+      - redis_data:/sources/redis_data:ro
+      - nginx_logs:/sources/nginx_logs:ro
+      - misp_db:/sources/misp_db:ro
+      - misp_files:/sources/misp_files:ro
+      - misp_logs:/sources/misp_logs:ro
+      - misp_configs:/sources/misp_configs:ro
+      - opensearch_data:/sources/opensearch_data:ro
+      - grafana_data:/sources/grafana_data:ro
+      - grafana_db_data:/sources/grafana_db_data:ro
+      - loki_data:/sources/loki_data:ro
+      - tempo_data:/sources/tempo_data:ro
+      - prometheus_data:/sources/prometheus_data:ro
+      - s3_data:/sources/s3_data:ro
+      - s3_vol2_data:/sources/s3_vol2_data:ro
+      - tenzir_data:/sources/tenzir_data:ro
+      - tenzir_cache:/sources/tenzir_cache:ro
+      # api_data stays ro — the agent snapshots sqlite via the online
+      # .backup API into tmpfs staging (no writes against the live dir)
+      - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/data/api:/sources/api_data:ro
+      - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/config:/sources/rendered_config:ro
+      - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/backups:/backups:rw
+      - ../config/certs/ca.crt:/certs/ca.crt:ro
+    networks:
+      - soar_net
+      - logging_net
+      # misp_db_net is internal:true — misp-db lives there exclusively
+      # since the egress-isolation change; the agent only needs east-west.
+      - misp_db_net
+    # Runs as root: volume files are owned by foreign service uids — read
+    # access is bound by ro mounts; privilege is bound by these controls.
+    # DAC_READ_SEARCH is the minimal capability for a backup agent: read
+    # any file regardless of owner/mode, no write bypass (mounts stay ro).
+    user: "0:0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_READ_SEARCH
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      s3-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "[ -f /backups/.agent-state ] && grep -q ' OK ' /backups/.agent-state || exit 1",
+        ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 300s
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  cert-renewer:
+    # PKI-ZERO: CA operator sidecar — daily loop that keeps crl.pem fresh,
+    # re-issues leaf certs < RENEW_BEFORE_DAYS from expiry (atomic replace
+    # in the shared certs dir) and restarts the owning container through
+    # the docker-socket-proxy (POST allowed — no raw socket). It also
+    # emits SECRET_AGE_ALERT lines consumed by the Loki alert rule.
+    build:
+      context: ../images/cert-renewer
+      dockerfile: Dockerfile
+    image: ${CERT_RENEWER_IMAGE:-soar-cert-renewer:1.0.0}
+    container_name: ${COMPOSE_PROJECT_NAME:-soar}_cert_renewer
+    environment:
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+      RENEW_BEFORE_DAYS: ${RENEW_BEFORE_DAYS:-30}
+      SECRET_MAX_AGE_DAYS: ${SECRET_MAX_AGE_DAYS:-90}
+      CRL_DAYS: ${CRL_DAYS:-30}
+      CERT_RENEWER_INTERVAL: ${CERT_RENEWER_INTERVAL:-86400}
+      CERT_RENEWER_FIRST_DELAY: ${CERT_RENEWER_FIRST_DELAY:-60}
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-soar}
+      TZ: ${TZ:-UTC}
+    volumes:
+      # Writable: renewed leafs + crl.pem + ca-db must land in the shared
+      # certs dir so services pick them up on restart. ca.key is mounted
+      # ro (signing needs read only) — the single gated exception where
+      # the CA key enters a container (the CA operator itself).
+      - ../config/certs:/certs:rw
+      - ../config/certs/ca.key:/certs/ca.key:ro
+      - ${RUNTIME_DIR:-${ARTIFACTS_DIR:-../../../runtime}}/secrets:/rotation:ro
+      - cert_renewer_state:/state
+    networks:
+      - soar_net
+    user: "0:0"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      docker-socket-proxy:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "[ -f /state/agent.state ] && grep -q healthy /state/agent.state || exit 1",
+        ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+    restart: unless-stopped
     logging:
       driver: "json-file"
       options:

@@ -7,7 +7,7 @@
 
 # Default pins one of the analyzer tags in patch_analyzers.py (all are
 # version-tagged there); the script always overrides it via --build-arg.
-ARG ANALYZER_IMAGE=ghcr.io/thehive-project/abuse_finder:3
+ARG ANALYZER_IMAGE=ghcr.io/thehive-project/abuse_finder:3@sha256:c14ab55110836cb1c9afafb842faf6079d68727ca54886ee8cd03ece93d7345f
 # checkov:skip=CKV_DOCKER_7: base is parametrized; callers pass pinned tags (patch_analyzers.py list, ARG default pinned)
 FROM ${ANALYZER_IMAGE}
 

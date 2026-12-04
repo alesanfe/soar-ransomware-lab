@@ -31,5 +31,39 @@
       "reason": "RESIDUAL (SOAR-012): spawns/cleans shuffle-worker containers. Same DK-P0-006 migration pending.",
       "expires": "2027-05-06"
     }
+  },
+  "cadvisor": {
+    "cap-drop-all": {
+      "reason": "Reads /proc, /sys/fs/cgroup and /dev/disk of EVERY container — needs the full root capability set (DAC_READ_SEARCH + SYS_PTRACE-equivalent surface). Metrics exposed only on internal logging_net.",
+      "expires": "2027-05-16"
+    }
+  },
+  "netns-guardian": {
+    "cap-drop-all": {
+      "reason": "Raw /var/run/docker.sock rw mount (container rm needs DELETE the restricted proxy intentionally lacks). Socket access = host root anyway; caps irrelevant. network_mode:none + nnp + read_only are the real controls.",
+      "expires": "2027-05-16"
+    },
+    "no-direct-docker-socket": {
+      "reason": "Sole netns-repair actor — the proxy whitelists GET/POST only; reattaching sidecars requires DELETE /containers. Documented privileged-equivalent.",
+      "expires": "2027-05-16"
+    }
+  },
+  "api-egress-guard": {
+    "cap-drop-all": {
+      "reason": "iptables programming inside the api netns requires NET_ADMIN — that IS the control, not a gap.",
+      "expires": "2099-01-01"
+    }
+  },
+  "victim-ids": {
+    "cap-drop-all": {
+      "reason": "Suricata IDS sniffing requires NET_ADMIN+NET_RAW by design (victim lab segment).",
+      "expires": "2099-01-01"
+    }
+  },
+  "shuffle-backend-ingress-guard": {
+    "cap-drop-all": {
+      "reason": "tc/iptables netem injection on the shuffle-backend netns requires NET_ADMIN — dedicated sidecar so the backend itself stays capless.",
+      "expires": "2099-01-01"
+    }
   }
 }

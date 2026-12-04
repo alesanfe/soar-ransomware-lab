@@ -1,5 +1,12 @@
 # Grafana Tempo — trace backend for the OTel collector. Single-binary,
 # local blocks on a bind volume; lab retention is short on purpose.
+
+# No phone-home: the egress guard drops stats.grafana.org and the failed
+# reports spam the log (~5 errors/min) — plus a lab should not emit
+# telemetry externally.
+usage_report:
+  reporting_enabled: false
+
 server:
   http_listen_port: 3200
   # GRAF-D10: internal TLS — Grafana/Tempo-search datasources and Prometheus

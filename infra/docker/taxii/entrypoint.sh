@@ -25,8 +25,12 @@ PY
 
 # TLS-only: medallion's own runner is HTTP-only, so the Flask app is
 # served by gunicorn with the lab CA-signed certificate.
+# workers=1 is REQUIRED: the backend is medallion's in-memory store —
+# each gunicorn worker would own a private copy, so a POST landing on
+# worker A is invisible to a GET served by worker B (observed as
+# push-then-pull returning an empty collection, TC-41).
 exec gunicorn --bind 0.0.0.0:5000 \
-    --workers 2 \
+    --workers 1 \
     --certfile /etc/taxii/tls/taxii.crt \
     --keyfile /etc/taxii/tls/taxii.key \
     --chdir /srv \
