@@ -13,6 +13,8 @@ from soar_lab.domain.statistics import (
     percentile,
     percentiles,
     summary_stats,
+    t_critical_975,
+    welch_ci95,
 )
 
 
@@ -26,6 +28,18 @@ class TestCanonicalPercentile:
     def test_empty_and_single(self):
         assert percentile([], 90) == 0.0
         assert percentile([7.5], 99) == 7.5
+
+    def test_none_is_a_caller_bug_not_an_empty_sample(self):
+        # Contract hardening (HEX-G2): ``None`` is not an empty sample —
+        # ``[]`` maps honestly to 0.0, ``None`` raises. This also kills the
+        # proven-killable ``percentiles(data)``→``percentiles(None)`` mutant
+        # in ``summary_stats``.
+        from soar_lab.domain.statistics import MetricNotComputable
+
+        with pytest.raises(
+            MetricNotComputable, match=r"^percentile\(\) requires a sequence, got None$"
+        ):
+            percentile(None, 50)
 
     def test_bounds_validation(self):
         with pytest.raises(ValueError):
@@ -284,3 +298,77 @@ class TestGoldenOutputs:
         for fn in (iqr_outlier_bounds, mad_outlier_bounds):
             lo, hi = fn([1, 2, 3])
             assert lo == -math.inf and hi == math.inf  # (-inf, not +inf)
+
+
+class TestTCritical975:
+    """Exact Student-t quantile against the published t table."""
+
+    @pytest.mark.parametrize(
+        "df,expected",
+        [
+            (1, 12.706),
+            (2, 4.303),
+            (3, 3.182),
+            (4, 2.776),
+            (5, 2.571),
+            (10, 2.228),
+            (20, 2.086),
+            (30, 2.042),
+            (60, 2.000),
+            (120, 1.980),
+        ],
+    )
+    def test_matches_published_t_table(self, df, expected):
+        assert t_critical_975(df) == pytest.approx(expected, abs=0.001)
+
+    def test_large_df_approaches_normal(self):
+        assert t_critical_975(1e7) == pytest.approx(1.96, abs=0.001)
+
+    def test_df_must_be_positive(self):
+        from soar_lab.domain.statistics import MetricNotComputable
+
+        with pytest.raises(MetricNotComputable):
+            t_critical_975(0)
+        with pytest.raises(MetricNotComputable):
+            t_critical_975(-3)
+        with pytest.raises(MetricNotComputable):
+            t_critical_975(float("nan"))
+
+    def test_monotone_in_df(self):
+        assert t_critical_975(3) > t_critical_975(10) > t_critical_975(60)
+
+
+class TestWelchCI95:
+    def test_small_samples_wider_than_normal_approx(self):
+        # n=2+2: df ~1.2 -> t ~ 9.x, so the interval MUST be far wider
+        # than the (wrong) 1.96*SE normal interval would give.
+        lo, hi = welch_ci95([10.0, 20.0], [30.0, 60.0])
+        import statistics as st
+
+        se = math.sqrt(st.stdev([10.0, 20.0]) ** 2 / 2 + st.stdev([30.0, 60.0]) ** 2 / 2)
+        normal_half = 1.96 * se
+        assert (hi - lo) / 2 > normal_half * 2  # t(1.2)~7.9 >> 1.96
+
+    def test_large_samples_near_normal(self):
+        a = [1.0] * 20 + [2.0] * 5
+        b = [1.5] * 30
+        lo, hi = welch_ci95(a, b)
+        assert lo == pytest.approx(-0.47, abs=0.02)
+        assert hi == pytest.approx(-0.13, abs=0.02)
+
+    def test_not_computable_inputs(self):
+        assert welch_ci95([1.0], [2.0, 3.0]) is None
+        assert welch_ci95([1.0, 2.0], [3.0]) is None
+        assert welch_ci95([5.0, 5.0], [5.0, 5.0]) is None  # zero SE
+
+    def test_centered_on_mean_delta(self):
+        a = [3.0, 5.0, 7.0]
+        b = [1.0, 1.5]
+        lo, hi = welch_ci95(a, b)
+        delta = _st.mean(a) - _st.mean(b)
+        assert (lo + hi) / 2 == pytest.approx(delta, abs=0.01)
+
+    def test_symmetric_bounds(self):
+        lo, hi = welch_ci95([2.0, 4.0, 6.0], [10.0, 12.0])
+        mid = (lo + hi) / 2
+        assert mid - lo == pytest.approx(hi - mid, abs=1e-9)

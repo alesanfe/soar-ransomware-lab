@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -23,21 +24,56 @@ THRESHOLDS = (
     / "security_thresholds.yaml"
 )
 REQUIREMENTS_LOCK = Path(__file__).resolve().parents[2] / "requirements.lock"
+ARTIFACT_DIR = Path(__file__).resolve().parents[2] / "reports" / "security"
+MAX_ARTIFACT_AGE_S = 24 * 3600
+
+
+def _artifact_audit(scope: str) -> dict | None:
+    """Fresh host-generated pip-audit artifact, if present.
+
+    The lab container is egress-guarded by design, so OSV/PyPI are
+    unreachable from inside it. ``scripts/quality/pip_audit_host.py`` runs
+    the identical audit on the host and publishes timestamped JSON under
+    ``reports/security/`` (bind-mounted). Stale artifacts are ignored so
+    old results can never silently satisfy the gate.
+    """
+    path = ARTIFACT_DIR / f"pip-audit-{scope}.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if time.time() - float(data.get("generated_at", 0)) > MAX_ARTIFACT_AGE_S:
+            return None
+        return data["audit"]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError):
+        return None
 
 
 def _run_pip_audit(requirements: Path | None = None) -> dict:
+    scope = "lock" if requirements is not None else "env"
+    artifact = _artifact_audit(scope)
+    if artifact is not None:
+        return artifact
     cmd = [sys.executable, "-m", "pip_audit", "--format", "json"]
     if requirements is not None:
         cmd += ["--requirement", str(requirements)]
-    result = subprocess.run(
-        cmd,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
     try:
-        return json.loads(result.stdout) if result.stdout.strip() else {}
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+        )
+    except subprocess.TimeoutExpired:
+        result = None
+    if result is None or not result.stdout.strip():
+        pytest.fail(
+            "pip-audit produced no output — the audit service is unreachable "
+            "from this egress-guarded environment and no fresh host artifact "
+            "exists. Run 'make audit-deps' on the host first."
+        )
+    try:
+        return json.loads(result.stdout)
     except json.JSONDecodeError:
         return {"dependencies": []}
 
@@ -78,7 +114,7 @@ def lock_audit() -> dict:
     """Single pip-audit of requirements.lock per module."""
     requirements = REQUIREMENTS_LOCK if REQUIREMENTS_LOCK.exists() else None
     if requirements is None:
-        pytest.skip("requirements.lock not found — cannot audit production deps")
+        pytest.fail("requirements.lock not found — cannot audit production deps")
     return _run_pip_audit(requirements=requirements)
 
 
@@ -135,7 +171,7 @@ class TestDependencySecurity:
             assert "id" in v, f"Vulnerability missing 'id' field: {v}"
             assert "package" in v, f"Vulnerability missing 'package' field: {v}"
 
-    def test_vulnerability_count_below_threshold(self):
+    def test_vulnerability_count_below_threshold(self, lock_audit, env_audit):
         """Production dependency vulnerabilities should stay below
         threshold.
 
@@ -143,10 +179,9 @@ class TestDependencySecurity:
         ships in containers), not the whole developer environment —
         env-only tooling (virtualenv, sphinx, jupyter...) is reported
         informationally by the other tests in this class."""
-    def test_vulnerability_count_below_threshold(self, lock_audit, env_audit):
         requirements = REQUIREMENTS_LOCK if REQUIREMENTS_LOCK.exists() else None
         if requirements is None:
-            pytest.skip("requirements.lock not found — cannot audit production deps")
+            pytest.fail("requirements.lock not found — cannot audit production deps")
         data = lock_audit
         vulns = _parse_vulns(data)
         thresholds = _load_thresholds()

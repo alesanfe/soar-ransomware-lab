@@ -39,13 +39,74 @@ _SECRET_ENV_PATTERN = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD|PASS|CREDENTIAL)",
 # carries the reproduction parameters of its session.
 _SESSION_INFO: dict[str, Any] = {}
 
+# REP-006: campaign identifier shared by every artifact of one `make
+# test-e2e` run.  Resolved lazily once per pytest session: explicit env var
+# > campaign file written by the Makefile preflight > per-session fallback.
+_CAMPAIGN_ID: str | None = None
+_CAMPAIGN_ID_RESOLVED = False
+
+# REPOD-004: pytest-randomly resolves the real seed inside its own
+# ``pytest_configure``, which pluggy runs AFTER the conftest hook — so the
+# option still holds the literal "default"/"last" at record time.  Keep the
+# config object and resolve the seed lazily when environment.json is written.
+_SESSION_CONFIG: Any = None
+
+_CAMPAIGN_FILE = "current_run_id.txt"
+_CAMPAIGN_FILE_MAX_AGE_S = 12 * 3600
+
+
+def _campaign_file_candidates() -> list[Path]:
+    """Possible locations of the campaign id file (container + host).
+
+    The canonical location is ``reports/validation/results/`` — it is the
+    only reports subdir bind-mounted into ``soar_api``, so the file written
+    by the Makefile preflight is visible to both container and host pytest
+    runs.  ``reports/e2e/`` is container-local and kept only as a fallback.
+    """
+    candidates: list[Path] = []
+    repo_reports = (
+        Path("/app/reports") if Path("/app").exists() else None
+    )
+    if repo_reports is None:
+        # tests/e2e/base/run_context_mixin.py -> repo root is parents[3]
+        repo_reports = Path(__file__).resolve().parents[3] / "reports"
+    candidates.append(repo_reports / "validation" / "results" / _CAMPAIGN_FILE)
+    candidates.append(repo_reports / "e2e" / _CAMPAIGN_FILE)
+    return candidates
+
+
+def campaign_id() -> str:
+    """Return the campaign/run identifier for this pytest session (REP-006)."""
+    global _CAMPAIGN_ID, _CAMPAIGN_ID_RESOLVED
+    if _CAMPAIGN_ID_RESOLVED:
+        return _CAMPAIGN_ID or ""
+    _CAMPAIGN_ID_RESOLVED = True
+    cid = os.environ.get("E2E_CAMPAIGN_ID", "").strip()
+    if not cid:
+        for path in _campaign_file_candidates():
+            try:
+                if path.exists() and (
+                    time.time() - path.stat().st_mtime < _CAMPAIGN_FILE_MAX_AGE_S
+                ):
+                    cid = path.read_text(encoding="utf-8").strip()
+                    if cid:
+                        break
+            except OSError:
+                continue
+    _CAMPAIGN_ID = cid or f"manual-{uuid.uuid4().hex[:8]}"
+    return _CAMPAIGN_ID
+
 
 def record_session_info(config: Any) -> None:
     """Capture pytest session parameters for environment.json (EVID-002).
 
     Called once from ``pytest_configure``; the mixin reads ``_SESSION_INFO``
-    when writing each test's environment record.
+    when writing each test's environment record.  The pytest ``config``
+    object is retained so the randomly seed can be re-read after
+    pytest-randomly resolves it (REPOD-004).
     """
+    global _SESSION_CONFIG
+    _SESSION_CONFIG = config
     opt = getattr(config, "option", None)
     if opt is None:
         return
@@ -55,6 +116,28 @@ def record_session_info(config: Any) -> None:
         _SESSION_INFO["randomly_seed"] = seed
     if workers:
         _SESSION_INFO["xdist_workers"] = workers
+
+
+def _resolved_session_info() -> dict[str, Any]:
+    """Return ``_SESSION_INFO`` with the randomly seed resolved lazily.
+
+    At ``pytest_configure`` time ``option.randomly_seed`` may still be the
+    unresolved CLI value (``"default"``/``"last"``); by the time a test's
+    environment.json is written, pytest-randomly has replaced it with the
+    integer seed actually used — re-read it from the stored config.
+    """
+    info = dict(_SESSION_INFO)
+    cfg = _SESSION_CONFIG
+    if cfg is not None:
+        try:
+            seed = cfg.getoption("randomly_seed")
+        except Exception:
+            seed = None
+        if seed is not None and not isinstance(seed, str):
+            info["randomly_seed"] = seed
+        elif isinstance(seed, str) and seed not in ("default", "last"):
+            info["randomly_seed"] = seed
+    return info
 
 
 def _collect_secret_values(env: dict[str, str]) -> list[str]:
@@ -121,7 +204,9 @@ class RunContextMixin:
             "schema_version": "1.0",
             "correlation_id": self.correlation_id,
             "trace_id": self.trace_id,
+            "campaign_id": campaign_id(),
             "test_name": self.test_name,
+            "test_type": self._resolved_test_type(),
             "started_at": self.started_at,
             "workflow_name": self.workflow_name,
             "resources": {
@@ -205,6 +290,7 @@ class RunContextMixin:
             "captured_at": _now_iso(),
             "correlation_id": self.correlation_id,
             "run_id": getattr(self, "run_id", None),
+            "campaign_id": campaign_id(),
             "python": platform.python_version(),
             "pytest": pytest.__version__,
             "plugins": plugins,
@@ -216,7 +302,7 @@ class RunContextMixin:
             "git": self._git_probe(),
             "docker_server": self._docker_server_version(),
             "docker_images": self._docker_image_probe(),
-            "session": dict(_SESSION_INFO),
+            "session": _resolved_session_info(),
             "env_public": env_public,
         }
         self.write_json("environment.json", environment)
@@ -404,6 +490,62 @@ class RunContextMixin:
             return "warning"
         return "passed"
 
+    # ── REP-003 status model ────────────────────────────────────────────────
+    # test_status:    functional pytest outcome (PASSED/FAILED/SKIPPED)
+    # evidence_status: pipeline-evidence verdict (complete/incomplete/
+    #                  not_applicable/invalid) — set by assert_evidence_complete
+    # overall_status: single verdict computed by documented rules below.
+
+    def _resolved_test_type(self) -> str:
+        """Effective test_type — class attr > TC registry > default (REP-001)."""
+        resolve = getattr(self, "_effective_test_type", None)
+        if callable(resolve):
+            return resolve()
+        from .evidence_profiles import resolve_test_type
+
+        return resolve_test_type(
+            getattr(type(self), "test_type", "") or "", getattr(self, "tc_id", "")
+        )
+
+    def _test_status(self) -> str:
+        """Functional pytest outcome for this test."""
+        if getattr(self, "_pytest_outcome", None) == "skipped":
+            return "SKIPPED"
+        if getattr(self, "_pytest_failed", False):
+            return "FAILED"
+        return "PASSED"
+
+    def _overall_status(self, test_status: str, evidence_status: str) -> str:
+        """Combine functional + evidence verdicts (documented rules).
+
+        - pytest FAILED/ERROR          -> failed   (never masked)
+        - pytest SKIPPED               -> skipped
+        - test marked not_applicable   -> not_applicable
+        - evidence invalid (corrupt)   -> failed   (hard defect)
+        - evidence incomplete          -> evidence_incomplete (distinct!)
+        - otherwise                    -> passed
+        """
+        if test_status in ("FAILED", "ERROR"):
+            return "failed"
+        if test_status == "SKIPPED":
+            return "skipped"
+        if getattr(self, "_not_applicable", False):
+            return "not_applicable"
+        if evidence_status == "invalid":
+            return "failed"
+        if evidence_status == "incomplete":
+            return "evidence_incomplete"
+        return "passed"
+
+    @staticmethod
+    def _legacy_status(overall_status: str) -> str:
+        """Map overall_status to the legacy PASSED/FAILED/… vocabulary."""
+        return {
+            "passed": "PASSED",
+            "skipped": "SKIPPED",
+            "not_applicable": "NOT_APPLICABLE",
+        }.get(overall_status, "FAILED")
+
     def write_test_result(self) -> None:
         """Write result.json with test outcome summary."""
         finished_at = _now_iso()
@@ -412,6 +554,12 @@ class RunContextMixin:
         passed = sum(1 for a in self._assertions if a["passed"])
         failed = sum(1 for a in self._assertions if not a["passed"])
         total = len(self._assertions)
+
+        # REP-003: separate functional, evidence and overall verdicts.
+        test_status = self._test_status()
+        evidence_status = getattr(self, "_evidence_status", None) or "incomplete"
+        overall_status = self._overall_status(test_status, evidence_status)
+        test_type = self._resolved_test_type()
 
         # Get workflow info if available
         workflow_info: dict[str, Any] = {}
@@ -426,9 +574,17 @@ class RunContextMixin:
                 workflow_info["duration_s"] = round(duration_s, 1)
 
         result = {
-            "schema_version": "1.0",
+            "schema_version": "1.1",
             "name": self.test_name,
             "correlation_id": self.correlation_id,
+            # REP-004: full pytest nodeid (with parametrize id) for exact
+            # junit<->artifact matching in the report aggregator.
+            "nodeid": getattr(self, "_pytest_nodeid", "") or "",
+            "campaign_id": campaign_id(),
+            "test_type": test_type,
+            "test_status": test_status,
+            "evidence_status": evidence_status,
+            "overall_status": overall_status,
             "started_at": self.started_at,
             "finished_at": finished_at,
             "duration_s": round(duration_s, 1),
@@ -460,17 +616,25 @@ class RunContextMixin:
             tc_file.write_text(
                 json.dumps(
                     {
+                        "schema_version": "1.1",
                         "tc_id": tc_id,
                         "test_name": self.test_name,
+                        "nodeid": getattr(self, "_pytest_nodeid", "") or "",
                         "correlation_id": self.correlation_id,
-                        "status": (
-                            "PASSED"
-                            if failed == 0 and not getattr(self, "_pytest_failed", False)
-                            else "FAILED"
-                        ),
+                        "campaign_id": campaign_id(),
+                        "test_type": test_type,
+                        "test_status": test_status,
+                        "evidence_status": evidence_status,
+                        "overall_status": overall_status,
+                        # Legacy field — kept for backward compatibility with
+                        # consumers that only understand PASSED/FAILED.
+                        "status": self._legacy_status(overall_status),
                         # EVID-001: full discriminator alongside the
                         # PASSED/FAILED status the report consumes.
                         "outcome": self._overall_outcome(failed),
+                        # REP-004: lets the aggregator detect the
+                        # pytest-failed-but-passed contradiction.
+                        "pytest_failed": getattr(self, "_pytest_failed", False),
                         "elapsed_s": round(duration_s, 1),
                         "passed": passed,
                         "failed": failed,

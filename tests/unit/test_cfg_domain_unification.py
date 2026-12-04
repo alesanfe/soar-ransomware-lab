@@ -168,10 +168,14 @@ class TestDotenvPrecedence:
 
         # The .env.full load is conditional on the file existing next to the
         # package root — under mutants/ it is not copied, so the call never
-        # happens and there is nothing to assert.
+        # happens and there is nothing to assert. Inside the API container
+        # .env.full is intentionally unmounted (SOAR-018); create a temporary
+        # sentinel so the real code path still executes, then remove it.
         env_file = Path(settings_mod.__file__).resolve().parent.parent.parent.parent / ".env.full"
+        created_env_file = False
         if not env_file.exists():
-            pytest.skip(".env.full not present in this tree (e.g. mutants/ copy)")
+            env_file.write_text("# sentinel for dotenv-precedence test\n", encoding="utf-8")
+            created_env_file = True
 
         calls = []
         if env_override is None:
@@ -181,7 +185,11 @@ class TestDotenvPrecedence:
         # reload() re-imports `from dotenv import load_dotenv`, so the fake
         # must live at the source module, not on settings_mod.
         monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **kw: calls.append(kw))
-        importlib.reload(settings_mod)
+        try:
+            importlib.reload(settings_mod)
+        finally:
+            if created_env_file:
+                env_file.unlink(missing_ok=True)
         return calls, settings_mod
 
     @staticmethod

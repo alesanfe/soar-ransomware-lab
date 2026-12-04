@@ -84,3 +84,61 @@ class TestFileLogReader:
         assert "notify.log" in default_path
         assert "default" in default_path
         assert "path" in default_path
+
+
+class TestStreamLogs:
+    """stream_logs powers /ws/logs — regression for WEB-LOGS-001."""
+
+    @staticmethod
+    def _reader() -> FileLogReader:
+        return FileLogReader(path_service=Mock())
+
+    async def test_backlog_then_follow(self, tmp_path):
+        log_file = tmp_path / "app.log"
+        log_file.write_text("[2026-01-01 10:00:00] boot ok\nplain line\n", encoding="utf-8")
+
+        reader = self._reader()
+        gen = reader.stream_logs(str(log_file), poll_interval=0.01, backlog_lines=10)
+
+        first = await gen.__anext__()
+        assert first == {
+            "timestamp": "2026-01-01 10:00:00",
+            "level": "INFO",
+            "message": "boot ok",
+        }
+        second = await gen.__anext__()
+        assert second["message"] == "plain line"
+        assert second["level"] == "INFO"
+
+        # Append after backlog — the follower must emit it.
+        with log_file.open("a", encoding="utf-8") as fh:
+            fh.write("ERROR happened here\n")
+        third = await gen.__anext__()
+        assert third["level"] == "ERROR"
+        assert "ERROR happened" in third["message"]
+        await gen.aclose()
+
+    async def test_missing_file_yields_only_appends(self, tmp_path):
+        log_file = tmp_path / "later.log"
+        reader = self._reader()
+        gen = reader.stream_logs(str(log_file), poll_interval=0.01)
+
+        log_file.write_text("WARNING new file line\n", encoding="utf-8")
+        entry = await gen.__anext__()
+        assert entry["level"] == "WARNING"
+        await gen.aclose()
+
+    async def test_backlog_is_bounded(self, tmp_path):
+        log_file = tmp_path / "big.log"
+        log_file.write_text("\n".join(f"line {i}" for i in range(200)), encoding="utf-8")
+        reader = self._reader()
+        gen = reader.stream_logs(str(log_file), poll_interval=0.01, backlog_lines=5)
+        entries = [await gen.__anext__() for _ in range(5)]
+        assert entries[0]["message"] == "line 195"
+        assert entries[-1]["message"] == "line 199"
+        await gen.aclose()
+
+    def test_entry_level_inference(self):
+        assert FileLogReader._entry("x FAILED y")["level"] == "ERROR"
+        assert FileLogReader._entry("x WARNING y")["level"] == "WARNING"
+        assert FileLogReader._entry("all good")["level"] == "INFO"

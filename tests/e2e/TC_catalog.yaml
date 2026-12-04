@@ -1771,3 +1771,16 @@ test_cases:
     file: test_taxii_versions_ratelimit.py
     description: 'TC-41-x: anonymous burst uniformly 401/403 — no smuggled request.'
 
+
+
+- id: TC-42
+  dir: tests/e2e/TC-42
+  suite: e2e
+  make_target: test-e2e-tc42
+  tests:
+  - name: test_victim_ids_engine_healthy
+    file: test_ids_eve_pipeline.py
+    description: 'TC-42-01: suricata engine runs on the victim netns (af-packet eth0).'
+  - name: test_t1071_beacon_fires_eve_alert_in_loki
+    file: test_ids_eve_pipeline.py
+    description: 'TC-42-02: real victim SYN -> EVE alert lands in Loki within scrape window (post-drill scoped).'

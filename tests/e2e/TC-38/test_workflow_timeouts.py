@@ -285,9 +285,18 @@ class TestWorkflowTimeouts(E2EBaseTest):
             self._del(doc_id)
 
     def test_timeout_metrics_exposed_on_prometheus_endpoint(self):
-        """GET /metrics must expose the GC gauges/counters."""
+        """GET /metrics must expose the GC gauges/counters.
+
+        P1.x hardening: /metrics is no longer anonymous — it requires the
+        metrics-scoped service token, same as the Prometheus scrape.
+        """
         api_url = self.env.get("API_URL", "http://api:8000").rstrip("/")
-        r = requests.get(f"{api_url}/metrics", timeout=15)
+        token = self.env.get("METRICS_SERVICE_TOKEN") or self.env.get(
+            "INTERNAL_SERVICE_TOKEN", ""
+        )
+        r = requests.get(
+            f"{api_url}/metrics", headers={"X-Service-Token": token}, timeout=15
+        )
         assert r.status_code == 200
         body = r.text
         assert "soar_workflow_stuck_total" in body
@@ -297,10 +306,7 @@ class TestWorkflowTimeouts(E2EBaseTest):
             if line.startswith("soar_workflow_oldest_executing_seconds"):
                 assert float(line.split()[-1]) >= 0
 
-    def test_node_durations_bounded_observed(self):
-        """Per-node timeout evidence (TC-38-08): every recorded node timing
-        in soar-metrics must stay under the workflow-level bound — no node
-        may run unbounded inside a bounded workflow."""
+    def _node_timing_hits(self):
         r = requests.post(
             f"{self.env.get('ES_URL', 'https://elasticsearch:9200')}/soar-metrics*/_search",
             auth=(
@@ -317,12 +323,28 @@ class TestWorkflowTimeouts(E2EBaseTest):
             timeout=15,
         )
         assert r.status_code == 200
-        hits = [
+        return [
             h for h in r.json()["hits"]["hits"]
             if h["_source"].get("node_timings")
         ]
+
+    def test_node_durations_bounded_observed(self):
+        """Per-node timeout evidence (TC-38-08): every recorded node timing
+        in soar-metrics must stay under the workflow-level bound — no node
+        may run unbounded inside a bounded workflow."""
+        hits = self._node_timing_hits()
         if not hits:
-            pytest.skip("no node_timings samples yet — cannot assert bound")
+            # Self-seed: run one real workflow so node_timings exist, then
+            # re-query — the assertion must always execute, never skip.
+            payload = self.build_alert_payload(alert_type="ransomware", severity=2)
+            self.submit_alert_and_wait(payload)
+            hits = self.wait_until(
+                lambda: self._node_timing_hits(),
+                timeout=180,
+                interval=10,
+                description="node_timings samples after seeded workflow",
+            )
+        assert hits, "no node_timings samples after seeded workflow — metrics pipeline broken"
         max_node_s = 0.0
         for h in hits:
             for node, info in (h["_source"].get("node_timings") or {}).items():

@@ -45,10 +45,13 @@ class TestUpdate:
         client.hset.assert_awaited_once()
         assert client.hset.await_args.kwargs["mapping"]["status"] == "forwarded"
 
-    async def test_update_skips_and_warns_when_record_vanished(self, store, client):
+    async def test_update_skips_and_warns_when_record_vanished(self, store, client, caplog):
         client.exists.return_value = 0
         await store.update("adm-gone", {"status": "forwarded"})
         client.hset.assert_not_awaited()
+        assert any(
+            "adm-gone vanished before update" in r.getMessage() for r in caplog.records
+        )
 
 
 class TestGet:
@@ -104,7 +107,11 @@ class TestIdempotencyKeys:
         await store.unbind_key("k1", "adm-1")
         client.eval.assert_awaited_once()
         script, nkeys, key, arg = client.eval.await_args.args
-        assert "GET" in script and "DEL" in script
+        # Exact script — substring checks let XX-flip mutants survive.
+        assert script == (
+            "if redis.call('GET', KEYS[1]) == ARGV[1] "
+            "then return redis.call('DEL', KEYS[1]) else return 0 end"
+        )
         assert nkeys == 1
         assert key == "soar:admission:key:k1"
         assert arg == "adm-1"

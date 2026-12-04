@@ -5,13 +5,7 @@ architecture."""
 from soar_lab.domain.ports import (
     AlertRepository,
     BackupDriver,
-    BackupRepository,
-    CaseRepository,
-    ChecksumService,
-    IocRepository,
-    MetricRepository,
     StorageProvider,
-    TestResultRepository,
     TestRunner,
 )
 
@@ -24,52 +18,16 @@ class TestAlertRepository:
         assert AlertRepository is not None
 
 
-class TestIocRepository:
-    """Test IocRepository Protocol."""
-
-    def test_ioc_repository_exists(self):
-        """Test that IocRepository protocol exists."""
-        assert IocRepository is not None
 
 
-class TestMetricRepository:
-    """Test MetricRepository Protocol."""
-
-    def test_metric_repository_exists(self):
-        """Test that MetricRepository protocol exists."""
-        assert MetricRepository is not None
 
 
-class TestCaseRepository:
-    """Test CaseRepository Protocol."""
-
-    def test_case_repository_exists(self):
-        """Test that CaseRepository protocol exists."""
-        assert CaseRepository is not None
 
 
-class TestBackupRepository:
-    """Test BackupRepository Protocol."""
-
-    def test_backup_repository_exists(self):
-        """Test that BackupRepository protocol exists."""
-        assert BackupRepository is not None
 
 
-class TestTestResultRepository:
-    """Test TestResultRepository Protocol."""
-
-    def test_test_result_repository_exists(self):
-        """Test that TestResultRepository protocol exists."""
-        assert TestResultRepository is not None
 
 
-class TestChecksumService:
-    """Test ChecksumService Protocol."""
-
-    def test_checksum_service_exists(self):
-        """Test that ChecksumService protocol exists."""
-        assert ChecksumService is not None
 
 
 class TestStorageProvider:
@@ -132,7 +90,7 @@ class TestProtocolStubConformance:
     def test_repositories_port_stubs_callable(self):
         import soar_lab.domain.ports.repositories as mod
 
-        assert len(_exercise_protocol_stubs(mod)) >= 15
+        assert len(_exercise_protocol_stubs(mod)) >= 5
 
     def test_integrations_port_stubs_callable(self):
         import soar_lab.domain.ports.integrations as mod

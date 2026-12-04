@@ -9,9 +9,9 @@ from unittest.mock import Mock, patch
 import pytest
 
 try:
-    from docker import DockerClient
+    import docker
 except ImportError:  # pragma: no cover - docker SDK may not be installed in this environment
-    DockerClient = None  # type: ignore
+    docker = None  # type: ignore
 
 
 @pytest.mark.requires_docker
@@ -21,9 +21,11 @@ class TestDockerPartialFailure:
     @pytest.fixture
     def docker_client(self):
         """Create Docker client for testing."""
-        assert DockerClient is not None, "docker SDK must be installed"
+        assert docker is not None, "docker SDK must be installed"
         try:
-            return DockerClient(base_url="unix://var/run/docker.sock")
+            client = docker.from_env()
+            client.ping()
+            return client
         except Exception as e:
             pytest.fail(f"Docker runtime not available: {e}")
 

@@ -26,7 +26,7 @@ from soar_lab.security.webhook_signing import (
     verify_request,
 )
 
-SECRET = "contract-secret-key-0123456789abcdef"
+SECRET = "test-signing-secret-0123456789abcdef"
 KEY_ID = "api-forward-1"
 
 

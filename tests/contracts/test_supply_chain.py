@@ -30,19 +30,24 @@ SECRET_PATTERNS = {
     "github_pat": re.compile(r"\bghp_[A-Za-z0-9]{36,}\b"),
 }
 
+# ``secret:<logical_name>`` is the D4 runtime-reference scheme — a pointer
+# to ``GET /api/v1/secrets/{name}`` that carries a snake-case NAME, never
+# a credential value (which would be high-entropy mixed-case).
+SECRET_REF_RX = re.compile(r"secret:[a-z][a-z0-9_]*")
+
 ALLOWLIST_RX = re.compile(
     r"(CHANGE_ME|changeme|example|placeholder|your[-_]?|<.*>|\$\{|\.\.\.|"
     r"dummy|fake|test[-_]?|sample|dummy|xxx|PASSWORD=|API_KEY=|TOKEN=|"
-    r"soar[-_]?lab|soar[-_][a-z0-9]+|thehive|cortex|misp|shuffle|"
+    r"soar[-_]?lab|soar[-_][a-z0-9]+|thehive|cortex|misp|shuffle|prometheus|"
     r"Lab(Secure|Secret)?|replace-with|generate[d]?|change-this|"
-    r"https?://|^-----BEGIN RSA PRIVATE KEY-----$|"
+    r"https?://|^-----BEGIN RSA PRIVATE KEY-----$|"  # nosecret — allowlist regex literal
     r"_get_|_default_|generate_|JWTTokenProvider|_SERVICE_HEADERS|"
     r"__[A-Z][A-Z0-9_]+__|_(PASSWORD|TOKEN|SECRET|PASS|KEY)$|"
     r"ELASTIC_PASSWORD|POSTGRES_PASSWORD|GRAFANA_|SIEM_|FIREWALL_|EDR_)",
     re.IGNORECASE,
 )
 SCAN_GLOBS = ("*.py", "*.yml", "*.yaml", "*.json", "*.env*", "*.conf", "*.sh", "*.ini", "*.toml")
-SKIP_DIRS = {".git", "node_modules", "__pycache__", "runtime", "reports", "artifacts", ".venv", "docs/thesis"}
+SKIP_DIRS = {".git", "node_modules", "__pycache__", "runtime", "reports", "artifacts", ".venv", "docs/thesis", "mutants"}
 # .env*/.env.container are gitignored local files — gitleaks only scans the
 # index, so scanning them here would flag legitimate local state.
 SKIP_FILES = {
@@ -106,6 +111,8 @@ class TestSupplyChain:
             for name, rx in SECRET_PATTERNS.items():
                 for m in rx.finditer(text):
                     val = m.group(0)
+                    if SECRET_REF_RX.fullmatch(val):
+                        continue
                     if ALLOWLIST_RX.search(val):
                         continue
                     findings.append(f"{f.relative_to(REPO)}:{name}:{val[:30]}")

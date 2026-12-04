@@ -8,6 +8,7 @@ so every caller experiences connection-hang (worst partial latency), and
 never hang forever.
 """
 
+import socket
 import subprocess
 import time
 from datetime import UTC, datetime
@@ -76,7 +77,7 @@ class TestPartialDegradation(E2EBaseTest):
             payload["detection_time"] = datetime.now(UTC).isoformat()
             t0 = time.time()
             # Webhook admission itself should not block forever.
-            wr = requests.post(self.webhook_url, json=payload, timeout=60)
+            wr = requests.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=60)
             self._log(
                 f"webhook with frozen TheHive: HTTP {wr.status_code} "
                 f"in {time.time() - t0:.1f}s"
@@ -118,6 +119,30 @@ class TestPartialDegradation(E2EBaseTest):
 NETSHOOT = "nicolaka/netshoot:latest"
 NETEM_TARGETS = ("soar_thehive", "soar_cortex")
 
+_IFACES: dict[str, str] = {}
+
+
+def _iface(container: str) -> str:
+    """Interface inside ``container`` that owns the IP this runner resolves
+    for the service — the interface the test traffic actually traverses.
+    Targets are multi-homed (publish_net 10.103.0/16 + soar_net
+    10.100.0/16) and api→thehive flows over publish_net, so the qdisc must
+    land on the iface carrying the tested path or the fault is applied to
+    a wire nothing uses."""
+    if container not in _IFACES:
+        try:
+            svc_ip = socket.gethostbyname(container.removeprefix("soar_"))
+        except OSError:
+            svc_ip = ""
+        r = _docker(
+            "run", "--rm", "--network", f"container:{container}",
+            "--cap-add", "NET_ADMIN", NETSHOOT, "sh", "-c",
+            f'ip -o -4 addr show | awk -v ip="{svc_ip}" \'index($4, ip "/") == 1 {{print $2; exit}}\'',
+            timeout=45,
+        )
+        _IFACES[container] = r.stdout.strip() or "eth0"
+    return _IFACES[container]
+
 
 def _netem(container: str, *tc_args: str, timeout: int = 45) -> subprocess.CompletedProcess:
     """Apply a tc/netem rule inside the target's netns via a NET_ADMIN
@@ -131,7 +156,8 @@ def _netem(container: str, *tc_args: str, timeout: int = 45) -> subprocess.Compl
 def _qdisc(container: str) -> str:
     r = _docker(
         "run", "--rm", "--network", f"container:{container}",
-        "--cap-add", "NET_ADMIN", NETSHOOT, "tc", "qdisc", "show", "dev", "eth0",
+        "--cap-add", "NET_ADMIN", NETSHOOT, "tc", "qdisc", "show",
+        "dev", _iface(container),
         timeout=45,
     )
     return r.stdout
@@ -141,7 +167,7 @@ def _clear_netem(container: str) -> None:
     _docker(
         "run", "--rm", "--network", f"container:{container}",
         "--cap-add", "NET_ADMIN", NETSHOOT,
-        "tc", "qdisc", "del", "dev", "eth0", "root",
+        "tc", "qdisc", "del", "dev", _iface(container), "root",
         timeout=45,
     )
 
@@ -169,7 +195,7 @@ class TestNetemDegradation(E2EBaseTest):
     def test_netem_delay_250ms_bounded(self):
         """250ms delay on TheHive's link: requests slow but complete, no
         error, no unbounded stall."""
-        r = _netem("soar_thehive", "qdisc", "add", "dev", "eth0",
+        r = _netem("soar_thehive", "qdisc", "add", "dev", _iface("soar_thehive"),
                    "root", "netem", "delay", "250ms")
         assert r.returncode == 0, r.stderr
         try:
@@ -183,7 +209,7 @@ class TestNetemDegradation(E2EBaseTest):
     def test_netem_packet_loss_10pct_bounded(self):
         """10% loss: TCP retransmits must carry the requests through — every
         call completes inside the bound, none hangs forever."""
-        r = _netem("soar_thehive", "qdisc", "add", "dev", "eth0",
+        r = _netem("soar_thehive", "qdisc", "add", "dev", _iface("soar_thehive"),
                    "root", "netem", "loss", "10%")
         assert r.returncode == 0, r.stderr
         try:
@@ -196,7 +222,7 @@ class TestNetemDegradation(E2EBaseTest):
 
     def test_netem_jitter_delay_bounded(self):
         """150ms ± 75ms jitter: variable latency must still complete."""
-        r = _netem("soar_thehive", "qdisc", "add", "dev", "eth0",
+        r = _netem("soar_thehive", "qdisc", "add", "dev", _iface("soar_thehive"),
                    "root", "netem", "delay", "150ms", "75ms")
         assert r.returncode == 0, r.stderr
         try:
@@ -211,7 +237,7 @@ class TestNetemDegradation(E2EBaseTest):
         """100% loss = unilateral partition: the client fails BOUNDED (socket
         cap + request timeout), and service returns after the qdisc is
         removed — no zombie connection state."""
-        r = _netem("soar_thehive", "qdisc", "add", "dev", "eth0",
+        r = _netem("soar_thehive", "qdisc", "add", "dev", _iface("soar_thehive"),
                    "root", "netem", "loss", "100%")
         assert r.returncode == 0, r.stderr
         try:
@@ -222,18 +248,16 @@ class TestNetemDegradation(E2EBaseTest):
         finally:
             _clear_netem("soar_thehive")
         # Recovery: connectivity is restored the instant netem is removed.
-        deadline = time.time() + 60
-        code = 0
-        while time.time() < deadline:
+        def _hive_recovers() -> bool:
             try:
-                r = requests.get(self.THEHIVE, timeout=10)
-                code = r.status_code
-                if code == 200:
-                    break
+                return requests.get(self.THEHIVE, timeout=10).status_code == 200
             except requests.RequestException:
-                pass
-            time.sleep(2)
-        assert code == 200, f"TheHive did not recover after partition: {code}"
+                return False
+
+        self.wait_until(
+            _hive_recovers, timeout=60, interval=2, description="TheHive recovery"
+        )
+
 
     def test_no_orphan_qdisc_after_degradation(self):
         """Teardown hygiene: no netem rule may survive the suite — an orphan
@@ -266,7 +290,7 @@ class TestNetemAdvanced(E2EBaseTest):
 
     def test_netem_duplication_bounded(self):
         """25% packet duplication: TCP dedupes, every request completes."""
-        r = _netem("soar_thehive", "qdisc", "add", "dev", "eth0",
+        r = _netem("soar_thehive", "qdisc", "add", "dev", _iface("soar_thehive"),
                    "root", "netem", "duplicate", "25%")
         assert r.returncode == 0, r.stderr
         try:
@@ -280,7 +304,7 @@ class TestNetemAdvanced(E2EBaseTest):
     def test_netem_reorder_bounded(self):
         """Reordering (delay gap + reorder probability): out-of-order
         segments must still reassemble into valid responses."""
-        r = _netem("soar_thehive", "qdisc", "add", "dev", "eth0",
+        r = _netem("soar_thehive", "qdisc", "add", "dev", _iface("soar_thehive"),
                    "root", "netem", "delay", "50ms", "reorder", "50%", "50%")
         assert r.returncode == 0, r.stderr
         try:
@@ -314,15 +338,13 @@ class TestNetemAdvanced(E2EBaseTest):
                 "iptables", "-D", "OUTPUT", "-p", "tcp", "--sport", "9443",
                 "-j", "DROP", timeout=45,
             )
-        deadline = time.time() + 60
-        code = 0
-        while time.time() < deadline:
+        def _hive_recovers() -> bool:
             try:
-                r = requests.get(self.THEHIVE, timeout=10)
-                code = r.status_code
-                if code == 200:
-                    break
+                return requests.get(self.THEHIVE, timeout=10).status_code == 200
             except requests.RequestException:
-                pass
-            time.sleep(2)
-        assert code == 200, "no recovery after unilateral partition"
+                return False
+
+        self.wait_until(
+            _hive_recovers, timeout=60, interval=2, description="TheHive recovery"
+        )
+

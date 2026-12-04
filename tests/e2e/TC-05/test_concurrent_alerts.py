@@ -23,7 +23,10 @@ class TestConcurrentAlerts(E2EBaseTest):
     """
 
     tc_id = "TC-05"
-    WORKFLOW_TIMEOUT = 1200
+    # Measured live: ~140s per execution at ~3-way effective concurrency —
+    # a 12-alert batch needs ~1700s of wait horizon. 2100s stays inside the
+    # TC-05 pytest budget (2400s) with slack for setup/teardown.
+    WORKFLOW_TIMEOUT = 2100
     # Configurable ThreadPoolExecutor max workers
     MAX_WORKERS = os.environ.get("TC05_MAX_WORKERS", "10")
 
@@ -33,9 +36,10 @@ class TestConcurrentAlerts(E2EBaseTest):
         self.t0 = datetime.now(UTC)
 
         # Avoid cross-test interference from executions queued by prior tests.
-        # A short drain is enough: any pending execution older than a few minutes
-        # is treated as stale and ignored.
-        self._wait_for_queue_drain(timeout=120)
+        # A 120s drain cannot clear a real backlog — Orborus spawns one
+        # worker per ~61s, so every pending exec ahead of ours adds a full
+        # minute. Drain to the mass-workflow horizon like TC-26/TC-04.
+        self._wait_for_queue_drain(timeout=self.timeout("workflow_mass"))
 
     def teardown_method(self, method):
         """Drain any lingering workflow executions before the next test
@@ -44,72 +48,6 @@ class TestConcurrentAlerts(E2EBaseTest):
         # should remain.  Drain them briefly so the next test starts clean.
         self._wait_for_queue_drain(timeout=60)
         super().teardown_method(method)
-
-    def _execution_is_stale(self, execution: dict, max_age: int = 600) -> bool:
-        """Return True if a pending execution is older than max_age seconds."""
-        started_at = execution.get("started_at")
-        if not started_at:
-            # No start timestamp means we cannot prove it is fresh; assume stale
-            # so it does not block the queue forever.
-            return True
-
-        parsers = (
-            # Epoch seconds; Shuffle may store milliseconds since epoch
-            lambda v: float(v) / 1000.0 if float(v) > 1e12 else float(v),
-            # ISO 8601 timestamp string (Shuffle stores date strings)
-            lambda v: datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp(),
-        )
-        started_ts = None
-        for parse in parsers:
-            try:
-                started_ts = parse(started_at)
-                break
-            except (ValueError, TypeError, AttributeError):
-                continue
-
-        if started_ts is None:
-            self._log(f"  ! Unparsable started_at={started_at!r} — treating execution as stale")
-            return True
-
-        return (time.time() - started_ts) > max_age
-
-    def _wait_for_queue_drain(self, timeout: int = 900):
-        """Wait until no workflow executions are still running/queued.
-
-        Stale EXECUTING entries (workers timed out by Orborus but status
-        not updated) are ignored so they do not block the test queue.
-        """
-        if not self.workflow_id:
-            return
-        self._log(f"Waiting up to {timeout}s for pending executions to drain...")
-        deadline = time.time() + timeout
-        poll_errors = 0
-        pending_statuses = {"EXECUTING", "QUEUED", "PENDING", "RUNNING"}
-        while time.time() < deadline:
-            try:
-                execs = self.shuffle.get_workflow_executions(self.workflow_id)
-                pending = []
-                for e in execs:
-                    status = e.get("status", "").upper()
-                    if status not in pending_statuses:
-                        continue
-                    if self._execution_is_stale(e):
-                        self._log(
-                            f"  + Ignoring stale {status} execution "
-                            f"{e.get('execution_id', '')[:8]}..."
-                        )
-                        continue
-                    pending.append(e)
-                if not pending:
-                    self._log("Queue drained - no pending executions")
-                    return
-                self._log(f"  + {len(pending)} executions still pending, waiting...")
-            except Exception as e:
-                poll_errors += 1
-                assert poll_errors < 10, f"Execution status check failed {poll_errors} times: {e}"
-                self._log(f"  + Could not check execution status ({poll_errors}/10): {e}")
-            time.sleep(self.POLL_INTERVAL)
-        self._log(f"WARNING: timed out after {timeout}s waiting for queue drain")
 
     def _log(self, msg: str):
         elapsed = (datetime.now(UTC) - self.t0).total_seconds()
@@ -120,7 +58,7 @@ class TestConcurrentAlerts(E2EBaseTest):
             "alert_id": f"TC05-CONCURRENT-{idx}-{int(time.time_ns())}",
             "alert_type": "ransomware",
             "hostname": f"WIN-TC05-{idx:03d}",
-            "src_ip": f"192.168.1.{100 + idx}",
+            "src_ip": f"192.168.1.{100 + (idx % 150)}",
             "hash": "a" * 64,
             "severity": 2,
             "source": "concurrent-test",
@@ -133,7 +71,11 @@ class TestConcurrentAlerts(E2EBaseTest):
         last_exc = None
         for attempt in range(5):
             try:
-                r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=30)
+                r = self.shuffle._webhook_session.post(
+                    self.webhook_url,
+                    json=self.signed_webhook_envelope(payload),
+                    timeout=30,
+                )
                 if r.status_code == 200:
                     return r
                 self._log(
@@ -148,11 +90,15 @@ class TestConcurrentAlerts(E2EBaseTest):
         raise RuntimeError(f"Alert {idx} failed after 5 attempts")
 
     def _wait_for_executions(
-        self, execution_ids: list, num_expected: int, min_completed: int = None
+        self,
+        execution_ids: list,
+        num_expected: int,
+        min_completed: int = None,
+        timeout: int = None,
     ):
         """Poll Shuffle until all (or at least min_completed) supplied
         executions finish."""
-        deadline = time.time() + self.WORKFLOW_TIMEOUT
+        deadline = time.time() + (timeout or self.WORKFLOW_TIMEOUT)
         completed_ids = set()
         pending_ids = list(execution_ids)
         target = min_completed if min_completed is not None else num_expected
@@ -450,7 +396,12 @@ class TestConcurrentAlerts(E2EBaseTest):
                 self._log(f"  + Alert {i} accepted - execution_id={exec_id[:8]}...")
 
         self._log(f"STEP 2: Waiting for {num_alerts} workflows to complete")
-        completed_ids = self._wait_for_executions(execution_ids, num_alerts)
+        # 12 executions on a 10-worker Orborus pool run in ~2 waves; the
+        # shared WORKFLOW_TIMEOUT undershoots that horizon (BUG-073 host
+        # ceiling) — give this test the mass-workflow budget instead.
+        completed_ids = self._wait_for_executions(
+            execution_ids, num_alerts, timeout=self.timeout("workflow_mass")
+        )
 
         self._log(f"+ Completed: {len(completed_ids)}/{num_alerts} workflows")
 
@@ -516,7 +467,7 @@ class TestConcurrentAlerts(E2EBaseTest):
         # Validate no duplicate documents
         self._log("STEP 3: Verifying no duplicate documents")
         for alert_id in alert_ids:
-            docs = self.es.search(query={"term": {"alert_id.keyword": alert_id}}, size=10)
+            docs = self.es.search(query={"term": {"alert_id": alert_id}}, size=10)
             hits = docs.get("hits", {}).get("hits", [])
             assert len(hits) <= 1, f"Duplicate documents found for alert_id {alert_id}"
 
@@ -569,7 +520,7 @@ class TestConcurrentAlerts(E2EBaseTest):
 
         self._log("STEP 3: Verifying no duplicate Elasticsearch documents")
         for alert_id in alert_ids:
-            docs = self.es.search(query={"term": {"alert_id.keyword": alert_id}}, size=10)
+            docs = self.es.search(query={"term": {"alert_id": alert_id}}, size=10)
             hits = docs.get("hits", {}).get("hits", [])
             assert len(hits) <= 1, f"Duplicate documents found for alert_id {alert_id}"
 

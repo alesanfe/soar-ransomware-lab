@@ -88,6 +88,17 @@ class TestInternalTLS:
         assert 'SHUFFLE_OPENSEARCH_SKIPSSL_VERIFY: "${SHUFFLE_OPENSEARCH_SKIPSSL_VERIFY:-false}"' in CORE
         assert "SHUFFLE_OPENSEARCH_CERTIFICATE_FILE: /certs/ca.crt" in CORE
 
+    def test_shuffle_tls_sidecar_healthchecks_the_tls_chain(self):
+        """SHF-HC-001: the TLS sidecar's healthcheck must exercise the FULL
+        chain (https :5443 -> upstream :5001), not just the backend —
+        a :5001-only probe reports healthy while the nginx listener is
+        dead, and IPv6 ``localhost`` resolves to ::1 where nginx (IPv4
+        wildcard) is not bound."""
+        svc = CORE_YML["services"]["shuffle-backend-tls"]
+        test = svc["healthcheck"]["test"]
+        cmd = test if isinstance(test, str) else " ".join(test)
+        assert "https://127.0.0.1:5443/api/v1/health" in cmd, cmd
+
 
 class TestSegmentation:
     """ISO A.13.1 / CIS 12 — network segmentation and exposure."""

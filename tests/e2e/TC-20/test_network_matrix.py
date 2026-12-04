@@ -18,8 +18,8 @@ import requests
 PROXY = "http://docker-socket-proxy:2375"
 
 SERVICES = {
-    "thehive": 9000,
-    "cortex": 9001,
+    "thehive": 9443,
+    "cortex": 9443,
     "elasticsearch": 9200,
     "misp": 443,
     "redis": 6379,
@@ -27,8 +27,9 @@ SERVICES = {
     "taxii": 5000,
     "grafana": 3000,
 }
-# foreign ports each host must NOT listen on
-FOREIGN_PORTS = {9000, 9001, 9200, 443, 6379, 3100, 5000, 3000}
+# foreign ports each host must NOT listen on (9000/9001 are the legacy
+# pre-TLS ports — they must stay closed now that :9443 terminates TLS)
+FOREIGN_PORTS = {9000, 9001, 9200, 443, 6379, 3100, 5000, 3000, 9443}
 
 
 def _probe(host: str, port: int, timeout: float = 1.5) -> bool:

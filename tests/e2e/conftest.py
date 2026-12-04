@@ -215,6 +215,10 @@ def pytest_runtest_makereport(item, call):
     outcome = yield
     rep = outcome.get_result()
     inst = getattr(item, "instance", None)
+    if inst is not None:
+        # REP-004: full nodeid (incl. parametrize id) lets the report
+        # aggregator match junit cases to artifacts exactly.
+        inst._pytest_nodeid = item.nodeid
     if rep.failed:
         if inst is not None:
             inst._pytest_failed = True
@@ -296,6 +300,25 @@ def junit_repro_metadata():
 
 
 @pytest.fixture(scope="function", autouse=True)
+def _restore_e2e_skip_services():
+    """Restore E2E_SKIP_SERVICES after each test.
+
+    Several TC suites assign ``os.environ["E2E_SKIP_SERVICES"]`` inside
+    ``setup_method`` for fault-injection health-check bypasses and never
+    restore it. In per-directory pytest runs that value would leak into
+    later test classes and silently skip their service health gates.
+    Snapshot before the test (fixtures wrap setup_method) and restore
+    after teardown_method completes.
+    """
+    saved = os.environ.get("E2E_SKIP_SERVICES")
+    yield
+    if saved is None:
+        os.environ.pop("E2E_SKIP_SERVICES", None)
+    else:
+        os.environ["E2E_SKIP_SERVICES"] = saved
+
+
+@pytest.fixture(scope="function", autouse=True)
 def _attach_junit_metadata(request, junit_repro_metadata):
     """Attach session metadata as JUnit <properties> on each testcase."""
     for k, v in junit_repro_metadata.items():
@@ -349,10 +372,13 @@ TIMEOUTS = {
     "TC-02": 900,
     "TC-03": 1200,
     "TC-04": 2400,
-    "TC-05": 900,
+    # TC-05 waits internally up to WORKFLOW_TIMEOUT=1200 for concurrent
+    # executions and up to workflow_mass=1500 for the 12-way mass test —
+    # the pytest budget must exceed both plus send/teardown slack.
+    "TC-05": 2400,
     "TC-06": 900,
     "TC-07": 900,
-    "TC-08": 900,
+    "TC-08": 1200,  # internal WORKFLOW_TIMEOUT=900 must fit the pytest budget
     "TC-09": 900,
     "TC-10": 900,
     "TC-11": 900,
@@ -362,8 +388,16 @@ TIMEOUTS = {
     "TC-15": 900,
     "TC-16": 900,
     "TC-17": 900,
-    "TC-18": 900,
-    "TC-19": 900,
+    # TC-18 fault-injects Cortex/MISP stops then restores them — the
+    # both-unavailable test recycles BOTH JVMs serially (~900s each under
+    # load) plus the degraded workflow wait; observed >2400s under campaign
+    # load (e2e-20261130-164929), so the budget is 3600s.  Single-recycle
+    # tests fit comfortably underneath.
+    "TC-18": 3600,
+    # TC-19 replay tests wait for case/doc side-effects after two
+    # submissions — workflow_mass (1500s) covers the serial queue; the
+    # 900s budget was undersized for the second alert's position.
+    "TC-19": 1800,
     "TC-20": 900,
     "TC-21": 900,
     "TC-22": 900,
@@ -374,7 +408,10 @@ TIMEOUTS = {
     "TC-27": 900,
     "TC-28": 900,
     "TC-29": 900,
-    "TC-30": 900,
+    # TC-30 air-gap test recycles BOTH Cortex and MISP — two sequential JVM
+    # cold-starts (~780s each, measured >840s under load) plus the degraded
+    # workflow wait need ~2400s; the 1200s budget killed the recovery leg.
+    "TC-30": 2400,
     "TC-31": 900,
     "TC-32": 900,
     "TC-33": 900,
@@ -433,6 +470,7 @@ def _is_inside_container():
 
 # Resolve webhook_info.json from host or container path.
 _INFO_PATHS = [
+    Path("/app/reports/validation/results/webhook_info.json"),
     Path("/app/webhook_info.json"),
     Path("/app/runtime/results/webhook_info.json"),
     Path("/app/results/webhook_info.json"),

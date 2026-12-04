@@ -17,8 +17,14 @@ class TestAPIEndpoints:
     @pytest.fixture(scope="class")
     def base_urls(self):
         """Set up test class."""
+        # Container env exposes THEHIVE_URL/THEHIVE_HEALTH_URL (service DNS);
+        # THEHIVE_API_URL is the legacy override for host runs.
+        thehive_base = os.getenv("THEHIVE_API_URL") or os.getenv(
+            "THEHIVE_URL", "https://localhost:18100"
+        )
         return {
-            "thehive": os.getenv("THEHIVE_API_URL", "https://localhost:18100/api/v1"),
+            "thehive": thehive_base.rstrip("/")
+            + ("" if thehive_base.rstrip("/").endswith("/api/v1") else "/api/v1"),
             "cortex": os.getenv("CORTEX_API_URL", "http://localhost:9001/api"),
             "shuffle": os.getenv("SHUFFLE_API_URL", "http://localhost:5001"),
         }
@@ -51,8 +57,8 @@ class TestAPIEndpoints:
         """Test TheHive API health check."""
         try:
             response = requests.get(f"{base_urls['thehive']}/status/public", timeout=10)
-        except requests.exceptions.RequestException:
-            pytest.skip("TheHive not reachable")
+        except requests.exceptions.RequestException as exc:
+            pytest.fail(f"TheHive not reachable at {base_urls['thehive']}: {exc}")
 
         # /status/public is the unauthenticated health endpoint — when the
         # service is up it MUST answer 200 with a JSON body containing a
@@ -61,7 +67,9 @@ class TestAPIEndpoints:
             f"TheHive /status/public returned {response.status_code}"
         )
         health_data = response.json()
-        assert "status" in health_data
+        # TH5 /status/public returns {sso, ssoProviders, version, imports} —
+        # no 'status' key; TH4 variants did. Accept either liveness marker.
+        assert "status" in health_data or "version" in health_data
 
     def test_thehive_case_creation(self, base_urls, api_keys, test_alert):
         """Test TheHive case creation API."""

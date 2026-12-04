@@ -47,12 +47,14 @@ class TestExtremeLoad(E2EBaseTest):
         unaccounted = [eid for eid in exec_ids if eid not in terminal]
         return finished, terminal, unaccounted
 
-    def _final_status_recheck(self, eid: str) -> str:
+    def _final_status_recheck(self, eid: str, max_age: int | None = None) -> str:
         """One fresh status read for an exec still non-terminal at deadline.
 
         Returns 'terminal', 'in-flight' (still EXECUTING, tracked — the
         drain simply outlives the test window), or 'lost' (missing or
-        stuck EXECUTING beyond twice the observed max duration)."""
+        stuck EXECUTING beyond the caller's drain horizon — ~150s/exec
+        serial, so a large storm legitimately outlives 2*STORM_WAIT)."""
+        horizon = max_age if max_age is not None else 2 * self.STORM_WAIT_TIMEOUT
         ex = self._get_execution(eid)
         if not ex:
             return "lost"
@@ -63,107 +65,18 @@ class TestExtremeLoad(E2EBaseTest):
             age = time.time() - float(ex.get("started_at") or 0)
         except (TypeError, ValueError):
             age = 0
-        return "lost" if age > 2 * self.STORM_WAIT_TIMEOUT else "in-flight"
+        return "lost" if age > horizon else "in-flight"
 
     def setup_method(self, method):
         super().setup_method(method)
         self.t0 = datetime.now(UTC)
 
         # Avoid cross-test interference from executions queued by prior tests.
-        # The load tests just generate traffic; only wait for drain before
-        # the duplicate-prevention test, which needs a clean queue.
-        if method.__name__ == "test_duplicate_prevention":
-            self._wait_for_queue_drain(timeout=600)
-        else:
-            self._wait_for_queue_drain(timeout=120)
-
-    def _execution_is_stale(self, execution: dict, max_age: int = 300) -> bool:
-        """Return True if an EXECUTING execution is older than max_age
-        seconds."""
-        started_at = execution.get("started_at")
-        if not started_at:
-            # No start timestamp means we cannot prove it is fresh; assume stale
-            # so it does not block the queue forever.
-            return True
-
-        parsers = (
-            # Epoch seconds; Shuffle may store milliseconds since epoch
-            lambda v: float(v) / 1000.0 if float(v) > 1e12 else float(v),
-            # ISO 8601 timestamp string (Shuffle stores date strings)
-            lambda v: datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp(),
-        )
-        started_ts = None
-        for parse in parsers:
-            try:
-                started_ts = parse(started_at)
-                break
-            except (ValueError, TypeError, AttributeError):
-                continue
-
-        if started_ts is None:
-            self._log(f"  ! Unparsable started_at={started_at!r} — treating execution as stale")
-            return True
-
-        return (time.time() - started_ts) > max_age
-
-    def _wait_for_queue_drain(self, timeout: int = 900):
-        """Wait until no workflow executions are still running/queued.
-
-        Stale EXECUTING entries (workers timed out by Orborus but status
-        not updated) are ignored so they do not block the test queue.
-        """
-        if not self.workflow_id:
-            return
-        self._log(f"Waiting up to {timeout}s for pending executions to drain...")
-        deadline = time.time() + timeout
-        poll_errors = 0
-        abort_errors = 0
-        pending_statuses = {"EXECUTING", "QUEUED", "PENDING", "RUNNING"}
-        while time.time() < deadline:
-            try:
-                execs = self.shuffle.get_workflow_executions(self.workflow_id)
-                pending = []
-                for e in execs:
-                    status = e.get("status", "").upper()
-                    if status not in pending_statuses:
-                        continue
-                    if status == "EXECUTING" and self._execution_is_stale(e):
-                        self._log(
-                            f"  + Ignoring stale EXECUTING execution "
-                            f"{e.get('execution_id', '')[:8]}..."
-                        )
-                        try:
-                            exec_id = e.get("execution_id", "")
-                            abort_url = self.shuffle._url(
-                                f"/api/v1/workflows/{self.workflow_id}/executions/{exec_id}/abort"
-                            )
-                            r = self.shuffle._session.get(abort_url, timeout=10)
-                            if r.status_code == 200:
-                                self._log(f"  + Aborted stale execution {exec_id[:8]}")
-                            else:
-                                self._log(
-                                    f"  + Could not abort stale execution (HTTP {r.status_code}):"
-                                )
-                        except Exception as exc:
-                            abort_errors += 1
-                            assert (
-                                abort_errors < 5
-                            ), f"Stale execution abort failed {abort_errors} times: {exc}"
-                            self._log(
-                                f"  + Could not abort stale execution ({abort_errors}/5): {exc}"
-                            )
-                        continue
-                    pending.append(e)
-                if not pending:
-                    self._log("Queue drained - no pending executions")
-                    return
-                self._log(f"  + {len(pending)} executions still pending, waiting...")
-            except Exception as e:
-                poll_errors += 1
-                assert poll_errors < 10, f"Execution status check failed {poll_errors} times: {e}"
-                self._log(f"  + Could not check execution status ({poll_errors}/10): {e}")
-            time.sleep(self.POLL_INTERVAL)
-        self._log(f"WARNING: timed out after {timeout}s waiting for queue drain")
+        # 120s never drains a real backlog — at ~1 exec/min serial cadence any
+        # leftover makes the load tests measure a polluted queue (in-flight
+        # executions read as timeouts, not lost). Drain to the mass-workflow
+        # horizon so every test starts on a clean queue.
+        self._wait_for_queue_drain(timeout=self.timeout("workflow_mass"))
 
     def _log(self, msg: str):
         ts = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
@@ -192,7 +105,9 @@ class TestExtremeLoad(E2EBaseTest):
         for attempt in range(retries + 1):
             try:
                 r = self.shuffle._webhook_session.post(
-                    self.webhook_url, json=payload, timeout=timeout
+                    self.webhook_url,
+                    json=self.signed_webhook_envelope(payload),
+                    timeout=timeout,
                 )
                 try:
                     body = r.json() if r.content else {}
@@ -605,7 +520,11 @@ class TestExtremeLoad(E2EBaseTest):
         lost = []
         in_flight = []
         for eid in unaccounted:
-            verdict = self._final_status_recheck(eid)
+            # Drain horizon scales with the accepted backlog: ~150s/exec
+            # serial, so a storm can legitimately outlive 2*STORM_WAIT.
+            verdict = self._final_status_recheck(
+                eid, max_age=max(2 * self.STORM_WAIT_TIMEOUT, len(accepted) * 180)
+            )
             if verdict == "lost":
                 lost.append(eid)
             elif verdict == "in-flight":
@@ -691,7 +610,7 @@ class TestExtremeLoad(E2EBaseTest):
 
         # Wait for all executions to complete
         self._log("STEP 2: Waiting for duplicate alert executions to complete")
-        exec_results = self._wait_for_executions(exec_ids, timeout=self.WORKFLOW_TIMEOUT)
+        exec_results = self._wait_for_executions(exec_ids, timeout=self.STORM_WAIT_TIMEOUT)
 
         finished = [eid for eid, e in exec_results.items() if e.get("status") == "FINISHED"]
         assert len(finished) > 0, (
@@ -744,22 +663,35 @@ class TestExtremeLoad(E2EBaseTest):
             self.env.get("ELASTIC_USERNAME", "elastic"),
             self.env.get("ELASTIC_PASSWORD", ""),
         )
-        # A failed refresh would let the duplicate count pass on stale
-        # data — treat it as a real failure.
-        r = _req.post(f"{es_url}/soar-alerts/_refresh", auth=es_auth, timeout=10)
-        assert r.status_code == 200, f"ES refresh failed: HTTP {r.status_code}"
+        # The workflow's es_index node upserts _doc/{alert_id}, so the 3
+        # duplicate sends collapse into ONE document — but the last write
+        # can land a few seconds after the executions report FINISHED when
+        # Orborus interleaves nodes across concurrent executions. A single
+        # refresh+search races that window, so poll with a bounded budget.
+        def _es_doc_count():
+            # A failed refresh would let the duplicate count pass on stale
+            # data — treat it as a real failure.
+            r = _req.post(f"{es_url}/soar-alerts/_refresh", auth=es_auth, timeout=10)
+            assert r.status_code == 200, f"ES refresh failed: HTTP {r.status_code}"
+            # A failed query means the dedup oracle cannot run — fail loudly.
+            r = _req.post(
+                f"{es_url}/soar-alerts/_search",
+                json={"query": {"term": {"alert_id": alert_id}}, "size": 20},
+                auth=es_auth,
+                timeout=15,
+            )
+            assert r.status_code == 200, f"ES duplicate search failed: HTTP {r.status_code}"
+            return len(r.json().get("hits", {}).get("hits", []))
 
-        # Search for all documents with this alert_id — a failed query
-        # means the dedup oracle cannot run, so it must fail loudly.
-        r = _req.post(
-            f"{es_url}/soar-alerts/_search",
-            json={"query": {"term": {"alert_id.keyword": alert_id}}, "size": 20},
-            auth=es_auth,
-            timeout=15,
+        # case_creation budget: ES writes queue behind Orborus node
+        # scheduling, so "document visible" can outlive a plain refresh
+        # window under concurrent executions.
+        es_doc_count = self.wait_until(
+            _es_doc_count,
+            timeout_kind="case_creation",
+            interval=5,
+            description=f"ES document for alert_id={alert_id}",
         )
-        assert r.status_code == 200, f"ES duplicate search failed: HTTP {r.status_code}"
-        hits = r.json().get("hits", {}).get("hits", [])
-        es_doc_count = len(hits)
         self._log(f"  + ES documents for alert_id: {es_doc_count}")
         # Strong oracle: exactly one alert doc per unique alert_id —
         # dedup must collapse the 3 sends into a single ES document.

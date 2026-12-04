@@ -49,12 +49,12 @@ class TestNestedMassAssignment(E2EBaseTest):
     def test_dotted_and_proto_keys_rejected_or_inert(self):
         """`a.b.c` dotted keys and `__proto__` style keys are JS/Python
         pollution vectors — they must not 5xx nor alter token claims."""
-        for evil in (
+        for i, evil in enumerate((
             {"role.admin": True},
             {"__proto__": {"admin": True}},
             {"a.b.c.d.e": "x"},
-        ):
-            r = self._submit({"alert_id": "tc08-dot", "severity": 1, **evil})
+        )):
+            r = self._submit({"alert_id": f"tc08-dot-{i}", "severity": 1, **evil})
             assert r.status_code in (200, 202, 400, 422), (
                 f"{evil} -> {r.status_code}"
             )

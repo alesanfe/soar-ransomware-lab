@@ -174,6 +174,15 @@ class TestForward:
         assert payload["attempt"] == 1
         assert payload["idempotency_key"] is None
 
+    async def test_envelope_idempotency_key_explicit(self):
+        """``make_shuffle_forward`` mutmut_112-114 — an explicit
+        ``idempotency_key`` in the alert must win over the alert_id
+        fallback; a mutated .get() key silently drops it."""
+        fwd, client = self._forward()
+        await fwd({"alert_id": "a1", "idempotency_key": "IK-9"})
+        payload = client.post_json.call_args.kwargs["payload"]
+        assert payload["idempotency_key"] == "IK-9"
+
     async def test_exec_id_fallbacks(self):
         for resp, want in [
             ({"execution_id": "a"}, "a"),
@@ -283,6 +292,17 @@ class TestRedisAdmissionStore:
             await s.update("a1", {"status": "x"})
         assert "vanished before update" in caplog.text
         c.hset.assert_not_awaited()
+
+    async def test_update_vanished_exact_message(self, caplog):
+        """Exact log line — kills the XX…XX string mutant."""
+        import logging
+
+        s, c = self._store()
+        c.exists.return_value = 0
+        with caplog.at_level(logging.WARNING):
+            await s.update("a1", {"status": "x"})
+        msgs = [r.getMessage() for r in caplog.records]
+        assert msgs == ["Admission a1 vanished before update {'status': 'x'}"]
 
     async def test_update_serializes(self):
         s, c = self._store()

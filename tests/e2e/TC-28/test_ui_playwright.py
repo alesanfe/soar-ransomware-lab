@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 PLAYWRIGHT_AVAILABLE = importlib.util.find_spec("playwright") is not None
@@ -38,22 +39,26 @@ class TestUIPlaywright(E2EBaseTest):
     """TC-28-UI — navegación real en Chromium sobre las UIs desplegadas."""
 
     tc_id = "TC-28"
+    test_type = "ui_e2e"
 
     BROWSER_TIMEOUT_MS = 30_000
 
     # Browsers always run on the host — never resolve container hostnames
     # (.env files carry in-network URLs like https://thehive:9443 which a
-    # host-side browser cannot reach).
-    _HOST_PORTS = {
-        "shuffle_frontend": "http://localhost:8081",
-        "thehive": "https://localhost:18100",
-        "cortex": "https://localhost:18101",
-        "misp": "http://localhost:8083",
-        "grafana": "http://localhost:8084",
-    }
-
+    # host-side browser cannot reach). Ports resolve from the .env port
+    # vars via host_urls — never hardcode them (they drift with .env).
     def _ui_url(self, service: str) -> str:
-        return os.environ.get(f"E2E_UI_{service.upper()}_URL", self._HOST_PORTS[service])
+        # Base URL only — tests append their own routes (/login, /d/...).
+        from host_urls import base_url
+        return base_url(service)
+
+    def load_env(self):
+        # Service clients must reach published localhost ports, not the
+        # container hostnames carried by .env.full.
+        from host_urls import client_env_overrides
+        env = super().load_env()
+        env.update(client_env_overrides())
+        return env
 
     # Host-side UI probes: the base preflight resolves in-container
     # hostnames (thehive:9000, loki:3100, …) which are unreachable from a

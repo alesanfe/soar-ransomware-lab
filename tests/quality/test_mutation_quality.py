@@ -41,21 +41,57 @@ def _mutmut_installed() -> bool:
 
 
 def _get_mutmut_results() -> dict | None:
-    """Parse mutmut results if available."""
-    # mutmut stores results in .mutmut-cache or similar
+    """Parse mutmut results if available.
+
+    Resolution order:
+    1. Live ``mutmut results --json`` (requires .mutmut-cache/mutants tree).
+    2. Exported campaign artifacts under ``reports/mutmut/`` — the same
+       evidence ``scripts/quality/parse_mutmut.py`` and ``mutation_gate.py``
+       consume after ``make mutation``. Normalized to the gate's formula:
+       ``total`` = killed + survived (timeouts/no-tests are not verdicts),
+       so ``killed/total`` matches ``scripts/ci/mutation_gate.py``.
+    """
     result = subprocess.run(
         [sys.executable, "-m", "mutmut", "results", "--json"],
         capture_output=True,
         text=True,
     )
-    if result.returncode != 0:
-        return None
-    try:
-        import json
+    if result.returncode == 0:
+        try:
+            import json
 
-        return json.loads(result.stdout)
-    except (json.JSONDecodeError, Exception):
-        return None
+            return json.loads(result.stdout)
+        except (json.JSONDecodeError, Exception):
+            pass
+
+    import json as _json
+
+    reports_mutmut = Path(__file__).resolve().parents[2] / "reports" / "mutmut"
+    candidates = [
+        reports_mutmut / "mutation_results.json",
+        reports_mutmut / "mutmut-cicd-stats.json",
+    ]
+    for candidate in candidates:
+        if not candidate.exists():
+            continue
+        try:
+            data = _json.loads(candidate.read_text(encoding="utf-8"))
+        except (OSError, _json.JSONDecodeError):
+            continue
+        if "killed" in data and "survived" in data:
+            killed = int(data.get("killed", 0))
+            survived = int(data.get("survived", 0))
+            total = killed + survived
+            if total > 0:
+                return {"total": total, "killed": killed, "survived": survived}
+        summary = data.get("summary") or {}
+        if "killed" in summary and "survived" in summary:
+            killed = int(summary.get("killed", 0))
+            survived = int(summary.get("survived", 0))
+            total = killed + survived
+            if total > 0:
+                return {"total": total, "killed": killed, "survived": survived}
+    return None
 
 
 def _load_thresholds() -> dict:
@@ -129,10 +165,9 @@ class TestMutation:
         assert _mutmut_installed(), "mutmut must be installed for mutation quality tests"
         results = _get_mutmut_results()
         if results is None:
-            pytest.skip(
-                "No mutmut results found — mutation runs are on-demand "
-                "('make mutation', 60-180 min). Run 'mutmut run "
-                "--paths-to-mutate=src/soar_lab/' to produce them."
+            pytest.fail(
+                "No mutmut results found — run 'make mutation' (60-180 min) "
+                "to produce reports/mutmut/ evidence artifacts."
             )
         thresholds = _load_thresholds()
         min_score = thresholds.get("min_mutation_score_global", 70)

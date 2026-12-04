@@ -25,7 +25,14 @@ JUNIT_DIR = Path("/app/reports/junit")
 PII_PATTERNS = {
     "email": re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
     "ssn": re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
-    "credit_card": re.compile(r"\b(?:\d[ -]*?){13,16}\b"),
+    # Card shape is 4-4-4-4 (or contiguous 16 / Amex 4-4-4-3) — NOT any
+    # 13-16 digit run: junit filenames embed dates (23-20261124-143958) and
+    # assertion floats (0.4827586206896552) that satisfied the loose pattern.
+    # (?<![\w.]) keeps letter/dot-glued runs out; (?![\d]) avoids ending a
+    # match mid-way through a longer digit sequence.
+    "credit_card": re.compile(
+        r"(?<![\w.])(?:(?:\d{4}[ -]?){3}\d{4}|(?:\d{4}[ -]?){3}\d{3})(?![\d])"
+    ),
     "phone_intl": re.compile(r"\+\d{10,15}\b"),
     "aws_key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "private_key": re.compile(r"BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY"),
@@ -116,5 +123,5 @@ class TestPiiMultiSurface(E2EBaseTest):
             results = data.get("data", {}).get("result", [])
             leaked = sum(len(s.get("values", [])) for s in results)
             assert leaked == 0, f"canary leaked to Loki x{leaked}"
-        except requests.RequestException:
-            pytest.skip("loki unreachable — surface not testable this run")
+        except requests.RequestException as exc:
+            pytest.fail(f"loki unreachable — PII surface unverifiable: {exc}")

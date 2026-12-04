@@ -445,7 +445,7 @@ class TestIngestFuzz:
         from soar_lab.interfaces.api.routes_ingest import register_ingest_routes
 
         class _FakeService:
-            async def admit(self, alert):
+            async def admit(self, alert, idempotency_key=None):
                 return {"admission_id": "adm-x", "status": "queued"}
 
         app = FastAPI()

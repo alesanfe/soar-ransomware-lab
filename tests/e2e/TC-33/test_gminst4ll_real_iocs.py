@@ -25,10 +25,14 @@ El archivo se descarga solo para verificar el hash SHA256 y se elimina inmediata
 No se ejecuta ni se descomprime.
 """
 
+import functools
 import hashlib
+import http.server
 import json
+import os
 import sys
 import tempfile
+import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -42,10 +46,57 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
 GMINST4LL_IOCS = FIXTURES_DIR / "gminst4ll_iocs.json"
 
-# Fallback base URL for sample downloads when the fixture _meta omits it.
-GMINST4LL_SAMPLES_BASE_URL = (
-    "https://github.com/alesanfe/gminst4ll-forensics/raw/main/malware_samples"
+# Staged mirror root: the samples are fetched by
+# scripts/setup/fetch_gminst4ll_samples.py (run inside a throwaway
+# bridge-network container by `make fetch-gminst4ll-samples`) into the
+# soar_gminst4ll_samples named volume, mounted read-only at
+# /app/runtime/test-fixtures.  A named volume — not a Windows bind-mount —
+# because Defender quarantines real malware on the host filesystem and 9p
+# mounts go stale for host-created files.  The air-gapped stack
+# (publish_net has IP masquerade disabled) cannot reach the origin
+# repository, so the test serves the verified mirror over loopback HTTP —
+# same bytes, same SHA256 contract, same download->hash->delete flow.
+_MIRROR_CANDIDATES = (
+    Path("/app/runtime/test-fixtures/gminst4ll/malware_samples"),
+    Path(__file__).resolve().parents[3]
+    / "runtime"
+    / "test-fixtures"
+    / "gminst4ll"
+    / "malware_samples",
 )
+
+
+def _gminst4ll_mirror_root() -> Path | None:
+    for cand in _MIRROR_CANDIDATES:
+        if cand.is_dir():
+            return cand
+    return None
+
+
+class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def gminst4ll_mirror_url():
+    """Serve the staged sample mirror over loopback HTTP; yields base URL."""
+    root = _gminst4ll_mirror_root()
+    if root is None:
+        pytest.fail(
+            "GMinst4ll sample mirror not staged — run 'make fetch-gminst4ll-samples' "
+            "(or 'make up') with docker egress available; the air-gapped stack "
+            "cannot reach the origin repository"
+        )
+    handler = functools.partial(_QuietHandler, directory=str(root))
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{httpd.server_address[1]}"
+    finally:
+        httpd.shutdown()
+        thread.join(timeout=5)
 
 
 def _pick_tmp_dir() -> str:
@@ -119,13 +170,14 @@ class TestGMinst4llRealIoCs(E2EBaseTest):
     # ------------------------------------------------------------------
     # Subtest 1: Descargar TODAS las muestras, verificar hash, borrar
     # ------------------------------------------------------------------
-    def test_download_and_hash_all_samples(self):
-        """TC-33-01: Download ALL malware samples from forensics repo, verify
-        SHA256, delete.
+    def test_download_and_hash_all_samples(self, gminst4ll_mirror_url):
+        """TC-33-01: Download ALL malware samples, verify SHA256, delete.
 
-        Descarga cada muestra de malware real del repositorio forense, calcula su hash
-        SHA256 y lo compara con el valor esperado del fixture. Cada archivo se elimina
-        inmediatamente después de la verificación. No se descomprime ni ejecuta ninguno.
+        Descarga cada muestra de malware real desde el mirror local verificado
+        (staged por fetch_gminst4ll_samples.py — mismos bytes que el repo
+        forense), calcula su hash SHA256 y lo compara con el valor esperado
+        del fixture. Cada archivo se elimina inmediatamente después de la
+        verificación. No se descomprime ni ejecuta ninguno.
 
         Muestras descargadas:
           - GMinst4ll 2.03.rar (loader principal, 844 MiB)
@@ -139,10 +191,7 @@ class TestGMinst4llRealIoCs(E2EBaseTest):
         """
         samples = self.iocs.get("downloadable_samples", [])
         assert len(samples) > 0, "No downloadable samples in fixture"
-        base_url = self.iocs.get("_meta", {}).get(
-            "download_base_url",
-            GMINST4LL_SAMPLES_BASE_URL,
-        )
+        base_url = gminst4ll_mirror_url
 
         self._log(f"=== TC-33-01: DOWNLOAD AND HASH ALL {len(samples)} SAMPLES ===")
 
@@ -216,6 +265,8 @@ class TestGMinst4llRealIoCs(E2EBaseTest):
                         tmp_path.unlink()
                         self._log(f"  + Deleted: {tmp_path.name}")
                     except PermissionError:
+                        if os.name != "nt":
+                            raise
                         # Windows bind-mounts can deny unlink; harmless leftover
                         self._log(f"  + Could not delete {tmp_path.name} (denied)")
 

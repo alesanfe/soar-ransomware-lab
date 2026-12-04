@@ -101,3 +101,18 @@ class TestLogging:
         parsed = _json.loads(line)
         assert parsed["message"] == 'quote " and\nnewline'
         assert parsed["level"] == "INFO"
+
+    def test_json_formatter_populates_record_message(self):
+        """Bug: _JsonFormatter.format never set ``record.message`` — the
+        base-class contract every downstream consumer (pytest caplog,
+        third-party handlers) relies on. Formatting must populate it."""
+        import logging as _logging
+
+        from soar_lab.config.logging import _make_formatter
+
+        formatter = _make_formatter("json")
+        record = _logging.LogRecord(
+            "test", _logging.INFO, __file__, 1, "hello %s", ("world",), None
+        )
+        formatter.format(record)
+        assert record.message == "hello world"

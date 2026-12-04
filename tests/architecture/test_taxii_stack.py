@@ -24,7 +24,10 @@ ROUTES = (ROOT / "src" / "soar_lab" / "interfaces" / "api" / "routes_taxii.py").
 SERVER = (ROOT / "src" / "soar_lab" / "application" / "use_cases" / "taxii_server.py").read_text(
     encoding="utf-8"
 )
-STIX = (ROOT / "src" / "soar_lab" / "application" / "use_cases" / "stix_export.py").read_text(
+STORE = (ROOT / "src" / "soar_lab" / "infrastructure" / "messaging" / "redis_taxii_store.py").read_text(
+    encoding="utf-8"
+)
+STIX = (ROOT / "src" / "soar_lab" / "domain" / "services" / "stix_export.py").read_text(
     encoding="utf-8"
 )
 MEDALLION_CFG = (ROOT / "infra" / "docker" / "taxii" / "config.json").read_text(
@@ -66,9 +69,9 @@ class TestTaxiiLiteAuth:
     """A.5.17 — every lite endpoint requires API auth."""
 
     def test_all_endpoints_authenticated(self):
-        routes = re.findall(r"@app_instance\.get\((.*?)\)", ROUTES, re.S)
-        assert len(routes) == 6, "expected 6 TAXII-lite routes"
-        for r in routes:
+        routes = re.findall(r"@app_instance\.(get|post)\((.*?)\)", ROUTES, re.S)
+        assert len(routes) == 8, "expected 8 TAXII-lite routes (7 GET + 1 POST)"
+        for _verb, r in routes:
             assert "_AUTH" in r, f"unauthenticated TAXII route: {r[:80]}"
 
     def test_taxii_media_type_on_objects(self):
@@ -85,16 +88,32 @@ class TestTaxiiLiteSemantics:
         assert '"versions": [_TAXII_VERSION]' in SERVER
 
     def test_honest_more_flag(self):
-        # `more` must only be true when truncation actually happened —
-        # the +1 probe compares object counts, never a guess.
-        assert "bounded + 1" in SERVER
-        assert "more = len(probe" in SERVER
+        # T1.4: `more` is computed from the real remaining window —
+        # len(objects) > offset + len(page) — never guessed, and the
+        # opaque `next` cursor is emitted only when more is true.
+        assert "more = len(objects) > offset + len(page)" in SERVER
+        assert 'envelope["next"]' in SERVER
+        assert "if more:" in SERVER
 
     def test_limit_bounded(self):
         assert "min(limit, 10_000)" in SERVER
 
     def test_collection_id_stable_uuid5(self):
         assert 'uuid.uuid5(STIX_NS, "taxii-collection:lab-alerts")' in SERVER
+        assert 'uuid.uuid5(STIX_NS, "taxii-collection:lab-intel")' in SERVER
+
+    def test_write_path_semantics(self):
+        """T1.7 — writable collection stays spec-honest: read corpus is
+        still read-only (POST → PermissionError → 403), writes go to a
+        separate collection, status resource is real and TTL-bounded."""
+        assert 'raise PermissionError("collection is read-only")' in SERVER
+        assert '"can_write": True' in SERVER
+        assert re.search(r"self\._store\.append_object\(\s*collection_id", SERVER)
+        assert "self._redis.rpush" in STORE
+        assert '"status": "complete"' in SERVER
+        assert "STATUS_TTL_S = 86_400" in SERVER
+        assert "status_code=403" in ROUTES
+        assert "/api/status/{status_id}/" in ROUTES
 
 
 class TestStixQuality:
@@ -105,9 +124,13 @@ class TestStixQuality:
         assert "uuid.uuid5(STIX_NS" in STIX
 
     def test_valid_stix_patterns(self):
-        assert "[file:hashes.'SHA-256' = '" in STIX
-        assert "[ipv4-addr:value = '" in STIX
-        assert "[domain-name:value = '" in STIX
+        # Pattern families are emitted through the spec-grammar guard —
+        # assert the families and the OASIS validator gate, not the exact
+        # template literals (hash algo/IP version are computed per value).
+        assert "file:hashes" in STIX
+        assert "ipv4-addr" in STIX
+        assert "domain-name:value" in STIX
+        assert "stix2patterns" in STIX
         assert '"pattern_type": "stix"' in STIX
 
     def test_provenance_fields(self):

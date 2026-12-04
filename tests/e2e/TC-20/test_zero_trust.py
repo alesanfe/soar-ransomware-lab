@@ -9,6 +9,7 @@ Validates Zero Trust principles in the SOAR environment:
 """
 
 import socket
+import time
 from datetime import UTC, datetime
 from urllib.parse import urlparse
 
@@ -68,6 +69,33 @@ class TestZeroTrust(E2EBaseTest):
         except (TimeoutError, OSError):
             return False
 
+    def _get_auth(self, url: str, headers: dict | None = None):
+        """GET an auth-protected endpoint, riding out transient 5xx.
+
+        TheHive/Cortex can emit a one-off 500 (e.g. TheHive's SessionActor
+        AskTimeout) while warming up after heavy load — transient infra,
+        not an auth verdict. Retry bounded on 5xx/transport errors only;
+        return immediately on 401/403 (correct reject) or any 2xx/4xx so a
+        real auth-bypass still fails fast. The caller's ``in (401, 403)``
+        assertion is unchanged.
+        """
+        resp = None
+        last_exc = None
+        for attempt in range(4):
+            try:
+                resp = self.s.get(url, headers=headers, timeout=10)
+            except Exception as exc:  # transport error — treat as transient
+                last_exc = exc
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            if resp.status_code < 500:
+                return resp
+            last_exc = None
+            time.sleep(1.5 * (attempt + 1))
+        if last_exc is not None and resp is None:
+            raise last_exc
+        return resp
+
     # ------------------------------------------------------------------
     # Test 1: Zero Trust authentication
     # ------------------------------------------------------------------
@@ -102,10 +130,9 @@ class TestZeroTrust(E2EBaseTest):
         # --- Step 2: Invalid API key -> HTTP 401/403 ---
         self._log("STEP 2: Testing TheHive with INVALID API key")
         thehive_url = self.get_service_url("thehive")
-        invalid_resp = self.s.get(
+        invalid_resp = self._get_auth(
             f"{thehive_url}/api/v1/user/current",
             headers={"Authorization": "Bearer invalid_key_12345"},
-            timeout=10,
         )
         assert invalid_resp.status_code in (401, 403), (
             f"TheHive with invalid API key should return 401/403, "
@@ -115,10 +142,7 @@ class TestZeroTrust(E2EBaseTest):
 
         # --- Step 3: No API key -> HTTP 401/403 ---
         self._log("STEP 3: Testing TheHive with NO API key")
-        no_key_resp = self.s.get(
-            f"{thehive_url}/api/v1/user/current",
-            timeout=10,
-        )
+        no_key_resp = self._get_auth(f"{thehive_url}/api/v1/user/current")
         assert no_key_resp.status_code in (
             401,
             403,
@@ -128,10 +152,9 @@ class TestZeroTrust(E2EBaseTest):
         # --- Step 4: Cortex with invalid API key -> 401/403 ---
         self._log("STEP 4: Testing Cortex with INVALID API key")
         cortex_url = self.get_service_url("cortex")
-        cortex_invalid = self.s.get(
+        cortex_invalid = self._get_auth(
             f"{cortex_url}/api/analyzer",
             headers={"Authorization": "Bearer invalid_cortex_key"},
-            timeout=10,
         )
         assert cortex_invalid.status_code in (401, 403), (
             f"Cortex with invalid API key should return 401/403, "
@@ -141,10 +164,7 @@ class TestZeroTrust(E2EBaseTest):
 
         # --- Step 5: Cortex with no API key -> 401/403 ---
         self._log("STEP 5: Testing Cortex with NO API key")
-        cortex_no_key = self.s.get(
-            f"{cortex_url}/api/analyzer",
-            timeout=10,
-        )
+        cortex_no_key = self._get_auth(f"{cortex_url}/api/analyzer")
         assert cortex_no_key.status_code in (
             401,
             403,
@@ -436,7 +456,10 @@ class TestZeroTrust(E2EBaseTest):
         self._log("+ TheHive external URL accessible (positive control)")
 
         cortex_url = self.get_service_url("cortex")
-        r = self.s.get(f"{cortex_url}/", timeout=10)
+        # 30s, not 10: post-restart Cortex serves but answers slowly while
+        # its analyzer catalog warms — reachable-but-slow is not a
+        # segmentation violation and must not fail the positive control.
+        r = self.s.get(f"{cortex_url}/", timeout=30)
         assert (
             r.status_code < 400
         ), f"Cortex external URL should be accessible (positive control), got HTTP {r.status_code}"

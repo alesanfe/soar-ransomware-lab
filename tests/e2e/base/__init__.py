@@ -43,10 +43,23 @@ from .cleanup_mixin import CleanupMixin
 from .config_mixin import ConfigMixin, LabDatastoreAuth, ca_verify
 from .docker_mixin import DockerMixin
 from .evidence_mixin import EvidenceMixin
+from .evidence_profiles import (
+    EVIDENCE_INVALID,
+    EVIDENCE_MISSING,
+    EVIDENCE_NOT_APPLICABLE,
+    EVIDENCE_OPTIONAL_MISSING,
+    EVIDENCE_PRESENT,
+    EVIDENCE_STATUS_COMPLETE,
+    EVIDENCE_STATUS_INCOMPLETE,
+    EVIDENCE_STATUS_INVALID,
+    EVIDENCE_STATUS_NOT_APPLICABLE,
+    get_profile,
+    resolve_test_type,
+)
 from .isolation_mixin import IsolationMixin
 from .negative_mixin import NegativeAssertionsMixin
 from .observability_mixin import ObservabilityMixin
-from .run_context_mixin import RunContextMixin
+from .run_context_mixin import RunContextMixin, campaign_id
 from .semantic_mixin import SemanticMixin
 from .service_mixins import (
     CortexMixin,
@@ -91,6 +104,13 @@ class E2EBaseTest(
     POLL_INTERVAL: int = 5
     # TC identifier for report compatibility (e.g. "TC-01")
     tc_id: str = ""
+    # REP-001: explicit test-type taxonomy.  Empty means "resolve via the
+    # TC registry / default" — see ``_effective_test_type``.
+    test_type: str = ""
+    # REP-003: populated by ``assert_evidence_complete`` for
+    # ``write_test_result`` — overall evidence verdict + per-file states.
+    _evidence_status: str = EVIDENCE_STATUS_NOT_APPLICABLE
+    _evidence_report: dict[str, Any] | None = None
 
     # ── Setup ────────────────────────────────────────────────────────────────
 
@@ -711,62 +731,137 @@ class E2EBaseTest(
 
     # ── Evidence completeness (Nivel 15) ──────────────────────────────────────
 
-    def assert_evidence_complete(self) -> None:
-        """Verify that all expected evidence files were created.
+    def _effective_test_type(self) -> str:
+        """Resolve this test's type: class attr > TC registry > default."""
+        return resolve_test_type(getattr(type(self), "test_type", "") or "", self.tc_id)
 
-        Checks that the evidence directory contains the minimum required
-        artifacts for auditability.  Records the assertion but does NOT
-        fail the test — evidence gaps are warnings, not hard failures.
+    def assert_evidence_complete(self) -> None:
+        """Verify evidence files against the profile for this test's type.
+
+        REP-002/REP-003: each ``test_type`` maps to an evidence profile.
+        Pipeline artifacts that do not apply to the type are recorded as
+        ``not_applicable`` and never count as missing.  The per-file states
+        and the overall verdict are stored on ``self._evidence_status`` /
+        ``self._evidence_report`` for ``write_test_result``.
         """
         t0 = time.time()
+        resolve = getattr(self, "_effective_test_type", None)
+        if callable(resolve):
+            test_type = resolve()
+        else:
+            # Lightweight stubs (tests/integration/test_e2e_infra_helpers)
+            # don't inherit the full mixin — resolve from class attrs.
+            test_type = resolve_test_type(
+                getattr(type(self), "test_type", "") or "",
+                getattr(self, "tc_id", ""),
+            )
+        profile = get_profile(test_type)
         evidence_dir = getattr(self, "evidence_dir", None)
+
+        if not profile["evidence_applicable"]:
+            # UI/visual/accessibility types produce no pipeline evidence by
+            # design — record NOT_APPLICABLE, never a failure (REP-002).
+            self._evidence_status = EVIDENCE_STATUS_NOT_APPLICABLE
+            self._evidence_report = {
+                "test_type": test_type,
+                "evidence_applicable": False,
+                "files": {name: EVIDENCE_NOT_APPLICABLE for name in profile["not_applicable"]},
+            }
+            self.record_assertion(
+                "evidence_complete",
+                True,
+                time.time() - t0,
+                {"test_type": test_type, "outcome_detail": "not_applicable"},
+                outcome="not_applicable",
+            )
+            return
+
         if not evidence_dir or not evidence_dir.exists():
+            self._evidence_status = EVIDENCE_STATUS_INCOMPLETE
+            self._evidence_report = {
+                "test_type": test_type,
+                "evidence_applicable": True,
+                "error": "No evidence directory found",
+                "files": {},
+            }
             self.record_assertion(
                 "evidence_complete",
                 False,
                 time.time() - t0,
-                {"error": "No evidence directory found"},
+                {"error": "No evidence directory found", "test_type": test_type},
             )
             return
 
         # payload.json is only written by submit_alert / the wrapped webhook
         # POST — require it only when the test actually submitted an alert,
         # otherwise non-submitting tests permanently fail here (BUG-044).
-        required_files = [
-            "workflow_execution.json",
-            "service_health.json",
-            "docker_state.json",
-        ]
+        required_files = list(profile["required"])
         if getattr(self, "execution_id", None):
             required_files.insert(0, "payload.json")
-        optional_files = [
-            "thehive_case.json",
-            "cortex_jobs.json",
-            "misp_data.json",
-            "elasticsearch_docs.json",
-            "opensearch_docs.json",
-            "loki_logs.json",
-        ]
+        optional_files = list(profile["optional"])
 
-        missing_required = [f for f in required_files if not (evidence_dir / f).exists()]
-        missing_optional = [f for f in optional_files if not (evidence_dir / f).exists()]
+        files: dict[str, str] = {}
+        missing_required: list[str] = []
+        invalid: list[str] = []
+        for name in required_files:
+            path = evidence_dir / name
+            if not path.exists():
+                files[name] = EVIDENCE_MISSING
+                missing_required.append(name)
+            elif path.stat().st_size == 0:
+                files[name] = EVIDENCE_INVALID
+                invalid.append(name)
+            else:
+                files[name] = EVIDENCE_PRESENT
+        for name in optional_files:
+            path = evidence_dir / name
+            if not path.exists():
+                files[name] = EVIDENCE_OPTIONAL_MISSING
+            elif path.stat().st_size == 0:
+                files[name] = EVIDENCE_INVALID
+                invalid.append(name)
+            else:
+                files[name] = EVIDENCE_PRESENT
+        for name, state in profile["not_applicable"].items():
+            if name == "payload.json" and getattr(self, "execution_id", None):
+                continue  # promoted to required above
+            files[name] = state if state != "conditional" else EVIDENCE_NOT_APPLICABLE
 
-        passed = len(missing_required) == 0
+        if invalid:
+            self._evidence_status = EVIDENCE_STATUS_INVALID
+        elif missing_required:
+            self._evidence_status = EVIDENCE_STATUS_INCOMPLETE
+        else:
+            self._evidence_status = EVIDENCE_STATUS_COMPLETE
+        self._evidence_report = {
+            "test_type": test_type,
+            "evidence_applicable": True,
+            "missing_required": missing_required,
+            "invalid": invalid,
+            "files": files,
+            "evidence_dir": str(evidence_dir),
+        }
+
+        passed = not missing_required and not invalid
         self.record_assertion(
             "evidence_complete",
             passed,
             time.time() - t0,
             {
                 "missing_required": missing_required,
-                "missing_optional": missing_optional,
+                "invalid": invalid,
+                "missing_optional": [
+                    n for n, s in files.items() if s == EVIDENCE_OPTIONAL_MISSING
+                ],
+                "test_type": test_type,
                 "evidence_dir": str(evidence_dir),
             },
         )
 
         if missing_required:
             self._log(f"  ! Evidence incomplete — missing required: {missing_required}")
-        if missing_optional:
-            self._log(f"  ! Evidence incomplete — missing optional: {missing_optional}")
+        if invalid:
+            self._log(f"  ! Evidence invalid — empty/corrupt: {invalid}")
 
     # ── Test isolation (Nivel 13) ─────────────────────────────────────────────
 

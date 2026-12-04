@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from soar_lab.common.exceptions import IntegrationError
 from soar_lab.infrastructure.integrations.thehive.client import TheHiveClient
 
 
@@ -136,11 +137,11 @@ class TestTheHiveClient:
         assert result == {"id": "obs-1"}
 
     def test_add_observable_all_failures_raises(self):
-        """A response with only failures raises RuntimeError."""
+        """A response with only failures raises IntegrationError."""
         client = TheHiveClient(base_url="http://localhost:9000", api_key="test-key")
         client.post = Mock(return_value={"success": [], "failure": [{"message": "bad dataType"}]})
 
-        with pytest.raises(RuntimeError, match="observable creation failed"):
+        with pytest.raises(IntegrationError, match="observable creation failed"):
             client.add_observable("case-123", {"dataType": "ip", "data": "1.2.3.4"})
 
     def test_list_cases(self):
@@ -200,7 +201,7 @@ class TestTheHiveClient:
             "query": [
                 {"_name": "listCase"},
                 {"_name": "sort", "_fields": [{"number": "desc"}]},
-                {"_name": "page", "from": 0, "to": 1000},
+                {"_name": "page", "from": 0, "to": 500},
             ]
         }
         client.post.assert_called_once_with("/api/v1/query", data=expected_data)

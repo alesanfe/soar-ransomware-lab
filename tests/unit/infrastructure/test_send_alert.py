@@ -94,6 +94,38 @@ class TestDefaultWebhookUrl:
         monkeypatch.setattr(Path, "exists", lambda self: True)
         assert sa._default_webhook_url(tmp_path) == "http://ext/h"
 
+    def test_dockerenv_exact_path_container(self, tmp_path, monkeypatch):
+        _write(
+            tmp_path,
+            "runtime/results/webhook_info.json",
+            {"webhook_url": "http://internal/h", "webhook_url_host": "http://host/h"},
+        )
+        real_exists = Path.exists
+
+        def fake(self):
+            # Only the REAL /.dockerenv triggers the container branch —
+            # a mutated path must fall back to real existence.
+            return str(self) == "/.dockerenv" or real_exists(self)
+
+        monkeypatch.setattr(Path, "exists", fake)
+        assert sa._default_webhook_url(tmp_path) == "http://internal/h"
+
+    def test_missing_url_keys_container_returns_empty(self, tmp_path, monkeypatch):
+        _write(tmp_path, "runtime/results/webhook_info.json", {"other": 1})
+        monkeypatch.setattr(Path, "exists", lambda self: True)
+        # container branch: both keys absent -> "" or "" -> "" (never None)
+        assert sa._default_webhook_url(tmp_path) == ""
+
+    def test_missing_url_keys_host_returns_empty(self, tmp_path, monkeypatch):
+        _write(tmp_path, "runtime/results/webhook_info.json", {"other": 1})
+        real_exists = Path.exists
+
+        def fake(self):
+            return False if str(self) == "/.dockerenv" else real_exists(self)
+
+        monkeypatch.setattr(Path, "exists", fake)
+        assert sa._default_webhook_url(tmp_path) == ""
+
 
 class TestMain:
     def _run(self, argv, sender=None, capsys=None):
@@ -166,3 +198,13 @@ class TestMain:
             ["x", "--num-alerts", "2", "--delay", "1", "--webhook-url", "http://u"]
         )
         slp.assert_called_once_with(1)  # between, not after last
+
+    def test_main_without_basedir_env(self, monkeypatch):
+        # BASE_DIR unset -> must derive repo root from __file__ (Path(None)
+        # would raise TypeError before sending anything).
+        monkeypatch.delenv("BASE_DIR", raising=False)
+        ag, hs, slp, sender = self._run(
+            ["x", "--single", "--webhook-url", "http://u"]
+        )
+        assert sender.send.call_count == 1
+        assert hs.call_args.kwargs["webhook_url"] == "http://u"

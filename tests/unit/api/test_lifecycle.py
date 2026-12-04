@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import soar_lab.interfaces.api.lifecycle as lc
+import soar_lab.bootstrap.lifecycle as lc
 
 
 def _cp(values=None):

@@ -44,15 +44,25 @@ class TestSecurity(E2EBaseTest):
         if not exec_id or not self.workflow_id:
             self._log(f"+ {label} accepted by gateway but no execution created")
             return
-        deadline = time.time() + 180
         status = "EXECUTING"
-        while time.time() < deadline:
+
+        def _terminal():
             match = self.shuffle.get_execution(self.workflow_id, exec_id, include_results=False)
-            if match:
-                status = match.get("status", "EXECUTING")
-                if status not in ("EXECUTING", ""):
-                    break
-            time.sleep(2)
+            if match and match.get("status", "EXECUTING") not in ("EXECUTING", ""):
+                return match
+            return None
+
+        try:
+            match = self.wait_until(
+                _terminal,
+                timeout_kind="workflow_terminal_probe",
+                interval=2,
+                description=f"{label} execution to reach a terminal status",
+            )
+            status = match.get("status", "EXECUTING")
+        except TimeoutError:
+            # Stuck EXECUTING is tolerated — handled by the check below.
+            status = "EXECUTING"
         self._log(f"+ {label} execution status: {status}")
         # Any terminal status is acceptable. EXECUTING after 180s means
         # Shuffle is stuck on the invalid payload — this is a known
@@ -68,14 +78,14 @@ class TestSecurity(E2EBaseTest):
         """True when a TheHive case or soar-alerts doc carries ``marker``.
 
         Exact-match scoping: TheHive description substring and ES term on
-        ``alert_id.keyword`` — tokenised/fuzzy matches would let foreign
+        ``alert_id`` — tokenised/fuzzy matches would let foreign
         runs produce false positives.
         """
         cases = self.thehive.search_cases(range_="0-100")
         if any(marker in f"{c.get('title', '')}\n{c.get('description', '')}" for c in cases):
             return True
         resp = self.es.search(
-            query={"term": {"alert_id.keyword": marker}},
+            query={"term": {"alert_id": marker}},
             index="soar-alerts",
             size=1,
         )
@@ -340,7 +350,13 @@ class TestSecurity(E2EBaseTest):
             "severity": 3,
             "detection_time": datetime.now(UTC).isoformat(),
         }
-        r1 = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        # Sign ONCE and replay the identical envelope — a real replay attack
+        # resends the same bytes; signing twice would mint different nonces
+        # and stop being a replay. Unsigned bodies are rejected at
+        # normalize_inputs (D16), so the first submission must be signed.
+        replay_body = self.signed_webhook_envelope(payload)
+        session = getattr(self.shuffle, "_webhook_session", None) or requests
+        r1 = session.post(self.webhook_url, json=replay_body, timeout=20)
         assert r1.status_code == 200, f"First alert failed: HTTP {r1.status_code}"
         exec_id1 = r1.json().get("execution_id", "")
         assert isinstance(exec_id1, str), "First alert execution_id must be a string"
@@ -350,7 +366,7 @@ class TestSecurity(E2EBaseTest):
         # Send duplicate alert (replay attack)
         self._log("STEP 2: Sending duplicate alert (replay attempt)")
         time.sleep(1)
-        r2 = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        r2 = session.post(self.webhook_url, json=replay_body, timeout=20)
         self._log(f"+ Replay attempt response: HTTP {r2.status_code}")
 
         # Validate the replay response is a valid HTTP response
@@ -393,7 +409,7 @@ class TestSecurity(E2EBaseTest):
             ],
             interval=5,
             description=f"TheHive case for valid alert {alert_id}",
-            timeout_kind="workflow",
+            timeout_kind="workflow_mass",
         )
         assert len(matching) >= 1, f"No TheHive case found for valid alert {alert_id}"
         self._log(f"+ TheHive case created for valid alert: {len(matching)} case(s)")
@@ -724,15 +740,20 @@ class TestSecurity(E2EBaseTest):
             "detection_time": datetime.now(UTC).isoformat(),
         }
 
+        # Sign once, replay identical bytes — unsigned posts are rejected at
+        # normalize_inputs (D16), so both submissions must carry the envelope.
+        replay_body = self.signed_webhook_envelope(payload)
+        session = getattr(self.shuffle, "_webhook_session", None) or requests
+
         self._log("STEP 1: Sending initial alert")
-        r1 = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        r1 = session.post(self.webhook_url, json=replay_body, timeout=20)
         assert r1.status_code == 200, f"First alert failed: HTTP {r1.status_code}"
         response_data1 = r1.json()
         assert isinstance(response_data1, dict), "First response should be JSON"
 
         self._log("STEP 2: Sending duplicate alert (replay)")
         time.sleep(1)
-        r2 = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        r2 = session.post(self.webhook_url, json=replay_body, timeout=20)
         self._log(f"+ Replay attempt response: HTTP {r2.status_code}")
 
         # Wait for both executions to reach persistence, then require the
@@ -741,7 +762,7 @@ class TestSecurity(E2EBaseTest):
         self.wait_until(
             lambda: bool(
                 self.es.search(
-                    query={"term": {"alert_id.keyword": alert_id}},
+                    query={"term": {"alert_id": alert_id}},
                     index="soar-alerts",
                     size=2,
                 )
@@ -749,7 +770,7 @@ class TestSecurity(E2EBaseTest):
                 .get("hits")
             ),
             description="soar-alerts doc for replayed alert",
-            timeout_kind="workflow",
+            timeout_kind="workflow_mass",
         )
         self.assert_no_duplicate_execution(alert_id)
 

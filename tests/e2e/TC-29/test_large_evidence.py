@@ -176,7 +176,7 @@ class TestLargeEvidence(E2EBaseTest):
             "evidence_data": small_data,
         }
 
-        r_small = self.s.post(nginx_webhook_url, json=small_payload, timeout=30)
+        r_small = self.s.post(nginx_webhook_url, json=self.signed_webhook_envelope(small_payload), timeout=30)
         assert r_small.status_code == 200, (
             f"Payload under limit (900KB) should be accepted (HTTP 200), "
             f"got HTTP {r_small.status_code}"
@@ -192,9 +192,11 @@ class TestLargeEvidence(E2EBaseTest):
                 validate_workflow_results(ex)
                 self._log("+ Small payload workflow validated — no hidden errors")
 
-        # STEP 2: Send a payload OVER the limit (2MB) — should be rejected
-        self._log("STEP 2: Sending payload over limit (3MB)")
-        large_data = "X" * 3_000_000  # 3MB — must exceed nginx client_max_body_size 2m
+        # STEP 2: Send a payload OVER the limit — the /shuffle-api/ route
+        # overrides the global 2m with client_max_body_size 8m (workflow
+        # uploads carry evidence bundles), so the rejection boundary is 8MiB.
+        self._log("STEP 2: Sending payload over limit (9MB > 8MiB route limit)")
+        large_data = "X" * 9_000_000  # 9MB — must exceed the /shuffle-api/ 8m cap
         large_payload = {
             "alert_id": self.uid("TC29-LARGE"),
             "alert_type": "ransomware",
@@ -218,12 +220,12 @@ class TestLargeEvidence(E2EBaseTest):
             large_status = 413  # Treat as rejected
 
         assert large_status != 200, (
-            f"Payload over limit (2MB) should NOT be accepted (expected 413), "
-            f"got HTTP {large_status}"
+            f"Payload over limit (8MiB route cap) should NOT be accepted "
+            f"(expected 413), got HTTP {large_status}"
         )
         assert large_status == 413, (
-            f"Payload over limit (2MB) should return HTTP 413 (Payload Too Large), "
-            f"got HTTP {large_status}"
+            f"Payload over limit (8MiB route cap) should return HTTP 413 "
+            f"(Payload Too Large), got HTTP {large_status}"
         )
         self._log(f"+ Large payload correctly rejected: HTTP {large_status}")
 

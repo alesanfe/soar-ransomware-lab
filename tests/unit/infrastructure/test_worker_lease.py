@@ -107,3 +107,36 @@ class TestLease:
         l2 = WorkerLease(r, "w2")
         await l2.held()
         assert l2.fence_token == (l1.fence_token or 0) + 1
+
+
+class TestLeaseFailureLogs:
+    """Exact log-text assertions — XX-wrapped message mutants survive
+    substring checks, so assert full formatted equality."""
+
+    async def test_held_eval_failure_logs_exact_warning(self, caplog):
+        class BadRedis:
+            async def eval(self, *a, **k):
+                raise RuntimeError("redis-gone")
+
+        lease = WorkerLease(BadRedis(), "w1")
+        with caplog.at_level("WARNING"):
+            assert await lease.held() is False
+        assert any(
+            r.getMessage() == "Worker lease check failed: redis-gone"
+            for r in caplog.records
+        )
+
+    async def test_release_eval_failure_logs_exact_debug(self, caplog):
+        import logging
+
+        class BadRedis:
+            async def eval(self, *a, **k):
+                raise RuntimeError("redis-gone")
+
+        lease = WorkerLease(BadRedis(), "w1")
+        with caplog.at_level(logging.DEBUG):
+            await lease.release()  # must not raise
+        assert any(
+            r.getMessage() == "Worker lease release failed: redis-gone"
+            for r in caplog.records
+        )

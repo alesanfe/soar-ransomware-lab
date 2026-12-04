@@ -120,7 +120,7 @@ class TestEdgeCases(E2EBaseTest):
                     )
                 else:
                     r = self.shuffle._webhook_session.post(
-                        self.webhook_url, json=payload, timeout=timeout
+                        self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=timeout
                     )
                 assert r.status_code in self._WEBHOOK_OK_STATUSES, (
                     f"Edge case '{label}' caused Shuffle outage/misroute: "
@@ -427,7 +427,7 @@ class TestEdgeCases(E2EBaseTest):
 
         # A connection error here means the service went down — let it
         # propagate and fail the test instead of soft-checking the message.
-        r = self.shuffle._webhook_session.post(self.webhook_url, json={}, timeout=20)
+        r = self.shuffle._webhook_session.post(self.webhook_url, json=self.signed_webhook_envelope({}), timeout=20)
         self._log(f"+ Empty payload response: HTTP {r.status_code}")
 
         assert r.status_code in (
@@ -468,7 +468,7 @@ class TestEdgeCases(E2EBaseTest):
         if not self.webhook_url:
             pytest.fail("Webhook URL not found in webhook_info.json")
 
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        r = self.shuffle._webhook_session.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=20)
         self._log(f"+ Null fields response: HTTP {r.status_code}")
 
         assert r.status_code in (
@@ -510,7 +510,7 @@ class TestEdgeCases(E2EBaseTest):
         if not self.webhook_url:
             pytest.fail("Webhook URL not found in webhook_info.json")
 
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        r = self.shuffle._webhook_session.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=20)
         assert r.status_code == 200, f"Webhook failed: HTTP {r.status_code}"
         self._log("+ Unicode payload accepted")
 
@@ -551,7 +551,7 @@ class TestEdgeCases(E2EBaseTest):
         if not self.webhook_url:
             pytest.fail("Webhook URL not found in webhook_info.json")
 
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        r = self.shuffle._webhook_session.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=20)
         assert r.status_code == 200, f"Webhook failed: HTTP {r.status_code}"
         self._log("+ Special characters payload accepted")
 
@@ -592,7 +592,7 @@ class TestEdgeCases(E2EBaseTest):
         if not self.webhook_url:
             pytest.fail("Webhook URL not found in webhook_info.json")
 
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=30)
+        r = self.shuffle._webhook_session.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=30)
         self._log(f"+ Large payload response: HTTP {r.status_code}")
 
         assert r.status_code in (
@@ -636,7 +636,7 @@ class TestEdgeCases(E2EBaseTest):
         if not self.webhook_url:
             pytest.fail("Webhook URL not found in webhook_info.json")
 
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        r = self.shuffle._webhook_session.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=20)
         assert r.status_code == 200, f"Webhook failed: HTTP {r.status_code}"
         self._log("+ Empty arrays payload accepted")
 
@@ -677,7 +677,7 @@ class TestEdgeCases(E2EBaseTest):
         if not self.webhook_url:
             pytest.fail("Webhook URL not found in webhook_info.json")
 
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        r = self.shuffle._webhook_session.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=20)
         assert r.status_code == 200, f"Webhook failed: HTTP {r.status_code}"
         self._log("+ Nested JSON payload accepted")
 
@@ -718,7 +718,7 @@ class TestEdgeCases(E2EBaseTest):
         if not self.webhook_url:
             pytest.fail("Webhook URL not found in webhook_info.json")
 
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        r = self.shuffle._webhook_session.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=20)
         self._log(f"+ Invalid date response: HTTP {r.status_code}")
 
         assert r.status_code in (
@@ -755,7 +755,7 @@ class TestEdgeCases(E2EBaseTest):
         if not self.webhook_url:
             pytest.fail("Webhook URL not found in webhook_info.json")
 
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=20)
+        r = self.shuffle._webhook_session.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=20)
         self._log(f"+ Invalid hash response: HTTP {r.status_code}")
 
         assert r.status_code in (

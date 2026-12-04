@@ -11,6 +11,7 @@ is not silently corrupted.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import time
 from datetime import UTC, datetime, timedelta
@@ -19,24 +20,35 @@ import pytest
 import requests
 
 from tests.e2e.base import E2EBaseTest
+from tests.e2e.base.timeouts import poll_until
 
 ES = "https://elasticsearch:9200"
 ES_AUTH = (os.environ.get("ELASTIC_USERNAME", "elastic"), os.environ.get("ELASTIC_PASSWORD", ""))
 
 
 def _mttr_doc(alert_id: str, timeout: int = 60) -> dict | None:
-    deadline = time.time() + timeout
-    while time.time() < deadline:
+    def _fetch() -> dict | None:
         r = requests.post(
             f"{ES}/soar-metrics/_search",
             json={"size": 1, "query": {"term": {"alert_id": alert_id}}},
             auth=ES_AUTH, timeout=15,
         )
         hits = r.json().get("hits", {}).get("hits", [])
-        if hits:
-            return hits[0]["_source"]
-        time.sleep(2)
-    return None
+        return hits[0]["_source"] if hits else None
+
+    return poll_until(_fetch, timeout=timeout, interval=2)
+
+
+def _delete_metrics_doc(alert_id: str) -> None:
+    """Remove this alert's metrics doc — skewed-detection_time cases produce
+    legitimately degenerate mttr that must not linger in the recent-docs
+    window sampled by TC-KPI-01/TC-KPI-02."""
+    with contextlib.suppress(requests.RequestException):
+        requests.post(
+            f"{ES}/soar-metrics/_delete_by_query?refresh=true",
+            json={"query": {"term": {"alert_id": alert_id}}},
+            auth=ES_AUTH, timeout=15,
+        )
 
 
 @pytest.mark.e2e
@@ -67,6 +79,7 @@ class TestTemporalBoundaries(E2EBaseTest):
         assert doc["mttr_seconds"] <= 1.0, (
             f"future skew must clamp to ~0, got {doc['mttr_seconds']}"
         )
+        _delete_metrics_doc(payload["alert_id"])
 
     def test_timezone_offset_instant_equivalent_to_z(self):
         """Same instant as +02:00 offset vs Z -> equivalent mttr (no tz misfire)."""

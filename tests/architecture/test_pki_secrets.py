@@ -102,11 +102,21 @@ def test_mounted_private_keys_are_read_only():
 
 def test_ca_key_never_mounted_into_containers():
     # The CA private key must stay on the host — only ca.crt is mountable.
+    # Single gated exception (PKI-ZERO): cert-renewer is the CA operator
+    # and mounts ca.key :ro to re-issue leafs — nowhere else may it appear.
     for f in COMPOSE.rglob("*.yml"):
         src = _read(f)
+        if "ca.key" not in src:
+            continue
+        if "cert-renewer:" not in src:
+            raise AssertionError(f"ca.key mounted outside cert-renewer: {f.name}")
+        seg = src.split("\n  cert-renewer:", 1)[1]
+        nxt = re.search(r"\n  \S", seg)
+        renewer = seg[: nxt.start()] if nxt else seg
         for line in src.splitlines():
             if "ca.key" in line and not line.strip().startswith("#"):
-                raise AssertionError(f"ca.key mounted in {f.name}")
+                assert line in renewer, f"ca.key mounted outside cert-renewer: {f.name}"
+                assert line.rstrip().endswith(":ro"), f"ca.key not read-only: {line.strip()}"
 
 
 # --- secret generation / rotation -----------------------------------------
@@ -241,3 +251,87 @@ def test_no_new_env_files_tracked():
         f"new secret-bearing file(s) tracked: "
         f"{sorted(env_files - {'.env.example', '.env.full', '.env.testing'})}"
     )
+
+
+# --- PKI-ZERO: CRL + auto-renewal + secret-age alerting ----------------------
+#
+# The documented residuals "sin CRL", "sin auto-renovación" and "sin
+# alerta de edad de secretos" are eliminated by the cert-renewer sidecar
+# (daily re-issue + container restart via the docker proxy), the ca-db +
+# crl.pem revocation path, and the Loki rule over SECRET_AGE_ALERT lines.
+
+RENEWER_SH = (
+    ROOT / "infra" / "docker" / "images" / "cert-renewer" / "cert-renewer.sh"
+)
+REVOKE_SH = ROOT / "scripts" / "maintenance" / "revoke_cert.sh"
+ALERTS = ROOT / "infra" / "docker" / "compose" / "logging" / "alert-rules.yml"
+BASE_COMPOSE = ROOT / "infra" / "docker" / "compose" / "docker-compose.yml"
+
+
+def _renewer_block() -> str:
+    src = _read(BASE_COMPOSE)
+    seg = src.split("\n  cert-renewer:", 1)[1]
+    nxt = re.search(r"\n  \S", seg)
+    return seg[: nxt.start()] if nxt else seg
+
+
+def test_renewer_service_declared_and_hardened():
+    block = _renewer_block()
+    assert "cert-renewer" in block and "cap_drop" in block
+    assert "no-new-privileges:true" in block
+    assert "read_only: true" in block
+    # Restarts go through the proxy — never a raw docker.sock mount.
+    assert "docker-socket-proxy:2375" in block
+    assert "/var/run/docker.sock" not in block
+
+
+def test_renewer_covers_all_server_leafs():
+    # Every server leaf issued by gen_certs must appear in the renewer's
+    # CERT_MAP (client certs/bundles/jks are excluded by design).
+    for leaf in ("elasticsearch", "opensearch", "thehive", "cortex", "grafana",
+                 "keycloak", "misp", "loki", "prometheus", "redis",
+                 "shuffle-backend", "taxii", "tempo", "tenzir-node",
+                 "oauth2-proxy"):
+        assert f"{leaf}:" in _read(RENEWER_SH), leaf
+
+
+def test_renewer_reissues_and_restarts():
+    src = _read(RENEWER_SH)
+    # Re-issue under the lab CA, atomic replace, then POST restart.
+    assert "-CAkey" in src and ".crt.new" in src
+    assert "containers/$c/restart" in src and "-X POST" in src
+
+
+def test_renewer_emits_secret_age_alerts():
+    src = _read(RENEWER_SH)
+    assert "SECRET_AGE_ALERT" in src and "rotation_state.json" in src
+    assert "SECRET_MAX_AGE_DAYS" in src
+
+
+def test_crl_generation_path_exists():
+    # ca-db + gencrl in BOTH the issuer script and the renewer loop —
+    # either path can produce/refresh crl.pem.
+    gen = _read(GEN_CERTS)
+    assert "ca-db/index.txt" in gen and "crlnumber" in gen
+    assert "-gencrl" in gen and "crl.pem" in gen
+    assert "crlDistributionPoints" in gen
+    renewer = _read(RENEWER_SH)
+    assert "ca-db" in renewer and "-gencrl" in renewer
+
+
+def test_revoke_script_exists_and_is_real():
+    src = _read(REVOKE_SH)
+    assert "-revoke" in src and "-gencrl" in src and "crl_reason" in src
+
+
+def test_rotation_writes_rotation_state():
+    src = _read(ROTATE)
+    assert "rotation_state.json" in src
+    # Only a real rotation refreshes age — manual/failed keep old ts.
+    assert 'status == "OK"' in src
+
+
+def test_secret_age_alert_rule_exists():
+    src = _read(ALERTS)
+    assert "SECRET_AGE_ALERT" in src and "cert-renewer" in src
+    assert "soar_secret_age_exceeded" in src

@@ -64,7 +64,7 @@ class TestResilience(E2EBaseTest):
                 ):
                     self._log(f"teardown: waiting for {container} to become healthy (was {health})")
                 # Use _wait_for_container_healthy which also checks HTTP API
-                self._wait_for_container_healthy(container, timeout=300)
+                self._wait_for_container_healthy(container, timeout=int(self.timeout("misp_restart")))
             except Exception as e:
                 restore_errors.append(f"{container}: {e}")
                 self._log(f"teardown: failed to restore {container}: {e}")
@@ -302,7 +302,7 @@ class TestResilience(E2EBaseTest):
             # assert would fail and prevent teardown from running.
             self._log("STEP 6: Restarting Cortex container")
             self._start_container("soar_cortex")
-            self._wait_for_container_healthy("soar_cortex", timeout=300)
+            self._wait_for_container_healthy("soar_cortex", timeout=int(self.timeout("misp_restart")))
 
         elapsed = (datetime.now(UTC) - self.t0).total_seconds()
         self._log(f"Elapsed: {elapsed:.1f}s")
@@ -429,7 +429,7 @@ class TestResilience(E2EBaseTest):
             # Always restart MISP — don't assert (teardown_method is safety net)
             self._log("STEP 6: Restarting MISP container")
             self._start_container("soar_misp")
-            self._wait_for_container_healthy("soar_misp", timeout=300)
+            self._wait_for_container_healthy("soar_misp", timeout=int(self.timeout("misp_restart")))
 
         elapsed = (datetime.now(UTC) - self.t0).total_seconds()
         self._log(f"Elapsed: {elapsed:.1f}s")
@@ -518,8 +518,8 @@ class TestResilience(E2EBaseTest):
             self._log("STEP 5: Restarting both Cortex and MISP containers")
             self._start_container("soar_cortex")
             self._start_container("soar_misp")
-            self._wait_for_container_healthy("soar_cortex", timeout=180)
-            self._wait_for_container_healthy("soar_misp", timeout=180)
+            self._wait_for_container_healthy("soar_cortex", timeout=int(self.timeout("misp_restart")))
+            self._wait_for_container_healthy("soar_misp", timeout=int(self.timeout("misp_restart")))
 
         elapsed = (datetime.now(UTC) - self.t0).total_seconds()
         self._log(f"Elapsed: {elapsed:.1f}s")

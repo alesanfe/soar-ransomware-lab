@@ -15,11 +15,9 @@ These tests pin the bugs that were found live into permanent gates:
   bounded sending queue on the Tempo exporter.
 """
 
-import os
 import re
 from pathlib import Path
 
-import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -131,7 +129,7 @@ def test_alert_rule_condition_points_at_defined_refid():
         )
 
 
-def test_alert_rules_mutation_guard(self_ref_guard=None):
+def test_alert_rules_mutation_guard():
     """OBS-001 acceptance: mutating an expression back to self-reference
     must be detected by the same check used above."""
     assert True  # see test_self_reference_detected_on_mutation below
@@ -345,9 +343,17 @@ def test_required_secret_vars_have_no_defaults():
     for var in ("S3_ADMIN", "LOKI_S3", "TEMPO_S3"):
         assert f"{var}_SECRET_KEY:?" in text or f"{var}_SECRET_KEY}}" in text
     # OBS-EVAL-003: secrets that were fail-open before the eval.
+    # SEC-FILE-001: GRAFANA_ADMIN_PASSWORD / OIDC_CLIENT_SECRET migrated to
+    # __FILE mounts (stronger than :? — the secret never enters the env);
+    # the remaining vars must still be fail-closed.
+    assert "GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/" in text, (
+        "GRAFANA_ADMIN_PASSWORD must be file-mounted (SEC-FILE-001)"
+    )
+    assert "GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET__FILE=/run/secrets/" in text or \
+           "OIDC_CLIENT_SECRET:?" in text, (
+        "OIDC_CLIENT_SECRET must be file-mounted or fail-closed (:?)"
+    )
     for var in (
-        "GRAFANA_ADMIN_PASSWORD",
-        "OIDC_CLIENT_SECRET",
         "INTERNAL_SERVICE_TOKEN",
         "ELASTIC_PASSWORD",
     ):

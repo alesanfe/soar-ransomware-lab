@@ -177,3 +177,223 @@ def test_no_tls_interception_declared():
     # future "security appliance" isn't added silently.
     src = _read(FLOW_INV)
     assert 'tls_inspection:   "NO' in src or "tls_inspection" in src
+
+
+# --- PER-EVAL (zero residual): physical egress planes -------------------------
+#
+# The documented residual "egress NAT en soar_net (~30 servicios)" is
+# eliminated by making soar_net/logging_net/ti_net `internal: true` —
+# docker removes the NAT gateway so egress is physically impossible —
+# and adding two dedicated planes: egress_net (only cortex +
+# shuffle-backend) and analyzer_net (isolated, ephemeral Cortex jobs).
+
+BASE_YML = ROOT / "infra" / "docker" / "compose" / "docker-compose.yml"
+CORE_YML = ROOT / "infra" / "docker" / "compose" / "docker-compose.core.yml"
+CORTEX_TPL = ROOT / "infra" / "docker" / "config" / "templates" / "cortex.conf.template"
+GRAFANA_PLUGIN = (
+    ROOT / "infra" / "docker" / "config" / "grafana" / "plugins"
+    / "marcusolsson-json-datasource" / "module.js"
+)
+
+
+def _net_block(name: str) -> str:
+    src = _read(BASE_YML).split("\nnetworks:", 1)[1]
+    seg = src.split(f"\n  {name}:", 1)[1]
+    nxt = re.search(r"\n  \S", seg)
+    return seg[: nxt.start()] if nxt else seg
+
+
+def _service_block(compose: Path, service: str) -> str:
+    src = _read(compose)
+    seg = src.split(f"\n  {service}:", 1)[1]
+    nxt = re.search(r"\n  \S", seg)
+    return seg[: nxt.start()] if nxt else seg
+
+
+def test_east_west_planes_are_internal():
+    for net in ("soar_net", "logging_net", "ti_net"):
+        assert "internal: true" in _net_block(net), net
+
+
+def test_egress_planes_exist_with_nat():
+    for net in ("egress_net", "analyzer_net"):
+        block = _net_block(net)
+        assert "internal: true" not in block, f"{net} must keep NAT"
+        assert "subnet:" in block, f"{net} must pin a subnet"
+
+
+def test_only_cortex_and_shuffle_on_egress_net():
+    # The egress plane is for catalog fetchers only — any third service
+    # attached here re-opens the mass-egress residual.
+    allowed = {"cortex", "shuffle-backend"}
+    for f in COMPOSE_DIR.rglob("*.yml"):
+        src = _read(f)
+        for name in re.findall(r"\n  ([a-z0-9_-]+):", src):
+            try:
+                block = _service_block(f, name)
+            except IndexError:
+                continue
+            nets = block.split("networks:", 1)[1] if "networks:" in block else ""
+            nxt = re.search(r"\n    \S", nets)
+            if nxt:
+                nets = nets[: nxt.start()]
+            if "egress_net" in nets:
+                assert name in allowed, f"{f.name}:{name} on egress_net"
+
+
+def test_analyzer_net_has_no_service_attachment():
+    # Zero east-west for analyzer jobs: NO compose service may attach to
+    # analyzer_net — it exists solely for ephemeral Cortex spawns.
+    for f in COMPOSE_DIR.rglob("*.yml"):
+        src = _read(f)
+        for name in re.findall(r"\n  ([a-z0-9_-]+):", src):
+            try:
+                block = _service_block(f, name)
+            except IndexError:
+                continue
+            nets = block.split("networks:", 1)[1] if "networks:" in block else ""
+            nxt = re.search(r"\n    \S", nets)
+            if nxt:
+                nets = nets[: nxt.start()]
+            assert "analyzer_net" not in nets, f"{f.name}:{name} must not attach analyzer_net"
+
+
+def test_cortex_spawns_analyzers_on_analyzer_net():
+    tpl = _read(CORTEX_TPL)
+    analyzer = tpl.split('"analyzer"', 1)[1].split('"responder"', 1)[0]
+    assert '"network": "analyzer_net"' in analyzer
+    # Responders stay on soar_net — they legitimately call internal APIs.
+    responder = tpl.split('"responder"', 1)[1].split('"cache"', 1)[0]
+    assert '"network": "soar_net"' in responder
+
+
+def test_makefile_precreates_planes_with_internal_flag():
+    # These networks are `external: true` to compose (pre-created by
+    # `make up` with project labels) — the create commands are the real
+    # enforcement point and must use --internal for east-west planes.
+    for mk in ("Makefile.win", "Makefile.linux"):
+        src = _read(ROOT / mk)
+        for net in ("soar_net", "logging_net", "ti_net"):
+            line = next(l for l in src.splitlines()
+                        if f"network create" in l and net in l)
+            assert "--internal" in line, f"{mk}:{net}"
+        for net in ("egress_net", "analyzer_net"):
+            assert any(f"network create" in l and net in l
+                       for l in src.splitlines()), f"{mk}:{net} create missing"
+
+
+def test_makefile_precreates_misp_planes():
+    # Fresh-install regression (CLEAN-01, 2026-11-15): compose did not create
+    # the MISP overlay networks before attach, so `make up` died on
+    # `soar_misp_db_net`. Both Makefiles must pre-create them; the DB plane
+    # is `internal: true` in docker-compose.misp.yml and must stay internal.
+    for mk in ("Makefile.win", "Makefile.linux"):
+        src = _read(ROOT / mk)
+        for net in ("soar_misp_internal", "soar_misp_db_net"):
+            assert any("network create" in l and net in l
+                       for l in src.splitlines()), f"{mk}:{net} create missing"
+        db = next(l for l in src.splitlines()
+                  if "network create" in l and "misp_db_net" in l)
+        assert "--internal" in db, f"{mk}: misp_db_net must be --internal"
+
+
+def test_makefile_restores_credentials_before_thehive_init():
+    # Fresh-install regression (CLEAN-01, 2026-11-15): restore_credentials ran
+    # AFTER init_thehive and overwrote the freshly generated key with a stale
+    # backup — TheHive returned 401 and Shuffle workflows embedded the dead
+    # key. Restoration must precede initialization so init stays authoritative.
+    for mk in ("Makefile.win", "Makefile.linux"):
+        src = _read(ROOT / mk)
+        restore = next(i for i, l in enumerate(src.splitlines())
+                       if "restore_credentials.py" in l)
+        init = next(i for i, l in enumerate(src.splitlines())
+                    if "init_thehive.py" in l)
+        assert restore < init, (
+            f"{mk}: restore_credentials (line {restore+1}) must run before "
+            f"init_thehive (line {init+1})")
+
+
+def test_netns_guardian_detects_same_id_restarts():
+    # Live-verified 2026-11-15: `docker restart <target>` keeps the container
+    # id but rebuilds the sandbox, leaving netns-sharing sidecars pinned to a
+    # dead namespace with an unchanged `container:<id>` anchor — the guardian
+    # missed it and :5443 stayed dead until manual restart. The guardian must
+    # track the target's StartedAt and re-anchor on change.
+    src = _read(ROOT / "scripts" / "maintenance" / "netns_guardian.sh")
+    assert "StartedAt" in src, "guardian must inspect .State.StartedAt"
+    assert "TARGET RESTARTED" in src, "guardian must log same-id restarts"
+
+
+def test_grafana_plugin_is_vendored():
+    # logging_net is internal — GF_INSTALL_PLUGINS' boot fetch would
+    # break the stack. The plugin must be vendored and bind-mounted.
+    src = _read(LOGGING_YML)
+    assert "GF_INSTALL_PLUGINS=" not in src
+    assert "grafana/plugins/marcusolsson-json-datasource" in src
+    assert GRAFANA_PLUGIN.exists()
+
+
+def test_flow_inventory_documents_new_planes():
+    src = _read(FLOW_INV)
+    assert "analyzer_net" in src and "egress_net" in src
+    assert "internal:true" in src or "internal: true" in src
+
+
+# --- PER-EVAL-002 (publish plane): internal nets break host port publishing ---
+#
+# Regression found live: Docker silently drops `ports:` bindings when EVERY
+# network a container joins is `internal: true` — with no gateway there is no
+# inbound DNAT path, so all edge services lost their host ports when
+# soar_net/logging_net/ti_net went internal (NetworkSettings.Ports = {}).
+# The fix is a dedicated non-internal publish plane; masquerade=false keeps
+# outbound unroutable on real Linux so published services get no NAT egress.
+
+def test_publish_net_is_non_internal_no_masquerade():
+    block = _net_block("publish_net")
+    assert "internal: true" not in block, (
+        "publish_net must stay non-internal — internal drops port publishing"
+    )
+    assert "enable_ip_masquerade" in block, (
+        "publish_net must disable masquerade — else it re-opens egress"
+    )
+
+
+def test_every_published_service_has_noninternal_net():
+    # A `ports:` service attached only to internal networks silently loses
+    # its host bindings (Docker drops them — verified live).
+    internal_nets = {"soar_net", "ti_net", "logging_net", "misp_db_net"}
+    for f in COMPOSE_DIR.rglob("*.yml"):
+        src = _read(f)
+        if "\nservices:" not in src:
+            continue
+        # Only the services section — networks:/volumes: also use 2-space keys.
+        svc_src = src.split("\nservices:", 1)[1]
+        svc_src = re.split(r"\n(?:networks|volumes|configs|secrets):", svc_src)[0]
+        for name in re.findall(r"\n  ([a-z0-9_-]+):", svc_src):
+            try:
+                block = _service_block(f, name)
+            except IndexError:
+                continue
+            if "ports:" not in block:
+                continue
+            nets = block.split("networks:", 1)[1] if "networks:" in block else ""
+            nxt = re.search(r"\n    \S", nets)
+            if nxt:
+                nets = nets[: nxt.start()]
+            attached = set(re.findall(
+                r"-\s+([a-z_]+_net|[a-z_]+)\s*(?:#.*)?$", nets, re.M))
+            attached |= set(re.findall(r"^      ([a-z_]+_net|[a-z_]+):", nets, re.M))
+            non_internal = attached - internal_nets
+            assert non_internal, (
+                f"{f.name}:{name} publishes ports but only joins internal "
+                f"nets {sorted(attached & internal_nets)} — attach publish_net"
+            )
+
+
+def test_publish_net_created_in_makefiles():
+    for mk in ("Makefile.win", "Makefile.linux"):
+        src = _read(ROOT / mk)
+        assert any(
+            "network create" in l and "publish_net" in l
+            for l in src.splitlines()
+        ), f"{mk} must pre-create publish_net"

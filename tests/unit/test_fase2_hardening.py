@@ -146,7 +146,7 @@ class TestReadinessEndpoint:
     def app(self, monkeypatch):
         monkeypatch.setenv("API_REQUIRE_AUTH", "false")
         monkeypatch.setenv("ALERT_INGEST_ENABLED", "false")
-        from soar_lab.interfaces.api.composition import create_app
+        from soar_lab.bootstrap.composition import create_app
 
         return create_app()
 
@@ -206,7 +206,7 @@ class TestSecretScanner:
         assert any(f[1] == "generic-api-key" for f in findings)
 
     def test_flags_private_key_block(self, tmp_path):
-        findings = self._scan(tmp_path, 'k = "-----BEGIN RSA PRIVATE KEY-----"\n')
+        findings = self._scan(tmp_path, 'k = "-----BEGIN RSA PRIVATE KEY-----"\n')  # nosecret — scanner self-test fixture
         assert any(f[1] == "private-key-block" for f in findings)
 
     def test_ignores_envvar_names_and_placeholders(self, tmp_path):
@@ -306,7 +306,7 @@ class TestErrorStatusMapping:
             IntegrationUnavailableError,
             ValidationError,
         )
-        from soar_lab.interfaces.api.composition import create_app
+        from soar_lab.bootstrap.composition import create_app
 
         app = create_app()
 

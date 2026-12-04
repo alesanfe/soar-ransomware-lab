@@ -5,6 +5,7 @@ stored as garbage."""
 
 import os
 import time
+from datetime import UTC, datetime
 
 import pytest
 import requests
@@ -25,7 +26,8 @@ class TestSeverityTransitionMatrix(E2EBaseTest):
         return requests.post(
             f"{API}/api/v1/alerts",
             json={"alert_id": f"tc06-{time.time_ns()}",
-                  "severity": sev, "timestamp": "2026-01-01T00:00:00Z"},
+                  "severity": sev,
+                  "timestamp": datetime.now(UTC).isoformat()},
             headers={"X-Service-Token":
                      self.env.get("INTERNAL_SERVICE_TOKEN", "")},
             timeout=15)

@@ -187,7 +187,9 @@ class TestCredentialsAndJwt:
         tp.create_token.return_value = "tok"
         svc = _svc(cp=cp, tp=tp)
         assert svc.create_jwt_token("u") == "tok"
-        assert tp.create_token.call_args.kwargs["extra_claims"] == {"role": "analyst"}
+        claims = tp.create_token.call_args.kwargs["extra_claims"]
+        assert claims["role"] == "analyst"
+        assert isinstance(claims["jti"], str) and len(claims["jti"]) == 32
 
     def test_verify_jwt_token_paths(self):
         from soar_lab.common.exceptions import AuthError
@@ -198,4 +200,8 @@ class TestCredentialsAndJwt:
         cp = self._cp({"api_auth_secret": "y" * 32})
         tp = Mock()
         tp.verify_token.return_value = {"user": "u"}
-        assert _svc(cp=cp, tp=tp).verify_jwt_token("t") == {"user": "u"}
+        jwt_tok = (
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+            "eyJ1c2VyIjoidSJ9.sig"
+        )
+        assert _svc(cp=cp, tp=tp).verify_jwt_token(jwt_tok) == {"user": "u"}

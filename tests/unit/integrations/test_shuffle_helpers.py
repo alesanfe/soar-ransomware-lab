@@ -8,7 +8,11 @@ from unittest.mock import Mock, patch
 import requests
 
 import soar_lab.infrastructure.integrations.shuffle.shuffle_helpers as helpers
-from soar_lab.common.exceptions import IntegrationError
+from soar_lab.common.exceptions import (
+    IntegrationAuthError,
+    IntegrationError,
+    IntegrationUnavailableError,
+)
 from soar_lab.infrastructure.integrations.shuffle.shuffle_helpers import (
     api_lookup_execution,
     api_workflow_executions,
@@ -337,33 +341,48 @@ class TestListLookupExecutionEdge:
 
 
 class TestApiWorkflowExecutionsRetry:
+    """api_workflow_executions retries through ``client.get`` — the public
+    pipeline (breaker/bulkhead/trace). Tests mock that seam with typed
+    errors, matching production translation."""
+
     def test_exhausted_retries_raise_integration_error(self):
         client = Mock()
-        client._url.side_effect = lambda p: f"http://s{p}"
-        client.timeout = 10
-        client._session.get.side_effect = requests.ConnectionError("down")
+        client.get.side_effect = IntegrationUnavailableError("shuffle", "down")
 
         with patch.object(helpers.time, "sleep"):
             import pytest
 
             with pytest.raises(IntegrationError):
                 api_workflow_executions(client, "wf1", retries=2, retry_delay=0.01)
-        assert client._session.get.call_count == 3
+        assert client.get.call_count == 3
 
     def test_retry_eventually_succeeds(self):
         client = Mock()
-        client._url.side_effect = lambda p: f"http://s{p}"
-        client.timeout = 10
-        resp_ok = Mock(status_code=200, content=b"[]")
-        resp_ok.json.return_value = [{"id": "e1"}]
-        resp_ok.raise_for_status.return_value = None
-        client._session.get.side_effect = [
-            requests.ConnectionError("blip"),
-            resp_ok,
+        client.get.side_effect = [
+            IntegrationUnavailableError("shuffle", "blip"),
+            [{"id": "e1"}],
         ]
         with patch.object(helpers.time, "sleep"):
             out = api_workflow_executions(client, "wf1", retries=1, retry_delay=0.01)
         assert out == [{"id": "e1"}]
+
+    def test_non_retryable_error_not_retried(self):
+        """A 401 is a hard rejection — retrying it pointlessly is a bug."""
+        client = Mock()
+        client.get.side_effect = IntegrationAuthError("shuffle", "401")
+        import pytest
+
+        with pytest.raises(IntegrationAuthError):
+            api_workflow_executions(client, "wf1", retries=3, retry_delay=0.01)
+        assert client.get.call_count == 1
+
+    def test_query_limit_preserved_in_path(self):
+        client = Mock()
+        client.get.return_value = []
+        api_workflow_executions(client, "wf-9", retries=0, retry_delay=0)
+        path = client.get.call_args[0][0]
+        assert "/api/v1/workflows/wf-9/executions" in path
+        assert "limit=" in path
 
 
 class TestApiLookupExecution:
@@ -432,13 +451,7 @@ class TestApiWorkflowExecutions:
 
         mock_client = Mock()
         captured = []
-        mock_client._url.side_effect = lambda p: captured.append(p) or f"http://s{p}"
-        mock_client.timeout = 10
-        resp = Mock()
-        resp.content = b"[]"
-        resp.json.return_value = []
-        resp.raise_for_status = Mock()
-        mock_client._session.get.return_value = resp
+        mock_client.get.side_effect = lambda p: captured.append(p) or []
 
         api_workflow_executions(mock_client, "wf1", retries=0, retry_delay=0)
         assert captured, "no request was made"

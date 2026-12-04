@@ -57,12 +57,19 @@ def _load_schema():
     exc = None
     for _ in range(3):
         try:
-            resp = requests.get(f"{_API_BASE}/openapi.json", timeout=_TIMEOUT)
+            # /openapi.json left the public surface (P1.x, OWASP API9) —
+            # the schema fetch needs the same service-token auth the
+            # generated cases carry, or it gets a 401.
+            resp = requests.get(
+                f"{_API_BASE}/openapi.json",
+                headers=_SERVICE_HEADERS,
+                timeout=_TIMEOUT,
+            )
             resp.raise_for_status()
             return schemathesis.openapi.from_dict(resp.json())
         except requests.RequestException as err:
             exc = err
-    pytest.skip(f"live API unreachable at {_API_BASE}: {exc}", allow_module_level=True)
+    pytest.fail(f"live API unreachable at {_API_BASE}: {exc}")
 
 
 def _configure(schema):

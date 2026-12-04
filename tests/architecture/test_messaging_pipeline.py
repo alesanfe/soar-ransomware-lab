@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MSG = ROOT / "src" / "soar_lab" / "infrastructure" / "messaging"
-LIFECYCLE = ROOT / "src" / "soar_lab" / "interfaces" / "api" / "lifecycle.py"
+LIFECYCLE = ROOT / "src" / "soar_lab" / "bootstrap" / "lifecycle.py"  # HEX-C1
 
 
 def _read(p: Path) -> str:

@@ -312,14 +312,14 @@ class TestSingleCompositionRoot:
     def test_create_app_reexport_is_composition_factory(self) -> None:
         """`uvicorn ...:app --factory` and `soar-lab api` share one wiring."""
         import soar_lab.interfaces.api as api_pkg
-        import soar_lab.interfaces.api.composition as comp
+        import soar_lab.bootstrap.composition as comp
 
         assert api_pkg.create_app is comp.create_app
 
     def test_src_does_not_import_scripts_test_service(self) -> None:
         import inspect
 
-        import soar_lab.interfaces.api.composition as comp
+        import soar_lab.bootstrap.composition as comp
 
         src = inspect.getsource(comp)
         assert "from scripts.test_service" not in src

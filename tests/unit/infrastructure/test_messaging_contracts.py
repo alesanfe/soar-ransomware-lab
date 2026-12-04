@@ -2331,3 +2331,125 @@ class TestSendAlertMainContracts:
         )
         # empty webhook_url_host must fall through to webhook_url
         assert sa._default_webhook_url(tmp_path) == "https://fb/h"
+
+
+# ── Q1.5: queue chaos / failure-mode contracts ────────────────────────────
+#
+# Failure-mode coverage for the Redis Streams queue: broker unavailable,
+# missing consumer group, stale-entry reclaim, DLQ write failure, poison
+# payloads and metrics fallbacks. These pin *degraded* behaviour — the
+# system must degrade predictably, never silently drop or fabricate.
+
+
+class TestQueueChaos:
+    @pytest.mark.asyncio
+    async def test_metrics_survive_xinfo_and_xpending_failures(self):
+        """Redis half-down: XINFO/XPENDING unavailable → base counters stay,
+        pending/lag/wait degrade to None/absent instead of failing."""
+        client = AsyncMock()
+        client.xinfo_groups.side_effect = RuntimeError("NOGROUP")
+        client.xpending_range.side_effect = RuntimeError("unknown command")
+        client.xlen.side_effect = lambda _s: 7 if _s == "s" else 2
+        q = RedisStreamsQueue(client, "s", "dlq")
+        m = await q.metrics("g")
+        assert m["queue_depth"] == 7  # xlen fallback
+        assert m["stream_length"] == 7
+        assert m["dlq_size"] == 2
+        assert m["pending"] is None
+        assert m["consumer_lag"] is None
+        assert "wait_seconds" not in m
+
+    @pytest.mark.asyncio
+    async def test_wait_percentiles_from_dict_entries(self):
+        """Q1.4: p50/p95/p99 derived from real XPENDING idle ms (dict form)."""
+        client = AsyncMock()
+        client.xinfo_groups.return_value = [{b"name": b"g", b"pending": 3, b"lag": 0}]
+        client.xpending_range.return_value = [
+            {b"time_since_delivered": 1000},
+            {b"time_since_delivered": 2000},
+            {b"time_since_delivered": 3000},
+        ]
+        client.xlen.side_effect = lambda _s: 0
+        q = RedisStreamsQueue(client, "s", "dlq")
+        m = await q.metrics("g")
+        assert m["wait_seconds"]["p50"] == 2.0
+        assert m["wait_seconds"]["samples"] == 3
+
+    @pytest.mark.asyncio
+    async def test_wait_percentiles_from_tuple_entries(self):
+        """Raw XPENDING full form (id, consumer, idle_ms, deliveries)."""
+        client = AsyncMock()
+        client.xinfo_groups.return_value = []
+        client.xpending_range.return_value = [
+            (b"1-0", b"c1", 500, 1),
+            (b"2-0", b"c1", 1500, 1),
+        ]
+        client.xlen.side_effect = lambda _s: 0
+        q = RedisStreamsQueue(client, "s", "dlq")
+        m = await q.metrics("g")
+        assert m["wait_seconds"]["p50"] == 0.5
+        assert m["wait_seconds"]["p99"] == 1.5
+
+    @pytest.mark.asyncio
+    async def test_missing_consumer_group_leaves_pending_none(self):
+        """Group not yet created → pending/lag stay None, not 0 — the
+        difference between 'no group' and 'idle group' matters."""
+        client = AsyncMock()
+        client.xinfo_groups.return_value = [{b"name": b"other", b"pending": 9, b"lag": 4}]
+        client.xpending_range.return_value = []
+        client.xlen.side_effect = lambda _s: 0
+        q = RedisStreamsQueue(client, "s", "dlq")
+        m = await q.metrics("g")
+        assert m["pending"] is None
+        assert m["consumer_lag"] is None
+
+    @pytest.mark.asyncio
+    async def test_depth_falls_back_to_xlen_when_xinfo_fails(self):
+        """Broker chaos: XINFO GROUPS down (old server / NOGROUP) → depth
+        degrades to raw XLEN rather than crashing the metrics path."""
+        client = AsyncMock()
+        client.xinfo_groups.side_effect = RuntimeError("ERR unknown command")
+        client.xlen.return_value = 11
+        q = RedisStreamsQueue(client, "s", "dlq")
+        assert await q.depth() == 11
+
+    @pytest.mark.asyncio
+    async def test_dlq_write_failure_does_not_swallow(self):
+        """DLQ overflow: when the poison xadd itself fails, the error must
+        propagate — silently dropping a poison message hides corruption."""
+        client = AsyncMock()
+        client.xreadgroup.return_value = [(b"s", [(b"1-1", {b"payload": b"bad{"})])]
+        client.xadd.side_effect = RuntimeError("OOM")
+        q = RedisStreamsQueue(client, "s", "dlq")
+        with pytest.raises(RuntimeError, match="OOM"):
+            await q.read("g", "c", 1, 1)
+
+    @pytest.mark.asyncio
+    async def test_reclaim_path_tolerates_decode_and_ack_independently(self):
+        """Pending reclaim: valid entries are returned, poison ones go to
+        DLQ and get acked — already-acked entries must not resurface."""
+        client = AsyncMock()
+        client.xautoclaim.return_value = (
+            b"0-0",
+            [(b"1-1", {b"payload": b'{"a": 1}'}), (b"2-2", {b"payload": b"x"})],
+            [],
+        )
+        q = RedisStreamsQueue(client, "s", "dlq")
+        out = await q.claim_stale("g", "c", 1000)
+        assert out == [(b"1-1", {"a": 1})]
+        client.xack.assert_awaited_once_with("s", "g", b"2-2")
+
+    @pytest.mark.asyncio
+    async def test_dlq_list_tolerates_malformed_rows(self):
+        """DLQ inspect with a corrupted row must not abort the listing."""
+        client = AsyncMock()
+        client.xrange.return_value = [
+            (b"1-0", {b"reason": b"decode_failed", b"payload": b'{"x": 1}'}),
+            (b"2-0", {b"payload": b"not-json"}),
+        ]
+        q = RedisStreamsQueue(client, "s", "dlq")
+        rows = await q.dlq_list()
+        assert len(rows) == 2
+        assert rows[0]["payload"] == {"x": 1}
+        assert rows[1]["reason"] == "unknown"
+        assert rows[1]["payload"] is None

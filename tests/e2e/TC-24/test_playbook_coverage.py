@@ -4,6 +4,7 @@ exfiltration, credential stuffing, webshell. Rules must be well-formed
 sigma with MITRE tags; typed alerts must flow the pipeline to a decision."""
 
 import time
+from datetime import UTC, datetime
 
 import pytest
 import requests
@@ -63,7 +64,7 @@ class TestPlaybookCoverage(E2EBaseTest):
             r = requests.post(
                 f"{API}/api/v1/alerts",
                 json={"alert_id": f"tc24-{name}-{time.time_ns()}",
-                      "timestamp": "2026-01-01T00:00:00Z",
+                      "timestamp": datetime.now(UTC).isoformat(),
                       "source": "tc24", **extra},
                 headers=h, timeout=15)
             assert r.status_code in (200, 202), f"{name}: {r.status_code}"
@@ -77,32 +78,34 @@ class TestPlaybookCoverage(E2EBaseTest):
         payload = self.build_alert_payload(
             alert_id=aid, alert_type="data_exfiltration",
             domain="leak.trycloudflare.com", severity=3)
-        self.submit_alert(payload)
+        exec_id = self.submit_alert(payload)
+        assert exec_id, f"webhook returned no execution_id for {aid}"
         os_url = self.env.get(
             "SHUFFLE_OPENSEARCH_URL",
             self.env.get("OPENSEARCH_URL", "https://opensearch:9200"))
-        deadline = time.time() + 150
-        found = None
-        while time.time() < deadline:
-            q = requests.post(
-                f"{os_url}/workflowexecution/_search",
-                auth=self.s.auth,
-                verify=self.s.verify,
-                json={"size": 5, "sort": [{"started_at": "desc"}],
-                      "query": {"match": {"result": aid}}},
-                timeout=15).json()
-            if q["hits"]["hits"]:
-                found = q["hits"]["hits"][0]
-                break
-            time.sleep(8)
-        assert found, f"playbook never executed typed alert {aid}"
+        found = self.wait_until(
+            lambda: (
+                requests.post(
+                    f"{os_url}/workflowexecution/_search",
+                    auth=self.s.auth,
+                    verify=self.s.verify,
+                    json={"size": 1,
+                          "query": {"term": {"execution_id": exec_id}}},
+                    timeout=15).json()["hits"]["hits"]
+                or [None]
+            )[0],
+            timeout=150,
+            interval=8,
+            description=f"playbook execution {exec_id} (alert {aid})",
+        )
+        assert found, f"playbook never executed typed alert {aid} (exec {exec_id})"
         # If metrics already landed, a decision must be recorded.
         q = requests.post(
             f"{ES}/_search",
             auth=self.s.auth,
             verify=self.s.verify,
             json={"size": 1,
-                  "query": {"term": {"alert_id.keyword": aid}}},
+                  "query": {"term": {"alert_id": aid}}},
             timeout=15).json()
         hits = q["hits"]["hits"]
         if hits:

@@ -24,7 +24,7 @@ pytestmark = [
     pytest.mark.slow,
 ]
 
-TAXII_BASE = "http://taxii:5000"
+TAXII_BASE = "https://taxii:5000"
 API_ROOT = "soarlab"
 COLLECTION_ID = "52892447-4d7e-4f70-94d0-6b2b7e8b4d0d"
 TAXII_CT = "application/taxii+json;version=2.1"
@@ -62,11 +62,11 @@ class TestTaxiiFeed(E2EBaseTest):
     # ── TC-41-01: discovery advertises the lab api root ───────────────────
 
     def test_taxii_discovery_and_api_root(self):
-        r = requests.get(f"{TAXII_BASE}/taxii2/", headers=_h(), timeout=15)
+        r = requests.get(f"{TAXII_BASE}/taxii2/", headers=_h(), timeout=15, verify="/app/certs/ca.crt")
         assert r.status_code == 200, f"discovery: {r.status_code}"
         disc = r.json()
         assert API_ROOT in disc.get("api_roots", []), disc
-        r = requests.get(f"{TAXII_BASE}/{API_ROOT}/", headers=_h(), timeout=15)
+        r = requests.get(f"{TAXII_BASE}/{API_ROOT}/", headers=_h(), timeout=15, verify="/app/certs/ca.crt")
         assert r.status_code == 200
         info = r.json()
         assert info.get("versions"), info
@@ -75,11 +75,11 @@ class TestTaxiiFeed(E2EBaseTest):
 
     def test_taxii_pull_seeded_collection(self):
         r = requests.get(f"{TAXII_BASE}/{API_ROOT}/collections/",
-                         headers=_h(), timeout=15)
+                         headers=_h(), timeout=15, verify="/app/certs/ca.crt")
         assert r.status_code == 200
         cols = r.json().get("collections", [])
         assert any(c["id"] == COLLECTION_ID for c in cols), cols
-        r = requests.get(_objects_url(), headers=_h(), timeout=15)
+        r = requests.get(_objects_url(), headers=_h(), timeout=15, verify="/app/certs/ca.crt")
         assert r.status_code == 200
         objs = r.json().get("objects", [])
         seed = [o for o in objs if o.get("id") ==
@@ -104,14 +104,14 @@ class TestTaxiiFeed(E2EBaseTest):
             "valid_from": "2026-11-10T00:00:00.000Z",
         }
         r = requests.post(_objects_url(), headers=_h(),
-                          json={"objects": [indicator]}, timeout=20)
+                          json={"objects": [indicator]}, timeout=20, verify="/app/certs/ca.crt")
         assert r.status_code in (200, 202), f"push: {r.status_code} {r.text[:300]}"
         status = r.json()
         assert status.get("success_count", 0) >= 1 or \
             status.get("status") == "complete", status
         # Pull-back: the pushed object must be retrievable by id.
         r = requests.get(f"{_objects_url()}?match[id]={oid}",
-                         headers=_h(), timeout=15)
+                         headers=_h(), timeout=15, verify="/app/certs/ca.crt")
         assert r.status_code == 200
         objs = r.json().get("objects", [])
         assert any(o.get("id") == oid for o in objs), (
@@ -126,7 +126,7 @@ class TestTaxiiFeed(E2EBaseTest):
                     {"not_objects": []}):
             try:
                 r = requests.post(_objects_url(), headers=_h(),
-                                  json=bad, timeout=15)
+                                  json=bad, timeout=15, verify="/app/certs/ca.crt")
             except requests.RequestException:
                 continue  # connection-level rejection is also a rejection
             assert r.status_code in (400, 406, 415, 422, 500) or \
@@ -144,7 +144,7 @@ class TestTaxiiFeed(E2EBaseTest):
         for path in ("/taxii2/", f"/{API_ROOT}/",
                      f"/{API_ROOT}/collections/", _objects_url().replace(TAXII_BASE, "")):
             r = requests.get(f"{TAXII_BASE}{path}",
-                             headers={"Accept": TAXII_CT}, timeout=10)
+                             headers={"Accept": TAXII_CT}, timeout=10, verify="/app/certs/ca.crt")
             assert r.status_code in (401, 403), (
                 f"anonymous {path}: {r.status_code} — AUTH BYPASS"
             )
@@ -154,7 +154,7 @@ class TestTaxiiFeed(E2EBaseTest):
     def test_taxii_feed_into_misp(self):
         """The SOC loop: pull an indicator off the TAXII feed and land it in
         MISP as an attribute — the real downstream use of the feed."""
-        r = requests.get(_objects_url(), headers=_h(), timeout=15)
+        r = requests.get(_objects_url(), headers=_h(), timeout=15, verify="/app/certs/ca.crt")
         assert r.status_code == 200
         objs = [o for o in r.json().get("objects", [])
                 if o.get("type") == "indicator"]

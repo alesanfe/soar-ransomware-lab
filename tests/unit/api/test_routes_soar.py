@@ -297,7 +297,11 @@ class TestSoarErrorPaths:
         app_with_soar.state.thehive_client.search_cases.side_effect = RuntimeError("conn refused")
         resp = client.get("/soar/thehive/cases")
         assert resp.status_code == 502
-        assert "TheHive error" in resp.json()["detail"]
+        # CWE-209: generic failure, downstream exception text must not
+        # leak to the client (internal hostnames/URLs).
+        assert resp.json()["detail"].startswith("TheHive")
+        assert resp.json()["detail"].endswith("failed")
+        assert "conn refused" not in resp.json()["detail"]
 
     def test_thehive_get_case_502_on_error(self, client, app_with_soar):
         """Test 502 when TheHive get_case raises."""

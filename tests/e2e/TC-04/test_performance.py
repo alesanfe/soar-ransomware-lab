@@ -1,4 +1,4 @@
-# !/usr/bin/env python3
+#!/usr/bin/env python3
 """
 SOAR Ransomware Lab - E2E Test Case 04 (Performance)
 Tests system performance under load including latency, throughput, and resource usage.
@@ -62,6 +62,13 @@ class TestPerformance(E2EBaseTest):
         super().setup_method(method)
         self.t0 = datetime.now(UTC)
         self._results = type(self)._class_results
+        # Latency/throughput asserts measure submit→FINISHED wall-clock —
+        # any backlog (inherited or left by a prior test of this suite)
+        # lands inside that window and reads as our own latency. Orborus
+        # drains serially (~90-150s/exec), so a suite-cumulative queue of
+        # ~40 alerts puts late tests 3600s+ deep — beyond any sane bound.
+        # Drain before EVERY test so each measures a clean queue.
+        self._wait_for_queue_drain(timeout=self.timeout("workflow_mass"))
 
     def _log(self, msg: str):
         ts = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
@@ -87,23 +94,38 @@ class TestPerformance(E2EBaseTest):
             raise RuntimeError("Webhook URL not found in webhook_info.json")
 
         self.write_evidence("payload.json", payload)
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=timeout)
+        r = self.shuffle._webhook_session.post(
+            self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=timeout
+        )
         r.raise_for_status()
         data = r.json()
         assert isinstance(data, dict), "Response must be JSON object"
         return data
 
     def _wait_for_execution(self, exec_id: str, timeout: int = None) -> dict:
-        """Poll workflow execution until completion."""
-        if timeout is None:
-            timeout = self.WORKFLOW_TIMEOUT
-        deadline = time.time() + timeout
-        while time.time() < deadline:
+        """Poll workflow execution until completion (E2E-TIME-002)."""
+        def _poll():
             ex = self.shuffle.get_execution(self.workflow_id, exec_id, include_results=False)
             if isinstance(ex, dict) and ex.get("status") not in ("EXECUTING", ""):
                 return ex
-            time.sleep(self.POLL_INTERVAL)
-        raise TimeoutError(f"Execution {exec_id} did not complete within {timeout}s")
+            return None
+
+        # Executions surface in OpenSearch only once Orborus picks them up;
+        # at ~90s/workflow serial throughput a batch of N submissions parks
+        # the tail in the internal queue for ~N*90s — beyond the 300s
+        # 'workflow' bound. Latency is measured from the execution doc, not
+        # the wall-clock wait, so the mass bound keeps oracles honest.
+        bounds = (
+            {"timeout_kind": "workflow_mass"}
+            if timeout is None
+            else {"timeout": float(timeout)}
+        )
+        return self.wait_until(
+            _poll,
+            interval=self.POLL_INTERVAL,
+            description=f"execution {exec_id} to complete",
+            **bounds,
+        )
 
     def test_single_alert_latency(self):
         """Test 1: Single alert latency should be < 5s."""
@@ -191,8 +213,8 @@ class TestPerformance(E2EBaseTest):
 
         pending = {submission["execution_id"]: submission for submission in submissions}
         completed = []
-        deadline = time.time() + self.WORKFLOW_TIMEOUT
-        while pending and time.time() < deadline:
+
+        def _drained() -> bool:
             execs = self.shuffle.get_workflow_executions(self.workflow_id)
             by_id = {execution.get("execution_id"): execution for execution in execs}
             for execution_id, submission in list(pending.items()):
@@ -206,10 +228,19 @@ class TestPerformance(E2EBaseTest):
                         }
                     )
                     del pending[execution_id]
-            if pending:
-                time.sleep(self.POLL_INTERVAL)
+            return not pending
 
-        assert not pending, f"Timed out waiting for executions: {sorted(pending)}"
+        try:
+            self.wait_until(
+                _drained,
+                timeout_kind="workflow_storm",
+                interval=self.POLL_INTERVAL,
+                description="concurrent executions to drain",
+            )
+        except TimeoutError:
+            raise AssertionError(
+                f"Timed out waiting for executions: {sorted(pending)}"
+            ) from None
         assert all(
             result["status"] == "FINISHED" for result in completed
         ), f"Unexpected workflow statuses: {completed}"

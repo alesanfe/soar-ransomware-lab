@@ -4,13 +4,13 @@ injection."""
 
 from unittest.mock import Mock, patch
 
-from soar_lab.interfaces.api.composition import create_app
+from soar_lab.bootstrap.composition import create_app
 
 
 class TestCreateApp:
     """Test create_app factory function."""
 
-    @patch("soar_lab.interfaces.api.composition.CompositionRoot")
+    @patch("soar_lab.bootstrap.composition.CompositionRoot")
     def test_create_app_factory(self, mock_composition_root):
         """Test create_app factory function."""
         mock_app = Mock()

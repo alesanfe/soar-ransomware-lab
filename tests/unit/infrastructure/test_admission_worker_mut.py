@@ -47,6 +47,17 @@ class TestCtorGuard:
         with pytest.raises(ValueError, match="must stay < stale_ms"):
             AdmissionWorker(q, s, AsyncMock(), stale_ms=30_000, retry_cap_s=30.0)
 
+    def test_cap_vs_stale_guard_full_message(self):
+        """Every message segment is contract (kills XX'd string mutants)."""
+        q, s = AsyncMock(), AsyncMock()
+        with pytest.raises(ValueError) as exc:
+            AdmissionWorker(q, s, AsyncMock(), stale_ms=30_000, retry_cap_s=30.0)
+        assert str(exc.value) == (
+            "retry_cap_s (30.0s) must stay < stale_ms (30000ms) — a backoff "
+            "delay outliving the reclaim threshold re-delivers the same entry "
+            "mid-sleep (duplicate forward). Keep the cap below the stale bound."
+        )
+
 
 class TestRetryDelay:
     def test_delay_bounds(self):

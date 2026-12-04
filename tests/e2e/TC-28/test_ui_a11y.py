@@ -55,6 +55,8 @@ _GATE_IMPACTS = {"critical", "serious"}
 class TestUIAccessibility(TestUIScreenshots):
     """axe-core WCAG audit — owned UIs gate, vendor UIs informational."""
 
+    test_type = "accessibility"
+
     def _new_page(self):
         # bypass_csp: axe injects as an inline script, which our own strict
         # CSPs (script-src 'self', api portal's default-src 'none') rightly
@@ -97,7 +99,8 @@ class TestUIAccessibility(TestUIScreenshots):
         )
 
     def _scan(self, service, name, path, page, results):
-        base = self._ui_url(service)
+        # rstrip: Akka-HTTP frontends (TheHive/Cortex) 400 on "//" paths.
+        base = self._ui_url(service).rstrip("/")
         entry = {"service": service, "url": base + path}
         try:
             r = page.goto(base + path, wait_until="domcontentloaded", timeout=60_000)

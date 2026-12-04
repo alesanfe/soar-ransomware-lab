@@ -68,16 +68,17 @@ class TestExternalServiceFailure:
 
     def test_thehive_connection_failure(self, thehive_client):
         """Test handling of TheHive connection failure."""
-        with patch.object(thehive_client.session, "get") as mock_get:
-            mock_get.side_effect = ConnectionError("TheHive unreachable")
+        # TH5 Query API: searches POST /api/v1/query (not GET).
+        with patch.object(thehive_client.session, "post") as mock_post:
+            mock_post.side_effect = ConnectionError("TheHive unreachable")
 
             with pytest.raises(IntegrationError):
                 thehive_client.search_cases()
 
     def test_thehive_timeout_handling(self, thehive_client):
         """Test handling of TheHive timeout."""
-        with patch.object(thehive_client.session, "get") as mock_get:
-            mock_get.side_effect = Timeout("TheHive timeout")
+        with patch.object(thehive_client.session, "post") as mock_post:
+            mock_post.side_effect = Timeout("TheHive timeout")
 
             with pytest.raises(IntegrationError):
                 thehive_client.search_cases()

@@ -96,52 +96,54 @@ class TestMetricsKpis:
 
 
 class TestAggregatedAndSlo:
+    @staticmethod
+    def _app_with_uc(uc):
+        return _app(use_case_factories={"aggregated_kpis": lambda: uc})
+
     def test_aggregated_503_and_500(self):
         uc = Mock()
         uc.execute.side_effect = requests.ConnectionError("down")
-        with patch(f"{MOD}.create_aggregated_kpis_use_case", return_value=uc):
-            assert _app().get("/analytics/kpis/aggregated").status_code == 503
+        assert self._app_with_uc(uc).get("/analytics/kpis/aggregated").status_code == 503
         uc.execute.side_effect = RuntimeError("boom")
-        with patch(f"{MOD}.create_aggregated_kpis_use_case", return_value=uc):
-            assert _app().get("/analytics/kpis/aggregated").status_code == 500
+        assert self._app_with_uc(uc).get("/analytics/kpis/aggregated").status_code == 500
+
+    def test_aggregated_503_when_not_wired(self):
+        assert _app().get("/analytics/kpis/aggregated").status_code == 503
 
     def test_aggregated_and_slo_success(self):
         uc = Mock()
         uc.execute.return_value = {"period_hours": 24}
-        with (
-            patch(f"{MOD}.create_aggregated_kpis_use_case", return_value=uc),
-            patch(f"{MOD}.evaluate_slos", return_value={"all_met": True}),
-        ):
-            c = _app()
+        with patch(f"{MOD}.evaluate_slos", return_value={"all_met": True}):
+            c = self._app_with_uc(uc)
             assert c.get("/analytics/kpis/aggregated?hours=2").json()["period_hours"] == 24
             assert c.get("/analytics/slo").json()["all_met"] is True
 
     def test_slo_request_exception_503(self):
         uc = Mock()
         uc.execute.side_effect = requests.ConnectionError("x")
-        with patch(f"{MOD}.create_aggregated_kpis_use_case", return_value=uc):
-            assert _app().get("/analytics/slo").status_code == 503
+        assert self._app_with_uc(uc).get("/analytics/slo").status_code == 503
 
 
 class TestNodeTimings:
+    @staticmethod
+    def _app_with_uc(uc):
+        return _app(use_case_factories={"node_timings": lambda: uc})
+
     def test_execution_found_not_found_and_aggregated(self):
         uc = Mock()
         uc.get_execution.side_effect = [None, {"nodes": []}]
         uc.get_aggregated.return_value = {"agg": True}
-        with patch(f"{MOD}.create_node_timings_use_case", return_value=uc):
-            c = _app()
-            assert c.get("/analytics/node-timings?execution_id=e1").status_code == 404
-            assert c.get("/analytics/node-timings?execution_id=e1").json() == {"nodes": []}
-            assert c.get("/analytics/node-timings?hours=3").json() == {"agg": True}
+        c = self._app_with_uc(uc)
+        assert c.get("/analytics/node-timings?execution_id=e1").status_code == 404
+        assert c.get("/analytics/node-timings?execution_id=e1").json() == {"nodes": []}
+        assert c.get("/analytics/node-timings?hours=3").json() == {"agg": True}
 
     def test_503_and_500(self):
         uc = Mock()
         uc.get_aggregated.side_effect = requests.ConnectionError("d")
-        with patch(f"{MOD}.create_node_timings_use_case", return_value=uc):
-            assert _app().get("/analytics/node-timings").status_code == 503
+        assert self._app_with_uc(uc).get("/analytics/node-timings").status_code == 503
         uc.get_aggregated.side_effect = RuntimeError("x")
-        with patch(f"{MOD}.create_node_timings_use_case", return_value=uc):
-            assert _app().get("/analytics/node-timings").status_code == 500
+        assert self._app_with_uc(uc).get("/analytics/node-timings").status_code == 500
 
 
 class TestRepositoryEndpoints:

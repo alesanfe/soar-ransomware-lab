@@ -5,6 +5,7 @@ from soar_lab.application.use_cases.slo import evaluate_slos, load_slo_definitio
 PAYLOAD = {
     "total_alerts": 12,
     "mttr_statistics": {"p50": 60.0, "p95": 250.0, "mean": 80.0},
+    "mttd_statistics": {"p50": 30.0, "p95": 120.0, "mean": 45.0},
 }
 
 

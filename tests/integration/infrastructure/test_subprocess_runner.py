@@ -91,14 +91,12 @@ class TestSubprocessRunnerRun:
         assert "err" in result.stderr
 
     def test_run_raise_on_error(self):
-        """raise_on_error with failing command — SubprocessError is caught by
-        except Exception."""
+        """raise_on_error with failing command propagates SubprocessError —
+        the `except SubprocessError: raise` guard keeps it out of the
+        generic swallow so callers can distinguish a real non-zero exit."""
         runner = SubprocessRunner()
-        # The SubprocessError raised inside the try block is caught by the
-        # generic except Exception handler, so we get a failed result, not an exception
-        result = runner.run([sys.executable, "-c", "import sys; sys.exit(1)"], raise_on_error=True)
-        assert result.success is False
-        assert result.returncode == -1  # overridden by the except handler
+        with pytest.raises(SubprocessError):
+            runner.run([sys.executable, "-c", "import sys; sys.exit(1)"], raise_on_error=True)
 
     def test_run_no_raise_on_success(self):
         runner = SubprocessRunner()

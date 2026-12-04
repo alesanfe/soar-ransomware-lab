@@ -17,6 +17,7 @@ URL.
 from __future__ import annotations
 
 import importlib
+import re
 import sys
 from pathlib import Path
 
@@ -45,11 +46,20 @@ def _param(action: dict, name: str) -> str:
 
 
 def _misp_urls() -> list[str]:
+    """MISP URLs anywhere in the generated workflow.
+
+    MISP nodes are guarded ``execute_python`` actions (D4): the URL is
+    baked into the embedded script, not a top-level ``url`` parameter —
+    so scan every parameter value, not just ``url``.
+    """
     urls: list[str] = []
     for a in workflow_actions.build_actions(_ctx()):
         url = _param(a, "url")
         if url.startswith("http") and "misp" in url:
             urls.append(url)
+            continue
+        for p in a.get("parameters", []):
+            urls += re.findall(r"https?://[^\s\"']*misp[^\s\"']*", str(p.get("value", "")))
     return urls
 
 

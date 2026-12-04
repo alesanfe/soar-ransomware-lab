@@ -52,3 +52,67 @@ class TestBundle:
 
         with pytest.raises(ValueError):
             StixExportUseCase(None)
+
+
+class TestIocExtraction:
+    """IoC extraction coverage — real alert fields map to typed patterns."""
+
+    def test_url_field_extracted(self):
+        b = _uc([{"alert_id": "U1", "url": "http://c2.evil.example/dl/p.exe"}]).build_bundle()
+        patterns = {o["pattern"] for o in b["objects"] if o["type"] == "indicator"}
+        assert "[url:value = 'http://c2.evil.example/dl/p.exe']" in patterns
+
+    def test_c2_ips_list_iterated(self):
+        b = _uc(
+            [{"alert_id": "L1", "c2_ips": ["185.220.101.4", "91.121.0.1"]}]
+        ).build_bundle()
+        patterns = {o["pattern"] for o in b["objects"] if o["type"] == "indicator"}
+        assert "[ipv4-addr:value = '185.220.101.4']" in patterns
+        assert "[ipv4-addr:value = '91.121.0.1']" in patterns
+
+    def test_md5_and_sha1_typed_by_length(self):
+        md5 = "d41d8cd98f00b204e9800998ecf8427e"
+        sha1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+        b = _uc([{"alert_id": "H1", "md5": md5, "sha1": sha1}]).build_bundle()
+        patterns = {o["pattern"] for o in b["objects"] if o["type"] == "indicator"}
+        assert f"[file:hashes.'MD5' = '{md5}']" in patterns
+        assert f"[file:hashes.'SHA-1' = '{sha1}']" in patterns
+
+    def test_invalid_ipv4_rejected(self):
+        # 999.x passed the old regex — ipaddress must reject it.
+        b = _uc([{"alert_id": "B1", "src_ip": "999.1.1.1"}]).build_bundle()
+        assert not [o for o in b["objects"] if o["type"] == "indicator"]
+
+    def test_ipv6_extracted(self):
+        b = _uc([{"alert_id": "V6", "ip": "2001:db8::ff00:42:8329"}]).build_bundle()
+        patterns = {o["pattern"] for o in b["objects"] if o["type"] == "indicator"}
+        assert "[ipv6-addr:value = '2001:db8::ff00:42:8329']" in patterns
+
+    def test_file_path_extracts_name_and_directory(self):
+        b = _uc(
+            [{"alert_id": "F1", "file_path": "C:\\ProgramData\\evil\\max.vbs"}]
+        ).build_bundle()
+        patterns = {o["pattern"] for o in b["objects"] if o["type"] == "indicator"}
+        assert "[file:name = 'max.vbs']" in patterns
+        assert "[directory:path = 'C:\\\\ProgramData\\\\evil']" in patterns
+
+    def test_every_emitted_pattern_grammar_valid(self):
+        from stix2patterns.validator import validate
+
+        alerts = [
+            {
+                "alert_id": "ALL",
+                "hash": SHA,
+                "src_ip": "10.0.0.1",
+                "domain": "c2.example.com",
+                "url": "http://c2.example/x?y='z'",
+                "file_path": "/tmp/ev il.sh",
+                "c2_ips": ["1.2.3.4", "not-an-ip"],
+            }
+        ]
+        b = _uc(alerts).build_bundle()
+        for o in b["objects"]:
+            if o["type"] == "indicator":
+                assert validate(o["pattern"]), f"invalid pattern: {o['pattern']}"
+        # The malformed IP in c2_ips must have been dropped.
+        assert all("not-an-ip" not in o.get("name", "") for o in b["objects"])

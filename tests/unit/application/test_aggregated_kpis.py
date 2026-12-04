@@ -23,8 +23,10 @@ class FakeESClient:
         self._documents = documents or []
         self.calls: list[dict] = []
 
-    def get_latest_documents(self, *, size: int, index: str) -> list[dict]:
-        self.calls.append({"size": size, "index": index})
+    def get_latest_documents(
+        self, *, size: int, index: str, hours: float | None = None
+    ) -> list[dict]:
+        self.calls.append({"size": size, "index": index, "hours": hours})
         return self._documents
 
 
@@ -150,6 +152,19 @@ class TestAggregatedKpisExecute:
 
         assert "by_alert_type:48" in analyzer.calls
         assert "services:48" in analyzer.calls
+
+    def test_hours_window_propagated_to_store_reads(self):
+        """``hours`` must filter the store query, not only label the report."""
+        es = FakeESClient(documents=[{"mttr_seconds": 60}])
+        uc = AggregatedKpisUseCase(
+            es_client=es,
+            kpi_analyzer=FakeKPIAnalyzer(),
+            statistical_calculator=FakeStatisticalCalculator(),
+        )
+
+        uc.execute(hours=6)
+
+        assert all(call["hours"] == 6 for call in es.calls)
 
 
 class TestExtractMttrValues:

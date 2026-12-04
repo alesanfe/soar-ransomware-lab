@@ -18,13 +18,17 @@ class TestSettings:
         # Clear environment variables to test default values
         for var in [
             "API_HOST",
+            "API_PORT",
             "REDIS_URL",
             "MISP_URL",
+            "MISP_HOST_PORT",
             "THEHIVE_HOST_PORT",
             "CORTEX_HOST_PORT",
             "SHUFFLE_UI_PORT",
             "SHUFFLE_API_PORT",
+            "SHUFFLE_WEBHOOK_URL",
             "RETENTION_DAYS",
+            "JWT_ALGORITHM",
         ]:
             if var in os.environ:
                 del os.environ[var]

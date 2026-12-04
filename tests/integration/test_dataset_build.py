@@ -19,6 +19,9 @@ MANIFEST = ROOT / "datasets" / "MANIFEST.json"
 sys.path.insert(0, str(ROOT / "scripts" / "maintenance"))
 import build_dataset
 
+if not DATASET.exists():
+    pytest.skip("datasets/ not present in this runtime image", allow_module_level=True)
+
 _REQUIRED_FIELDS = {
     "alert_id",
     "alert_type",

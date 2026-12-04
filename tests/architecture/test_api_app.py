@@ -24,7 +24,9 @@ from fastapi import FastAPI
 ROOT = Path(__file__).resolve().parents[2]
 MAIN = ROOT / "src" / "soar_lab" / "interfaces" / "api" / "main.py"
 AUTH = ROOT / "src" / "soar_lab" / "interfaces" / "api" / "auth.py"
-COMPOSITION = ROOT / "src" / "soar_lab" / "interfaces" / "api" / "composition.py"
+# HEX-C1: the composition root moved to bootstrap/ — the marker checks
+# read the canonical file (interfaces/api/composition.py is now a shim).
+COMPOSITION = ROOT / "src" / "soar_lab" / "bootstrap" / "composition.py"
 DOCKERFILE = ROOT / "apps" / "api" / "Dockerfile"
 API_COMPOSE = ROOT / "infra" / "docker" / "compose" / "docker-compose.api.yml"
 HARDENED = ROOT / "infra" / "docker" / "compose" / "docker-compose.hardened.yml"
@@ -118,15 +120,30 @@ def test_service_token_scopes_are_least_privilege():
 
 
 def test_public_whitelist_is_minimal():
-    """PUBLIC_PREFIXES holds only probes/docs/auth — nothing else."""
+    """PUBLIC_PREFIXES holds only liveness/auth/static — P1 hardened.
+
+    /metrics, /docs, /redoc, /openapi.json must NEVER re-enter the
+    public surface (OWASP API9): schema + telemetry are admin/metrics-
+    scoped. Any new public prefix fails this gate.
+    """
     text = AUTH.read_text(encoding="utf-8")
     m = re.search(r"PUBLIC_PREFIXES[^=]*=\s*\((.*?)\)", text, re.S)
     assert m, "PUBLIC_PREFIXES not found"
     entries = re.findall(r'"([^"]+)"', m.group(1))
     assert set(entries) == {
-        "/health", "/metrics", "/docs", "/redoc", "/openapi.json",
-        "/auth/", "/api/v1/auth/", "/static", "/favicon",
+        "/health", "/auth/", "/api/v1/auth/",
+        "/.well-known/", "/static", "/favicon",
     }
+    # P1.5: schema + ops telemetry must not leak anonymously.
+    for leaked in ("/docs", "/redoc", "/openapi.json", "/metrics"):
+        assert leaked not in entries, f"{leaked} re-exposed publicly"
+
+
+def test_metrics_requires_scope():
+    """P1.3: /metrics is gated by the 'metrics' service-token scope or
+    admin role — grep the code path, don't trust the docstring."""
+    text = AUTH.read_text(encoding="utf-8")
+    assert "metrics" in text, "metrics scope check removed"
 
 
 def test_api_service_hardened_posture():
@@ -142,3 +159,22 @@ def test_api_service_hardened_posture():
     assert any("no-new-privileges" in o for o in (hsvc.get("security_opt") or []))
     limits = hsvc.get("deploy", {}).get("resources", {}).get("limits", {})
     assert limits.get("pids"), "hardened api lacks pids limit"
+
+
+def test_ingest_routes_generate_clean_openapi():
+    """Contract guard: every request model used by the ingest routes must
+    be resolvable at schema-generation time — a route-local Pydantic
+    class leaves an unresolvable ForwardRef that returns HTTP 500 on
+    ``/openapi.json`` AND silently skips request validation (verified
+    live 2026-11-15 with a nested SimulateRequest)."""
+    app = FastAPI()
+    from soar_lab.interfaces.api.routes_ingest import register_ingest_routes
+
+    register_ingest_routes(app)
+    spec = app.openapi()  # raises PydanticUserError on broken ForwardRef
+    assert "/api/v1/alerts/simulate" in spec["paths"]
+    # The simulate body schema must actually constrain alert_type —
+    # an unresolved model degrades validation to a no-op.
+    body = spec["paths"]["/api/v1/alerts/simulate"]["post"]["requestBody"]
+    ref = body["content"]["application/json"]["schema"]
+    assert "SimulateRequest" in str(ref) or "anyOf" in ref

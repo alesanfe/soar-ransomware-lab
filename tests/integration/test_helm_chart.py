@@ -8,9 +8,15 @@ runner has helm installed.
 import re
 from pathlib import Path
 
+import pytest
 import yaml
 
 CHART = Path(__file__).resolve().parents[2] / "charts" / "soar-api"
+
+pytestmark = pytest.mark.skipif(
+    not CHART.exists(),
+    reason="charts/ is not baked into the test image — runs on host/CI checkout",
+)
 
 
 class TestChartMetadata:

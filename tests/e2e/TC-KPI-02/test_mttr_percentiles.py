@@ -20,7 +20,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from tests.e2e.base import E2EBaseTest
+from tests.e2e.base import E2EBaseTest, campaign_id
 
 # Statistically meaningful percentile estimates need >=30 samples;
 # 5 keeps the routine E2E profile bounded (~10 min). Override with
@@ -328,6 +328,7 @@ class TestMTTRPercentiles(E2EBaseTest):
             "test_case": "TC-KPI-02",
             "test_name": "MTTR Percentile Verification",
             "status": "PASSED",
+            "campaign_id": campaign_id(),
             "num_alerts": NUM_ALERTS,
             "alert_ids": alert_ids,
             "mttr_values": mttr_values,
@@ -337,6 +338,11 @@ class TestMTTRPercentiles(E2EBaseTest):
             "elapsed_seconds": elapsed,
             "timestamp": datetime.now(UTC).isoformat(),
         }
-        report_path = self.validation_results_dir / "TC-KPI-02_mttr_percentiles_report.json"
+        # Supplementary KPI report — kept under reports/ so the campaign
+        # scanner's ``TC-*_*.json`` glob does not treat it as a test verdict
+        # artifact (it carries statistics, not the e2e_test_result schema).
+        report_dir = self.validation_results_dir / "reports"
+        report_dir.mkdir(parents=True, exist_ok=True)
+        report_path = report_dir / "TC-KPI-02_mttr_percentiles_report.json"
         report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
         self._log(f"+ Report saved: {report_path}")

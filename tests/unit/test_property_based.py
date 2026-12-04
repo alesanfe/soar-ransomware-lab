@@ -26,7 +26,7 @@ hypothesis = pytest.importorskip(
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
-from soar_lab.application.use_cases.node_timing_extractor import NodeTimingExtractor
+from soar_lab.infrastructure.monitoring.node_timing_extractor import NodeTimingExtractor
 from soar_lab.domain.statistical_calculator import StatisticalCalculator
 from soar_lab.infrastructure.integrations.thehive.client import TheHiveClient
 from soar_lab.interfaces.api.validation import validate_response_schema

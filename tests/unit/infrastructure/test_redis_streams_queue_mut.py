@@ -177,6 +177,88 @@ class TestDlqRedrive:
         c.xdel.assert_awaited_once_with("soar:admissions:dlq", "1-0")
 
 
+class TestDlqForward:
+    """dlq_forward — real implementation (routes tests mock it away)."""
+
+    async def test_missing_entry_returns_false(self):
+        q, c = _q()
+        c.xrange.return_value = []
+        assert await q.dlq_forward("9-9", "soar:reprocess") is False
+        args, kw = c.xrange.call_args
+        assert args == ("soar:admissions:dlq",)
+        assert kw == {"min": "9-9", "max": "9-9"}
+        c.xadd.assert_not_awaited()
+
+    async def test_non_dict_payload_returns_false(self):
+        q, c = _q()
+        c.xrange.return_value = [("1-0", {b"payload": b"[1,2]"})]
+        assert await q.dlq_forward("1-0", "soar:reprocess") is False
+        c.xadd.assert_not_awaited()
+        c.xdel.assert_not_awaited()
+
+    async def test_missing_payload_key_returns_false(self):
+        q, c = _q()
+        c.xrange.return_value = [("1-0", {b"reason": b"fwd"})]
+        assert await q.dlq_forward("1-0", "soar:reprocess") is False
+        c.xadd.assert_not_awaited()
+
+    async def test_bad_json_payload_returns_false(self):
+        q, c = _q()
+        c.xrange.return_value = [("1-0", {b"payload": b"{{oops"})]
+        assert await q.dlq_forward("1-0", "soar:reprocess") is False
+
+    async def test_success_enriches_moves_and_logs(self, caplog):
+        import logging
+
+        q, c = _q()
+        c.xrange.return_value = [
+            ("1-0", {b"payload": json.dumps({"alert": "x"}).encode()})
+        ]
+        c.xadd.return_value = "7-0"
+        with caplog.at_level(logging.INFO):
+            assert await q.dlq_forward("1-0", "soar:reprocess") is True
+        args, kw = c.xadd.call_args
+        assert args[0] == "soar:reprocess"
+        sent = json.loads(args[1]["payload"])
+        assert sent["alert"] == "x"
+        assert sent["forwarded_from_dlq"] == "soar:admissions:dlq"
+        assert isinstance(sent["forwarded_at"], float)
+        c.xdel.assert_awaited_once_with("soar:admissions:dlq", "1-0")
+        msgs = [r.getMessage() for r in caplog.records]
+        assert msgs == ["Forwarded DLQ entry 1-0 to stream soar:reprocess"]
+
+
+class TestDlqImport:
+    """dlq_import — real implementation."""
+
+    async def test_imports_only_dicts_and_counts(self, caplog):
+        import logging
+
+        q, c = _q()
+        with caplog.at_level(logging.INFO):
+            n = await q.dlq_import([{"a": 1}, "junk", None, {"b": 2}])
+        assert n == 2
+        assert c.xadd.await_count == 2
+        first = c.xadd.call_args_list[0].args
+        assert first[0] == "soar:admissions:dlq"
+        fields = first[1]
+        assert json.loads(fields["payload"]) == {"a": 1}
+        assert fields["reason"] == "imported"
+        msgs = [r.getMessage() for r in caplog.records]
+        assert msgs == ["Imported 2 entries into DLQ soar:admissions:dlq"]
+
+    async def test_reason_truncated_at_200(self):
+        q, c = _q()
+        n = await q.dlq_import([{"x": 1}], reason="R" * 300)
+        assert n == 1
+        assert c.xadd.call_args.args[1]["reason"] == "R" * 200
+
+    async def test_empty_imports_nothing(self):
+        q, c = _q()
+        assert await q.dlq_import([]) == 0
+        c.xadd.assert_not_awaited()
+
+
 class TestDlqPurgeAndAuto:
     async def test_purge_trims_and_counts(self):
         q, c = _q()
@@ -314,6 +396,222 @@ class TestPoisonAndDecode:
             assert f({b"payload": b"oops"}) is None
         assert "Undecodable queue payload skipped" in caplog.text
 
+    def test_decode_fields_invalid_utf8_replaced_not_raised(self):
+        """errors="replace" — invalid UTF-8 yields � (json fails → None),
+        not a UnicodeDecodeError (kills errors→strict/removal mutants)."""
+        f = RedisStreamsQueue._decode_fields
+        assert f({b"payload": b"\xff\xfe"}) is None
+
     def test_s_helper(self):
         assert RedisStreamsQueue._s(b"a") == "a"
         assert RedisStreamsQueue._s(3) == "3"
+
+
+class TestMetricsWaitPercentiles:
+    """Kill the XPENDING wait_seconds block mutants — exact call args,
+    every idle-key form, tuple rows, percentile math and error logging."""
+
+    async def test_xpending_call_exact_args(self):
+        q, c = _q()
+        c.xlen.return_value = 0
+        c.xinfo_groups.return_value = []
+        c.xpending_range.return_value = []
+        await q.metrics("g1")
+        c.xpending_range.assert_awaited_once_with(
+            "soar:admissions", "g1", min="-", max="+", count=512
+        )
+
+    async def test_wait_percentiles_exact_100(self):
+        q, c = _q()
+        c.xlen.return_value = 0
+        c.xinfo_groups.return_value = []
+        # 100 unsorted samples: idle_ms = i*100+37 -> distinct float
+        # centiseconds; sorted = [137, 237, ..., 10037]
+        c.xpending_range.return_value = [
+            {"idle": (99 - i) * 100 + 37} for i in range(100)
+        ]
+        out = await q.metrics()
+        # idx = round(p*99): p50->round(49.5)=50->5037ms, p95->94->9437,
+        # p99->round(98.01)=98->9837
+        assert out["wait_seconds"] == {
+            "p50": 5.037,
+            "p95": 9.437,
+            "p99": 9.837,
+            "samples": 100,
+        }
+
+    async def test_wait_dict_key_variants_and_non_dict_keys(self):
+        q, c = _q()
+        c.xlen.return_value = 0
+        c.xinfo_groups.return_value = []
+        c.xpending_range.return_value = [
+            {"idle": 4000},                      # str "idle"
+            {b"time_since_delivered": 1000},     # bytes tsd
+            {b"idle": 3000},                     # bytes "idle"
+            {"time_since_delivered": 2000},      # str tsd
+            {"a": 1, "b": 2, "c": 3},            # >=3 keys, no idle -> skip
+        ]
+        out = await q.metrics()
+        # sorted idles [1000, 2000, 3000, 4000]; n=4
+        # p50->round(1.5)=2->3.0, p95->round(2.85)=3->4.0, p99->3->4.0
+        assert out["wait_seconds"] == {
+            "p50": 3.0,
+            "p95": 4.0,
+            "p99": 4.0,
+            "samples": 4,
+        }
+
+    async def test_wait_tuple_form_len3(self):
+        q, c = _q()
+        c.xlen.return_value = 0
+        c.xinfo_groups.return_value = []
+        c.xpending_range.return_value = [
+            ("1-0", "consumer-a", 5000, 2),
+            ["2-0", "consumer-b", 7000, 1],
+            ("3-0", "consumer-c", 9000),  # len exactly 3 -> e[2]
+        ]
+        out = await q.metrics()
+        # sorted [5000, 7000, 9000]; n=3 -> p50 idx1, p95/p99 idx2
+        assert out["wait_seconds"] == {
+            "p50": 7.0,
+            "p95": 9.0,
+            "p99": 9.0,
+            "samples": 3,
+        }
+
+    async def test_wait_empty_pend_no_key(self):
+        q, c = _q()
+        c.xlen.return_value = 0
+        c.xinfo_groups.return_value = []
+        c.xpending_range.return_value = []
+        out = await q.metrics()
+        assert "wait_seconds" not in out
+
+    async def test_wait_xpending_error_logs_and_omits(self, caplog):
+        q, c = _q()
+        c.xlen.return_value = 0
+        c.xinfo_groups.return_value = []
+        c.xpending_range.side_effect = RuntimeError("boom-xpend")
+        with caplog.at_level("DEBUG"):
+            out = await q.metrics()
+        assert "wait_seconds" not in out
+        assert "xpending_range unavailable" in caplog.text
+        assert "boom-xpend" in caplog.text
+
+
+class TestDeadLetterSerialization:
+    async def test_dead_letter_default_str_serializes(self):
+        import datetime
+
+        q, c = _q()
+        entry = {"when": datetime.datetime(2024, 1, 2, 3, 4, 5), "b": b"x"}
+        await q.dead_letter(entry, "r" * 600)
+        (_, fields), _ = c.xadd.call_args
+        payload = json.loads(fields["payload"])
+        assert payload["when"] == "2024-01-02 03:04:05"
+        assert payload["b"] == "b'x'"
+        assert len(fields["reason"]) == 512
+
+
+class TestPoisonRawDecode:
+    """Bytes payloads must be *decoded* (not str-repr'd) and non-bytes
+    payloads stringified — kills decode-path/arg mutants."""
+
+    async def test_poison_bytes_decoded_not_repr(self):
+        q, c = _q()
+        await q._poison_to_dlq("g", "1-0", {b"payload": b'{"k": 7}'})
+        (_, fields), _ = c.xadd.call_args
+        assert fields["payload"] == '{"k": 7}'
+
+    async def test_poison_str_payload_stringified(self):
+        q, c = _q()
+        await q._poison_to_dlq("g", "1-0", {"payload": "plain-text"})
+        (_, fields), _ = c.xadd.call_args
+        assert fields["payload"] == "plain-text"
+
+    async def test_poison_invalid_utf8_replaced(self):
+        q, c = _q()
+        await q._poison_to_dlq("g", "1-0", {b"payload": b"\xff\xfe!"})
+        (_, fields), _ = c.xadd.call_args
+        assert fields["payload"] == "��!"
+        assert fields["payload"] != "<undecodable>"
+
+
+class TestAutoRedriveBoundaries:
+    _SENT = object()
+
+    def _row(self, eid="0-0", reason="fwd", payload=_SENT):
+        if payload is self._SENT:
+            payload = {}
+        return {"dlq_entry_id": eid, "reason": reason, "payload": payload}
+
+    async def test_default_min_age_boundary(self):
+        # entry ~60.5s old with default min_age_s=60 -> redrives; a 61s
+        # default would skip it.
+        import time as _t
+
+        q, c = _q()
+        entry_ms = int(_t.time() * 1000) - 60_500
+        q.dlq_list = AsyncMock(
+            return_value=[self._row(f"{entry_ms}-0", payload={"x": 1})]
+        )
+        c.xadd.return_value = "9-9"
+        assert await q.dlq_auto_redrive() == 1
+
+    async def test_nondict_payload_continues_not_breaks(self):
+        q, c = _q()
+        q.dlq_list = AsyncMock(
+            return_value=[
+                self._row("1-0", payload="not-a-dict"),
+                self._row("2-0", payload={"x": 1}),
+            ]
+        )
+        c.xadd.return_value = "9-9"
+        assert await q.dlq_auto_redrive() == 1
+        c.xdel.assert_awaited_once_with("soar:admissions:dlq", "2-0")
+
+    async def test_young_entry_continues_not_breaks(self):
+        import time as _t
+
+        q, c = _q()
+        young_ms = int(_t.time() * 1000) - 1000
+        q.dlq_list = AsyncMock(
+            return_value=[
+                self._row(f"{young_ms}-0", payload={"x": 1}),  # too young
+                self._row("2-0", payload={"y": 2}),            # epoch -> old
+            ]
+        )
+        c.xadd.return_value = "9-9"
+        assert await q.dlq_auto_redrive() == 1
+        c.xdel.assert_awaited_once_with("soar:admissions:dlq", "2-0")
+
+    async def test_wait_percentiles_low_index_boundary(self):
+        """N<=2 samples make idx = round(p*(N-1)) == 0 — a floor of
+        ``max(1, ...)`` (mutant) picks idles[1] for p50 instead of
+        idles[0]."""
+        q, c = _q()
+        c.xlen.return_value = 0
+        c.xinfo_groups.return_value = []
+        c.xpending_range.return_value = [{"idle": 1000}, {"idle": 2000}]
+        out = await q.metrics()
+        # p50 -> round(0.5*1)=round(0.5)=0 -> idles[0]=1000ms=1.0s
+        assert out["wait_seconds"]["p50"] == 1.0
+        # single sample: p50/p95/p99 all idx 0
+        c.xpending_range.return_value = [{"idle": 4000}]
+        out = await q.metrics()
+        assert out["wait_seconds"] == {
+            "p50": 4.0, "p95": 4.0, "p99": 4.0, "samples": 1,
+        }
+
+    async def test_wait_percentiles_failure_log_prefix(self, caplog):
+        """The debug log must start with the literal — a decorated
+        ``XX...XX`` message mutant is observable via startswith."""
+        q, c = _q()
+        c.xlen.return_value = 0
+        c.xinfo_groups.return_value = []
+        c.xpending_range.side_effect = ConnectionError("redis gone")
+        with caplog.at_level("DEBUG"):
+            out = await q.metrics()
+        assert "wait_seconds" not in out
+        msgs = [r.getMessage() for r in caplog.records]
+        assert any(m.startswith("xpending_range unavailable") for m in msgs)

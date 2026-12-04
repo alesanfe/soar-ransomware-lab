@@ -174,7 +174,7 @@ class NegativeAssertionsMixin:
             query={
                 "bool": {
                     "should": [
-                        {"term": {"alert_id.keyword": idempotency_key}},
+                        {"term": {"alert_id": idempotency_key}},
                         {"term": {"idempotency_key.keyword": idempotency_key}},
                         {"match": {"alert_id": idempotency_key}},
                         {"match": {"idempotency_key": idempotency_key}},
@@ -344,3 +344,175 @@ class NegativeAssertionsMixin:
             found = check()
             assert not found, f"Forbidden {description} appeared during watch window"
             time.sleep(interval)
+
+    # ── HTTP error contract (E2E-HTTP-002) ────────────────────────────────
+
+    _STACK_TRACE_MARKERS = (
+        "Traceback (most recent call last)",
+        'File "',
+        ".py\", line",
+        "ExceptionGroup",
+    )
+
+    def assert_problem_details(
+        self,
+        response: requests.Response,
+        *,
+        status: int | None = None,
+        field: str | None = None,
+    ) -> dict:
+        """Assert an HTTP error carries a structured, trace-free body.
+
+        Accepts the two shapes the lab emits: FastAPI-style
+        ``{"detail": ...}`` and RFC 7807 problem details
+        (``type``/``title``/``status``/``instance``).  A 4xx/5xx response
+        with an empty body, raw HTML or a leaked traceback is a defect —
+        clients must always get a machine-parseable error.
+
+        Args:
+            response: The response under test.
+            status: Expected status code; ``None`` accepts any 4xx/5xx.
+            field: When given, the error body must mention this field —
+                proves validation errors name the offending input.
+
+        Returns:
+            The parsed error body, for further caller assertions.
+        """
+        if status is not None:
+            assert response.status_code == status, (
+                f"Expected HTTP {status}, got {response.status_code}: "
+                f"{response.text[:300]}"
+            )
+        else:
+            assert 400 <= response.status_code < 600, (
+                f"Expected an error status, got {response.status_code}"
+            )
+        try:
+            body = response.json()
+        except ValueError:
+            raise AssertionError(
+                f"Error body is not JSON ({response.status_code}): "
+                f"{response.text[:300]}"
+            ) from None
+        assert isinstance(body, dict) and ("detail" in body or "title" in body), (
+            f"Error body lacks a structured problem shape "
+            f"('detail' or RFC 7807 'title'): {body!r:.300}"
+        )
+        for marker in self._STACK_TRACE_MARKERS:
+            assert marker not in response.text, (
+                f"Stack trace leaked in error response "
+                f"({response.status_code}): {response.text[:300]}"
+            )
+        if field is not None:
+            assert field in response.text, (
+                f"Validation error does not name field '{field}': "
+                f"{response.text[:300]}"
+            )
+        return body
+
+    def assert_rejected_without_side_effects(
+        self,
+        response: requests.Response,
+        alert_id: str | None = None,
+        *,
+        status: int | None = None,
+        snapshot: dict[str, int] | None = None,
+    ) -> dict:
+        """Assert a request was cleanly rejected AND left no trace.
+
+        Three oracles in one call: the response is a structured 4xx
+        (never 2xx-with-silent-drop, never 5xx-with-traceback), no alert
+        document or TheHive case carries ``alert_id``, and — when
+        ``snapshot`` is provided — the side-effect counters did not grow.
+
+        Args:
+            response: The response under test.
+            alert_id: Optional marker that must be absent from
+                ``soar-alerts`` and TheHive cases.
+            status: Expected rejection status; ``None`` accepts any 4xx.
+            snapshot: Optional result of ``take_side_effect_snapshot()``
+                taken *before* the request.
+
+        Returns:
+            The parsed error body.
+        """
+        body = self.assert_problem_details(response, status=status)
+        assert 400 <= response.status_code < 500, (
+            f"A rejection must be a 4xx, got {response.status_code} — "
+            f"5xx means the failure was NOT cleanly rejected"
+        )
+        if alert_id is not None:
+            hits = self._search_index_for_value("soar-alerts", alert_id)
+            assert not hits, (
+                f"Rejected alert {alert_id} persisted anyway: "
+                f"soar-alerts docs {hits}"
+            )
+            self.assert_no_case_created(alert_id)
+        if snapshot is not None:
+            self.assert_no_unexpected_side_effects(snapshot)
+        return body
+
+    def assert_accepted(
+        self,
+        response: requests.Response,
+        *,
+        status: tuple[int, ...] = (200, 202),
+    ) -> dict:
+        """Assert a success response is structured (E2E-HTTP-002).
+
+        A 2xx with an empty or non-JSON body is a defect — the caller
+        always expects a parseable payload (admission_id, status_url…).
+        """
+        assert response.status_code in status, (
+            f"Expected {status}, got {response.status_code}: "
+            f"{response.text[:300]}"
+        )
+        try:
+            body = response.json()
+        except ValueError:
+            raise AssertionError(
+                f"{response.status_code} with non-JSON body: "
+                f"{response.text[:300]}"
+            ) from None
+        for marker in self._STACK_TRACE_MARKERS:
+            assert marker not in response.text, (
+                "Stack trace leaked in a SUCCESS response: "
+                f"{response.text[:300]}"
+            )
+        return body
+
+    def assert_rate_limited(self, response: requests.Response) -> dict:
+        """Assert a 429 carries the retry contract (E2E-HTTP-002).
+
+        ``Retry-After`` must be present and numeric — a bare 429 leaves
+        the client guessing and turns backpressure into a retry storm.
+        """
+        assert response.status_code == 429, (
+            f"Expected 429, got {response.status_code}: {response.text[:300]}"
+        )
+        retry_after = response.headers.get("Retry-After")
+        assert retry_after is not None and retry_after.isdigit(), (
+            f"429 without a numeric Retry-After header: "
+            f"{dict(response.headers)}"
+        )
+        return self.assert_problem_details(response, status=429)
+
+    def assert_replay_deduplicated(
+        self,
+        first: requests.Response,
+        second: requests.Response,
+    ) -> dict:
+        """Assert an idempotent replay returns the SAME admission (IDEMP).
+
+        ``first`` and ``second`` are two submissions carrying the same
+        idempotency key: both must be accepted and must name the same
+        ``admission_id`` — a new id on replay means the dedup lost.
+        """
+        body1 = self.assert_accepted(first)
+        body2 = self.assert_accepted(second)
+        adm1 = body1.get("admission_id")
+        adm2 = body2.get("admission_id")
+        assert adm1 and adm1 == adm2, (
+            f"Replay did not deduplicate: first={adm1!r} second={adm2!r}"
+        )
+        return body2

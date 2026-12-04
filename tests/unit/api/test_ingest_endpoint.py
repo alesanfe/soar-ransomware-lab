@@ -191,7 +191,7 @@ class TestServiceGuards:
 
     def test_service_without_queue_returns_503(self):
         class NoQueue:
-            async def admit(self, alert):
+            async def admit(self, alert, idempotency_key=None):
                 return {"ok": True}
 
         app = FastAPI()
@@ -206,7 +206,7 @@ class TestQueueEndpoints:
         from soar_lab.application.use_cases.alert_admission import AdmissionValidationError
 
         class RejectingSvc:
-            async def admit(self, alert):
+            async def admit(self, alert, idempotency_key=None):
                 raise AdmissionValidationError("bad payload")
 
         app = FastAPI()

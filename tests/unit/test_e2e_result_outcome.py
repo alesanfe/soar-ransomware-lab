@@ -72,6 +72,9 @@ class TestArtifactReflectsPytestOutcome:
         """Adjacent case: a genuine pass must not be poisoned by the flag."""
         inst = _make_instance(tmp_path)
         inst.record_assertion("case_created", True)
+        # Real teardown runs assert_evidence_complete() before
+        # write_test_result(); simulate its verdict here.
+        inst._evidence_status = "complete"
 
         inst.write_test_result()
 

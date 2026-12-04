@@ -254,3 +254,34 @@ class TestDispatch:
         c = self._app(per_minute=1, enabled=False)
         c.get("/x")
         assert c.get("/x").status_code == 200
+
+
+class TestCallNextForwardsRequest:
+    """call_next(None) mutants survive endpoint-level tests because the
+    route handler ignores the request — assert the forwarded object."""
+
+    async def _spy(self, mw, req):
+        seen = {}
+
+        async def call_next(r):
+            seen["r"] = r
+            return JSONResponse({"ok": True})
+
+        resp = await mw.dispatch(req, call_next)
+        assert seen["r"] is req
+        return resp
+
+    async def test_disabled_forwards_request(self):
+        mw = RateLimitMiddleware(object(), enabled=False, store=AsyncMock())
+        await self._spy(mw, _req())
+
+    async def test_exempt_forwards_request(self):
+        mw = RateLimitMiddleware(object(), exempt_paths=["/x"], store=AsyncMock())
+        await self._spy(mw, _req("/x"))
+
+    async def test_allowed_forwards_request(self):
+        store = AsyncMock()
+        store.record.return_value = (1, time.time())
+        mw = RateLimitMiddleware(object(), per_minute=10, store=store)
+        resp = await self._spy(mw, _req("/x"))
+        assert resp.headers["X-RateLimit-Limit"] == "10"

@@ -118,7 +118,7 @@ def test_sync_publishes_every_source_doc(tmp_path):
         if f.name not in published and f.name not in mapped
     ]
     # Mapped docs must actually have landed at their target path.
-    for name, (tp, tf) in mod.DOC_MAPPING.items():
+    for name, (tp, tf, _slug) in mod.DOC_MAPPING.items():
         expected = site / (tp if tf is None else f"{tp}/{tf}")
         if not expected.exists():
             missing.append(f"{name} -> {expected.relative_to(site)}")
@@ -148,7 +148,7 @@ def test_sync_emits_zero_broken_internal_links(tmp_path):
 def test_eval_docs_land_in_evaluations_category(tmp_path):
     """Eval corpus must be navigable as a category, not a flat dump."""
     site, _m = _sync_into(tmp_path)
-    evals = list((site / "evaluations").glob("*.md"))
+    evals = list((site / "evaluations").rglob("*.md"))
     assert len(evals) >= 10, f"evaluations/ has {len(evals)} docs — category collapsed?"
     assert (site / "evaluations" / "_category_.json").exists()
 

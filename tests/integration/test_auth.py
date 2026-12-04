@@ -121,9 +121,16 @@ class TestAuthAdapter:
         service = AuthService(mock_config, mock_token_provider)
         token = service.create_jwt_token("testuser")
 
-        mock_token_provider.create_token.assert_called_once_with(
-            "testuser", "test-secret-key-min-32-chars-long", 60, "HS256"
+        call = mock_token_provider.create_token.call_args
+        assert call.args == (
+            "testuser",
+            "test-secret-key-min-32-chars-long",
+            60,
+            "HS256",
         )
+        claims = call.kwargs["extra_claims"]
+        assert claims["role"] == "admin"
+        assert claims["jti"], "A1.5 anti-replay: every minted token needs a jti"
         assert token == "test-token"
 
     def test_auth_service_verify_token_uses_provider(self):
@@ -138,9 +145,19 @@ class TestAuthAdapter:
         mock_token_provider.verify_token.return_value = {"user": "testuser", "method": "jwt"}
 
         service = AuthService(mock_config, mock_token_provider)
-        payload = service.verify_jwt_token("test-token")
+        # A1.4: the token header selects the verifier — the token must be a
+        # syntactically valid JWT carrying alg=HS256 (signature unchecked:
+        # the provider is mocked).
+        import base64
+        import json as _json
+
+        def _b64(d: dict) -> str:
+            return base64.urlsafe_b64encode(_json.dumps(d).encode()).rstrip(b"=").decode()
+
+        token = f"{_b64({'alg': 'HS256', 'typ': 'JWT'})}.{_b64({'sub': 'testuser'})}.sig"
+        payload = service.verify_jwt_token(token)
 
         mock_token_provider.verify_token.assert_called_once_with(
-            "test-token", "test-secret-key-min-32-chars-long", "HS256"
+            token, "test-secret-key-min-32-chars-long", "HS256"
         )
         assert payload == {"user": "testuser", "method": "jwt"}

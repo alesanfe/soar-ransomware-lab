@@ -334,12 +334,29 @@ class DockerMixin:
         return True, "OK"
 
     def verify_tenzir(self) -> tuple[bool, str]:
-        """Verify Tenzir is available."""
+        """Verify Tenzir is available.
+
+        Tenzir's REST API is POST-only — ``GET /api/v0/status`` does not exist
+        (404 for every GET). ``POST /api/v0/serve`` without a ``serve_id``
+        returns HTTP 200 with ``{"error": "serve_id must be specified"}``,
+        which proves the API and its token auth are live.
+        """
         url = self.get_service_url("tenzir")
-        ok, msg = self._check_http(f"{url}/api/v0/status")
-        if not ok:
-            return False, msg
-        return True, "OK"
+        token = self.env.get("TENZIR_TOKEN", "")
+        headers = {"X-Tenzir-Token": token} if token else {}
+        try:
+            r = requests.post(
+                f"{url}/api/v0/serve",
+                json={},
+                headers=headers,
+                timeout=10,
+                verify=self.s.verify,
+            )
+            if r.status_code == 200 and "serve_id" in r.text:
+                return True, "OK"
+            return False, f"HTTP {r.status_code}: {r.text[:80]}"
+        except Exception as e:
+            return False, str(e)[:100]
 
     def verify_soar_api(self) -> tuple[bool, str]:
         """Verify SOAR API is available."""

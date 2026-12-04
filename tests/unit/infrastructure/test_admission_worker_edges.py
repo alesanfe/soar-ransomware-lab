@@ -2,10 +2,11 @@
 """AdmissionWorker edge coverage: recover failures, leader lease, reconcile."""
 
 import asyncio
+from unittest.mock import AsyncMock
 
 import pytest
 
-from soar_lab.infrastructure.messaging.admission_worker import AdmissionWorker, WorkerStats
+from soar_lab.infrastructure.messaging.admission_worker import AdmissionWorker
 
 
 class FakeQueue:
@@ -227,3 +228,185 @@ class TestRunOnceBatch:
 
     async def test_run_once_empty_batch_returns_zero(self):
         assert await _worker(FakeQueue(), FakeStore()).run_once() == 0
+
+
+class TestKillMutants:
+    """Targeted killers for surviving mutants: fence-token getattr default,
+    rotation log text, iteration-failure log text, gmtime timestamp."""
+
+    async def test_leader_lease_without_fence_token_attr(self):
+        class L:
+            async def held(self):
+                return True
+
+        # lease has NO fence_token attribute -> getattr default is required
+        w = _worker(FakeQueue(), FakeStore(), lease=L())
+        assert await w._leader() is True
+        assert w._fence_token is None
+
+    async def test_leader_token_rotation_warns_and_skips(self, caplog):
+        class L:
+            token = 1
+
+            async def held(self):
+                return True
+
+            @property
+            def fence_token(self):
+                return self.token
+
+        w = _worker(FakeQueue(), FakeStore(), lease=L())
+        assert await w._leader() is True
+        w.lease.token = 2  # rotated between cycles
+        with caplog.at_level("WARNING"):
+            assert await w._leader() is False
+        assert "was lost and re-acquired" in caplog.text
+        assert w._fence_token == 2
+
+    async def test_run_iteration_failure_logged(self, caplog):
+        class BadQ(FakeQueue):
+            async def read(self, *a, **k):
+                raise RuntimeError("stream dead")
+
+        w = _worker(BadQ(), FakeStore())
+        stop = asyncio.Event()
+        task = asyncio.create_task(w.run(stop))
+        await asyncio.sleep(0.05)
+        stop.set()
+        await asyncio.wait_for(task, timeout=5)
+        # Exact message — a wrapped/mangled string ("XX...XX") still
+        # CONTAINS the substring and would slip past an `in` assert.
+        assert any(
+            r.getMessage() == "Admission worker iteration failed"
+            for r in caplog.records
+        )
+
+    async def test_update_changed_at_uses_gmtime(self, monkeypatch):
+        import time as _t
+
+        from soar_lab.infrastructure.messaging import admission_worker as aw
+
+        store = FakeStore()
+        store.records["a1"] = {"status": "pending"}
+        w = _worker(FakeQueue(), store)
+        fixed = _t.struct_time((2020, 1, 2, 3, 4, 5, 3, 2, 0))
+        monkeypatch.setattr(aw.time, "gmtime", lambda *a: fixed)
+        await w._update("a1", {"status": "forwarded"})
+        assert store.records["a1"]["changed_at"] == "2020-01-02T03:04:05Z"
+
+
+class TestRunLoopErrorSemantics:
+    async def test_iteration_failure_sleeps_one_second(self, monkeypatch):
+        """Backoff delay after a failed iteration is exactly 1s —
+        kills sleep(1)→sleep(N) mutants and a missing await."""
+        sleeps = []
+        real_sleep = asyncio.sleep
+
+        async def spy(d):
+            sleeps.append(d)
+            await real_sleep(0.001)
+
+        monkeypatch.setattr(asyncio, "sleep", spy)
+
+        class BadQ(FakeQueue):
+            async def read(self, *a, **k):
+                raise RuntimeError("stream dead")
+
+        w = _worker(BadQ(), FakeStore())
+        stop = asyncio.Event()
+        task = asyncio.create_task(w.run(stop))
+        await real_sleep(0.05)
+        stop.set()
+        await asyncio.wait_for(task, timeout=5)
+        assert 1 in sleeps
+
+    async def test_loop_continues_after_iteration_failure(self, monkeypatch):
+        """A generic exception is swallowed by the loop — the worker
+        keeps consuming; an except-narrowing mutant lets it escape
+        and the entry is never processed."""
+        processed = []
+        real_sleep = asyncio.sleep
+        monkeypatch.setattr(asyncio, "sleep", lambda d: real_sleep(0.001))
+
+        class FlakyQ(FakeQueue):
+            def __init__(self):
+                super().__init__()
+                self.calls = 0
+
+            async def read(self, group, consumer, count, block_ms):
+                self.calls += 1
+                if self.calls == 1:
+                    raise RuntimeError("boom")
+                return await super().read(group, consumer, count, block_ms)
+
+        q = FlakyQ()
+        q.entries.append(("e1", {"alert": {"x": 1}, "admission_id": "a1"}))
+        def _fwd(alert):
+            processed.append(alert)
+            return {"ok": True, "exec_id": "x", "status_code": 200}
+
+        w = _worker(q, FakeStore(), fwd=_fwd)
+        stop = asyncio.Event()
+        task = asyncio.create_task(w.run(stop))
+        for _ in range(200):
+            if processed:
+                break
+            await real_sleep(0.01)
+        stop.set()
+        await asyncio.wait_for(task, timeout=5)
+        assert processed and q.calls >= 2
+
+    async def test_cancelled_error_propagates(self):
+        """CancelledError must re-raise — a pass/return mutant leaves
+        the worker spinning after cancel."""
+        w = _worker(FakeQueue(), FakeStore())
+        stop = asyncio.Event()
+        task = asyncio.create_task(w.run(stop))
+        await asyncio.sleep(0.02)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    async def test_recover_interval_throttles_leader_duties(self):
+        """last_recover must refresh each iteration — a dropped update
+        makes leader duties fire on EVERY loop."""
+        q = FakeQueue()
+        recover_count = {"n": 0}
+
+        async def counting_claim(*a, **k):
+            recover_count["n"] += 1
+            return []
+
+        q.claim_stale = counting_claim
+
+        class Lease:
+            async def held(self):
+                return True
+
+            async def release(self):
+                pass
+
+        w = _worker(q, FakeStore(), lease=Lease(), recover_interval_s=3600)
+        stop = asyncio.Event()
+        task = asyncio.create_task(w.run(stop))
+        await asyncio.sleep(0.1)
+        stop.set()
+        await asyncio.wait_for(task, timeout=5)
+        # initial recover() + zero interval-triggered (3600s never elapses)
+        assert recover_count["n"] == 1
+
+    async def test_forward_exception_log_carries_admission_id(self, caplog):
+        """``_process`` mutmut_54 — ``_forward_timed`` must receive the
+        real ``admission_id``: a ``None`` arg logs ``Forward failed for
+        None`` and breaks operator triage."""
+        q, store = FakeQueue(), FakeStore()
+        q.enqueue = AsyncMock()
+
+        def boom(alert):
+            raise RuntimeError("kaboom")
+
+        w = _worker(q, store, fwd=boom)
+        with caplog.at_level("WARNING"):
+            await w._process("e1", {"admission_id": "adm-77", "alert": {}})
+        assert "Forward failed for adm-77" in caplog.text
+        assert "Forward failed for None" not in caplog.text

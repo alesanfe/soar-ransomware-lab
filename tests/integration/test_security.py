@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Security tests for the SOAR Ransomware Lab."""
 
+import struct
 import subprocess
 from pathlib import Path
 
@@ -11,6 +12,42 @@ def read_file_utf8(file_path):
     """Helper function to read files with UTF-8 encoding."""
     with open(file_path, encoding="utf-8", errors="ignore") as f:
         return f.read()
+
+
+def _tracked_paths() -> list[str]:
+    """All git-tracked paths — ``git ls-files`` when the binary exists,
+    else the ``.git/index`` (DIRC) parser so the gate also runs in the
+    git-less API image (which deliberately ships no git)."""
+    try:
+        out = subprocess.run(
+            ["git", "ls-files"], capture_output=True, text=True, check=True
+        ).stdout
+        return out.splitlines()
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        pass
+    index = Path(".git/index")
+    if not index.exists():
+        pytest.fail("no git binary and no .git/index — cannot verify tracking state")
+    data = index.read_bytes()
+    if data[:4] != b"DIRC":
+        pytest.fail("unsupported git index format")
+    _version, count = struct.unpack(">II", data[4:12])
+    pos, paths = 12, []
+    for _ in range(count):
+        entry_start = pos
+        flags = struct.unpack(">H", data[pos + 60 : pos + 62])[0]
+        namelen = flags & 0xFFF
+        pos += 62
+        end = data.index(b"\x00", pos) if namelen == 0xFFF else pos + namelen
+        paths.append(data[pos:end].decode())
+        pos = entry_start + ((end - entry_start + 8) // 8) * 8
+    return paths
+
+
+def _ls_files(pathspec: str) -> list[str]:
+    """Equivalent of ``git ls-files <pathspec>`` over tracked paths."""
+    prefix = pathspec.rstrip("/")
+    return [p for p in _tracked_paths() if p == prefix or p.startswith(prefix + "/")]
 
 
 def read_all_compose_files():
@@ -28,19 +65,15 @@ class TestFilePermissions:
 
     def test_env_file_not_in_git(self):
         """Test that .env file is not tracked by git."""
-        result = subprocess.run(
-            ["git", "ls-files", "infra/docker/.env"], capture_output=True, text=True
-        )
         # Should not be tracked
-        assert result.stdout.strip() == ""
+        assert _ls_files("infra/docker/.env") == []
 
     def test_certificates_directory_exists(self):
         """Test that certs directory exists or is ignored."""
         certs_path = Path("certs")
         if certs_path.exists():
             # If it exists, check it's not tracked
-            result = subprocess.run(["git", "ls-files", "certs/"], capture_output=True, text=True)
-            assert result.stdout.strip() == "", "certs/ should not be tracked by git"
+            assert _ls_files("certs/") == [], "certs/ should not be tracked by git"
 
 
 class TestConfigurationSecurity:

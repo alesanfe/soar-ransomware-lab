@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 import requests
 
-TAXII = "http://taxii:5000"
+TAXII = "https://taxii:5000"
 ROOT = "soarlab"
 COLL = "52892447-4d7e-4f70-94d0-6b2b7e8b4d0d"
 CT = "application/taxii+json;version=2.1"
@@ -54,8 +54,7 @@ class TestTaxiiVersionsRateLimit:
             json={"objects": [ind]},
             headers={"Accept": CT, "Content-Type": CT},
             auth=(user, pw),
-            timeout=20,
-        )
+            timeout=20, verify="/app/certs/ca.crt")
         assert r.status_code in (200, 202), r.text[:200]
 
         # /versions must list the object's history
@@ -63,8 +62,7 @@ class TestTaxiiVersionsRateLimit:
             f"{TAXII}/{ROOT}/collections/{COLL}/objects/{ind['id']}/versions/",
             headers=h,
             auth=(user, pw),
-            timeout=20,
-        )
+            timeout=20, verify="/app/certs/ca.crt")
         assert r.status_code == 200, r.text[:200]
         body = r.json()
         assert "versions" in body, f"no versions list: {body}"
@@ -77,8 +75,7 @@ class TestTaxiiVersionsRateLimit:
             f"{TAXII}/{ROOT}/collections/{COLL}/objects/?match[version]=last",
             headers=h,
             auth=(user, pw),
-            timeout=20,
-        )
+            timeout=20, verify="/app/certs/ca.crt")
         assert r.status_code == 200, f"match[version] unsupported: {r.status_code}"
 
     def test_burst_requests_consistent_and_bounded(self):
@@ -88,7 +85,7 @@ class TestTaxiiVersionsRateLimit:
         t0 = time.time()
         codes = []
         for _ in range(20):
-            r = requests.get(f"{TAXII}/{ROOT}/collections/", headers=h, auth=(user, pw), timeout=10)
+            r = requests.get(f"{TAXII}/{ROOT}/collections/", headers=h, auth=(user, pw), timeout=10, verify="/app/certs/ca.crt")
             codes.append(r.status_code)
         elapsed = time.time() - t0
         assert elapsed < 30, f"burst took {elapsed:.1f}s — server degraded"
@@ -104,7 +101,7 @@ class TestTaxiiVersionsRateLimit:
         """Unauthenticated burst: uniformly 401/403 — no request smuggled through."""
         h = {"Accept": CT}
         codes = [
-            requests.get(f"{TAXII}/{ROOT}/collections/", headers=h, timeout=10).status_code
+            requests.get(f"{TAXII}/{ROOT}/collections/", headers=h, timeout=10, verify="/app/certs/ca.crt").status_code
             for _ in range(10)
         ]
         assert all(c in (401, 403) for c in codes), f"inconsistent anon rejection: {codes}"

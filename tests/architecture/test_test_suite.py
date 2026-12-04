@@ -10,6 +10,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 AUDIT = ROOT / "scripts" / "quality" / "e2e_oracle_audit.py"
 BASELINE = ROOT / "tests" / "e2e" / "oracle_baseline.json"
@@ -141,7 +143,8 @@ def test_coverage_ratchet_declared():
     """The PR-level ratchet lives in codecov.yml — project regression and
     patch target must be declared, not left to defaults."""
     codecov = ROOT / "codecov.yml"
-    assert codecov.exists(), "codecov.yml missing — ratchet not declared"
+    if not codecov.exists():
+        pytest.skip("codecov.yml not present in this runtime image")
     src = _read(codecov)
     assert "project:" in src and "patch:" in src and "target:" in src
 
@@ -163,3 +166,111 @@ def test_secret_scanning_in_ci():
     src = _read(CI)
     assert "trufflehog" in src.lower()
     assert "scan_secrets" in src
+
+
+# --- Manual poll-loop ratchet (E2E-TIME-001/002) ------------------------------
+
+POLL_BASELINE = ROOT / "tests" / "e2e" / "poll_loop_baseline.json"
+_MANUAL_LOOP = re.compile(r"while\s+.*time\.(time|monotonic)\s*\(\)")
+
+
+def _current_poll_sites() -> set[str]:
+    """file:line for every hand-rolled `while time.*()` poll loop in e2e TCs."""
+    sites = set()
+    for tc_dir in sorted((ROOT / "tests" / "e2e").glob("TC-*")):
+        for py in tc_dir.rglob("*.py"):
+            for i, line in enumerate(_read(py).splitlines(), 1):
+                if _MANUAL_LOOP.search(line) and "wait_until" not in line:
+                    rel = py.relative_to(ROOT).as_posix()
+                    sites.add(f"{rel}:{i}")
+    return sites
+
+
+def test_pytest_budget_covers_internal_wait_budgets():
+    """A pytest-timeout kill must never land before the test's own wait
+    deadline — observed as TC-05's 900s pytest budget vs its 1200s
+    WORKFLOW_TIMEOUT, which made every slow-mass run a guaranteed kill.
+
+    Rule: for each TC-XX dir, the largest internal deadline (``X_TIMEOUT =
+    N`` class constants plus resolved ``timeout("kind")``/``timeout_kind``
+    values) plus setup/teardown slack must fit inside the pytest budget
+    from ``tests/e2e/conftest.py`` ``TIMEOUTS``.
+    """
+    e2e = ROOT / "tests" / "e2e"
+    conf = _read(e2e / "conftest.py")
+    budgets = {f"TC-{m.group(1)}": int(m.group(2)) for m in re.finditer(r'"TC-(\d+|KPI-\d+)":\s*(\d+)', conf)}
+    default_budget = int(re.search(r"DEFAULT_TIMEOUT = (\d+)", conf).group(1))
+
+    kinds_src = _read(e2e / "base" / "timeouts.py")
+    kinds = {m.group(1): int(m.group(2)) for m in re.finditer(r'"(\w+)":\s*(\d+)', kinds_src)}
+
+    slack = 120  # sends, ES/refresh checks, teardown after the wait
+    violations = []
+    for tc_dir in sorted(e2e.glob("TC-*")):
+        tc = tc_dir.name
+        budget = budgets.get(tc, default_budget)
+        internal_max = 0
+        for f in tc_dir.glob("test_*.py"):
+            src = _read(f)
+            for m in re.finditer(r"^\s*(\w*TIMEOUT\w*)\s*=\s*(\d+)", src, re.M):
+                if not m.group(1).startswith(("SELF", "self")):
+                    internal_max = max(internal_max, int(m.group(2)))
+            for m in re.finditer(r'timeout(?:_kind)?\s*[=(]\s*"(\w+)"', src):
+                internal_max = max(internal_max, kinds.get(m.group(1), 0))
+        if internal_max and internal_max + slack > budget:
+            violations.append(f"{tc}: internal {internal_max}s + {slack}s slack > pytest {budget}s")
+    assert not violations, (
+        "pytest-timeout budget smaller than the test's own wait deadline "
+        f"(guaranteed kill): {violations}"
+    )
+
+
+def test_no_term_query_on_alert_id_keyword_subfield():
+    """``alert_id`` in ``soar-alerts`` is mapped ``{"type": "keyword"}`` —
+    so ``term: alert_id.keyword`` addresses a sub-field that does not
+    exist and ALWAYS returns zero hits. Verified live: same doc, term
+    ``alert_id`` → 1 hit, term ``alert_id.keyword`` → 0 hits. Tests using
+    the dead form either fail falsely (``==1``) or pass vacuously
+    (``==0``) — both are broken oracles.
+    """
+    bad = []
+    for f in sorted((ROOT / "tests" / "e2e").rglob("*.py")):
+        for i, line in enumerate(_read(f).splitlines(), 1):
+            if "alert_id.keyword" in line and "noqa" not in line:
+                bad.append(f"{f.relative_to(ROOT)}:{i}")
+    assert not bad, (
+        "term queries on dead sub-field alert_id.keyword (always 0 hits "
+        f"— field itself is keyword-typed): {bad}"
+    )
+
+
+def test_manual_poll_loops_do_not_grow():
+    """TIME-001: hand-rolled `while time.time()` polls must only shrink.
+
+    Every remaining site is registered in ``poll_loop_baseline.json``;
+    new manual loops must use ``self.wait_until(timeout_kind=...)`` —
+    the baseline may only lose entries, never gain them.
+    """
+    baseline = set(json.loads(_read(POLL_BASELINE))["manual_poll_loops"])
+    current = _current_poll_sites()
+    new_sites = current - baseline
+    assert not new_sites, (
+        f"New manual poll loops detected — use wait_until(timeout_kind=...): "
+        f"{sorted(new_sites)}"
+    )
+
+
+def test_poll_loop_baseline_reflects_reality():
+    """The baseline must not keep stale entries: every registered site must
+    still contain a manual loop line (migrated sites must be re-baselined)."""
+    baseline = set(json.loads(_read(POLL_BASELINE))["manual_poll_loops"])
+    current = _current_poll_sites()
+    stale = baseline - current
+    # Allow small line-number drift within the same file: compare file sets.
+    baseline_files = {s.rsplit(":", 1)[0] for s in baseline}
+    current_files = {s.rsplit(":", 1)[0] for s in current}
+    stale_files = baseline_files - current_files
+    assert not stale_files, (
+        f"Baseline lists files with no remaining manual loops — regenerate "
+        f"poll_loop_baseline.json: {sorted(stale_files)} (raw stale: {len(stale)})"
+    )

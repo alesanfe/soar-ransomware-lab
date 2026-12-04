@@ -23,6 +23,20 @@ API = "http://localhost:8000"
 SECRET_ATTR = re.compile(
     r"(?i)(password|api_?key|secret|token|authorization|bearer|cookie|set-cookie)"
 )
+# URL/path attributes legitimately contain route segments like "secrets" —
+# only flag them when they carry credential-shaped material (name=value or
+# a Bearer scheme), not when the segment merely names a route.
+URLISH_ATTR = {
+    "http.target",
+    "http.route",
+    "http.url",
+    "url.path",
+    "url.full",
+    "url.query",
+}
+SECRET_VALUE = re.compile(
+    r"(?i)(password|api_?key|secret|token|authorization)=[^&\s]|bearer\s+\S+"
+)
 PII_VALUE = re.compile(
     r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
 )
@@ -145,7 +159,8 @@ class TestOtelContract:
                     val = str(a.get("value", {}).get("stringValue", ""))
                     if SECRET_ATTR.search(key):
                         offenders.append(f"attr key {key}")
-                    if SECRET_ATTR.search(val) or PII_VALUE.search(val):
+                    val_re = SECRET_VALUE if key in URLISH_ATTR else SECRET_ATTR
+                    if val_re.search(val) or PII_VALUE.search(val):
                         offenders.append(f"attr value {val[:24]}")
         assert checked > 0, "no spans inspected"
         assert not offenders, "sensitive data in span attributes: " + "; ".join(set(offenders[:8]))

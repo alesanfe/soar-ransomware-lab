@@ -191,3 +191,186 @@ class TestForwardSigning:
         res = await fwd({"alert_id": "a1"})
         assert res["ok"] is True
         assert "security" in sent  # signed envelope
+
+
+class TestForwardTargetRotation:
+    async def test_target_resolved_per_forward(self, monkeypatch):
+        # Regression 2026-11-15: webhook trigger ids rotate on every
+        # init-webhook; a URL resolved once at boot points at a dead hook.
+        # forward() must re-resolve so rotation heals without an API recreate.
+        import soar_lab.infrastructure.messaging.shuffle_forward as sf
+
+        cfg = _Cfg({"ALERT_INGEST_TARGET_URL": "http://hook/old"})
+        seen: list[str] = []
+
+        class Client:
+            async def post_json(self, target, payload, timeout):
+                seen.append(target)
+                return 200, {"ok": True}
+
+        fwd = sf.make_shuffle_forward(cfg, http_client=Client())
+        await fwd({"alert_id": "a"})
+        cfg.kv["ALERT_INGEST_TARGET_URL"] = "http://hook/new"
+        await fwd({"alert_id": "b"})
+        assert seen == ["http://hook/old", "http://hook/new"]
+
+    async def test_webhook_info_rotation_followed(self, tmp_path, monkeypatch):
+        import soar_lab.infrastructure.messaging.shuffle_forward as sf
+
+        info = tmp_path / "webhook_info.json"
+        info.write_text('{"webhook_url": "http://hook/v1"}', encoding="utf-8")
+        monkeypatch.setattr(sf, "WEBHOOK_INFO_PATHS", [str(info)])
+        seen: list[str] = []
+
+        class Client:
+            async def post_json(self, target, payload, timeout):
+                seen.append(target)
+                return 200, {"ok": True}
+
+        fwd = sf.make_shuffle_forward(_Cfg({}), http_client=Client())
+        await fwd({"alert_id": "a"})
+        info.write_text('{"webhook_url": "http://hook/v2"}', encoding="utf-8")
+        await fwd({"alert_id": "b"})
+        assert seen == ["http://hook/v1", "http://hook/v2"]
+
+
+class _OkClient:
+    def __init__(self):
+        self.sent = {}
+
+    async def post_json(self, target, payload, timeout):
+        self.sent.update(payload)
+        return 200, {"execution_id": "e1"}
+
+
+class TestForwardKillMutants:
+    """Kill the surviving make_shuffle_forward mutants — exact envelope
+    fields, closed-state resets, allowlist re-validation, status
+    boundary, default=str serialization and exact log messages."""
+
+    async def test_envelope_carries_alert_fields(self):
+        c = _OkClient()
+        fwd = make_shuffle_forward(
+            _Cfg({"ALERT_INGEST_TARGET_URL": "http://x"}), http_client=c
+        )
+        await fwd(
+            {
+                "alert_id": "a1",
+                "delivery_id": "dlv-9",
+                "attempt": 3,
+                "idempotency_key": "ik-7",
+            }
+        )
+        assert c.sent["event_id"] == "a1"
+        assert c.sent["delivery_id"] == "dlv-9"
+        assert c.sent["attempt"] == 3
+        assert c.sent["idempotency_key"] == "ik-7"
+
+    async def test_second_aclose_closes_reopened_client(self, monkeypatch):
+        import soar_lab.infrastructure.messaging.shuffle_forward as sf
+
+        created = []
+
+        class FakeClient:
+            def __init__(self, default_timeout):
+                self.closed = False
+                created.append(self)
+
+            async def post_json(self, *a, **k):
+                return 200, {}
+
+            async def close(self):
+                self.closed = True
+
+        monkeypatch.setattr(sf, "AioHTTPClient", FakeClient)
+        fwd = sf.make_shuffle_forward(_Cfg({"ALERT_INGEST_TARGET_URL": "http://x"}))
+        await fwd({"alert_id": "a"})
+        await fwd.aclose()
+        await fwd({"alert_id": "b"})  # reopen -> closed flag must reset
+        await fwd.aclose()
+        assert created[1].closed is True
+
+    async def test_per_forward_allowlist_enforced(self):
+        c = _OkClient()
+        cfg = _Cfg(
+            {
+                "ALERT_INGEST_TARGET_URL": "http://good/x",
+                "ALERT_INGEST_ALLOWED_HOSTS": "good",
+            }
+        )
+        fwd = make_shuffle_forward(cfg, http_client=c)
+        cfg.kv["ALERT_INGEST_TARGET_URL"] = "http://evil/x"  # rotate to bad host
+        res = await fwd({"alert_id": "a"})
+        assert res["ok"] is False
+        assert not c.sent  # never posted
+
+    async def test_status_300_is_not_ok(self):
+        class C300:
+            async def post_json(self, *a, **k):
+                return 300, {}
+
+        fwd = make_shuffle_forward(
+            _Cfg({"ALERT_INGEST_TARGET_URL": "http://x"}), http_client=C300()
+        )
+        res = await fwd({"alert_id": "a"})
+        assert res["ok"] is False
+        assert res["error_code"] == "DOWNSTREAM_HTTP_300"
+
+    async def test_envelope_json_default_str(self):
+        import datetime
+
+        c = _OkClient()
+        fwd = make_shuffle_forward(
+            _Cfg({"ALERT_INGEST_TARGET_URL": "http://x"}), http_client=c
+        )
+        res = await fwd({"alert_id": "a", "when": datetime.datetime(2024, 1, 1)})
+        assert res["ok"] is True
+        assert c.sent["when"] == "2024-01-01 00:00:00"
+
+    async def test_exception_before_target_logs_exact(self, caplog):
+        class C:
+            async def post_json(self, *a, **k):
+                return 200, {}
+
+        fwd = make_shuffle_forward(
+            _Cfg({"ALERT_INGEST_TARGET_URL": "http://x"}), http_client=C()
+        )
+        loop: dict = {}
+        loop["self"] = loop  # circular -> json.dumps raises before target set
+        res = await fwd({"alert_id": "a", "payload": loop})
+        assert res["ok"] is False
+        assert any(
+            r.getMessage() == "forward to http://unknown failed: ValueError"
+            for r in caplog.records
+        )
+
+    def test_credentials_error_exact_message(self):
+        with pytest.raises(DestinationPolicyError) as ei:
+            _validate_target("http://u:p@h/x", None)
+        assert str(ei.value) == "credentials in forward URL are forbidden"
+
+    def test_missing_file_exact_warning(self, monkeypatch, caplog):
+        import soar_lab.infrastructure.messaging.shuffle_forward as sf
+
+        monkeypatch.setattr(sf, "WEBHOOK_INFO_PATHS", ["/nonexistent/x.json"])
+        with caplog.at_level("WARNING"):
+            sf.resolve_target_url(_Cfg({}))
+        assert any(
+            r.getMessage()
+            == "No webhook_info.json found — falling back to default webhook URL"
+            for r in caplog.records
+        )
+
+    def test_factory_logs_exact_target(self, caplog):
+        import logging
+
+        from soar_lab.infrastructure.messaging.shuffle_forward import redact_url
+
+        with caplog.at_level(logging.INFO):
+            make_shuffle_forward(
+                _Cfg({"ALERT_INGEST_TARGET_URL": "http://x"}), http_client=_OkClient()
+            )
+        assert any(
+            r.getMessage() == f"Admission worker forwards alerts to {redact_url('http://x')}"
+            for r in caplog.records
+        )

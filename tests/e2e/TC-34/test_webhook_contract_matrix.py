@@ -12,10 +12,13 @@ reachable as ``http://api:8000``.
 
 from __future__ import annotations
 
+import time
+
 import pytest
 import requests
 
 from tests.e2e.base import E2EBaseTest
+from tests.e2e.base.timeouts import request_with_429_retry
 from tests.e2e.base.webhook_contract import WEBHOOK_CONTRACT
 
 ROWS = {row.id: row for row in WEBHOOK_CONTRACT}
@@ -42,8 +45,8 @@ class TestWebhookContractMatrix(E2EBaseTest):
             return {"Authorization": "Bearer invalid.jwt.token"}
         return {}  # "none" — no credentials at all
 
-    def _send(self, row_id: str, alert_id: str | None = None) -> requests.Response:
-        """Send one matrix row — deliberately NOT self.s, which always
+    def _post_row(self, row_id: str, alert_id: str | None) -> requests.Response:
+        """Fire one matrix row — deliberately NOT self.s, which always
         carries the service token."""
         row = ROWS[row_id]
         headers = {"Content-Type": "application/json", **self._auth_headers(row.auth)}
@@ -57,15 +60,45 @@ class TestWebhookContractMatrix(E2EBaseTest):
         if alert_id:
             payload["alert_id"] = alert_id
         if row_id == "oversized":
-            payload["evidence_data"] = "X" * 300_000  # > 256KiB serialized
+            # Must exceed the domain limit (WEBHOOK_PAYLOAD_MAX_SIZE) yet
+            # stay under the BodyLimitMiddleware transport ceiling (2x) —
+            # bodies beyond that are correctly cut pre-parse with 413, a
+            # different contract than the domain validator's 422.
+            dom_max = int(self.env.get("WEBHOOK_PAYLOAD_MAX_SIZE", "65536"))
+            payload["evidence_data"] = "X" * int(dom_max * 1.5)
         return requests.post(url, json=payload, headers=headers, timeout=30)
+
+    def _send(self, row_id: str, alert_id: str | None = None) -> requests.Response:
+        """Send a matrix row, honouring Retry-After on collateral 429s.
+
+        The limiter is a per-client-IP sliding window shared by every
+        request this file issues — and by anything else the runner sent in
+        the last 60s (``test_rate_limited`` deliberately spends the whole
+        budget).  A 429 for a row whose contract expects another status is
+        transient throttle, not the row's verdict: wait out Retry-After
+        and re-send, bounded so a real outage still fails fast.
+        """
+        expected = ROWS[row_id].expect_status
+        send = lambda: self._post_row(row_id, alert_id)  # noqa: E731
+        # Time-bounded, not count-bounded: ``test_rate_limited`` can spend the
+        # whole 300/min budget moments earlier (random order), and the
+        # sliding window needs up to ~60s to drain — 4 short retries is not
+        # enough.  Still fails fast on any non-429 verdict.  Rows that
+        # EXPECT 429 skip the retry — the throttle IS their verdict.
+        if expected == 429:
+            return send()
+        return request_with_429_retry(send, max_wait=80.0)
+
+    def _get(self, url: str) -> requests.Response:
+        """GET honouring Retry-After — same shared per-IP bucket as _send."""
+        return request_with_429_retry(lambda: self.s.get(url, timeout=30), max_wait=80.0)
 
     @staticmethod
     def _es_doc_count(es, alert_id: str) -> int:
         # term/keyword — a `match` query would tokenize "TC34-..." and
         # fuzzy-match unrelated docs carrying the same "tc34" token.
         resp = es.search(
-            query={"term": {"alert_id.keyword": alert_id}},
+            query={"term": {"alert_id": alert_id}},
             index="soar-alerts",
             size=10,
         )
@@ -89,7 +122,7 @@ class TestWebhookContractMatrix(E2EBaseTest):
 
         # Effect: the admission record is queryable (queued or forwarded).
         status_url = f"{self.get_service_url('api')}{body['status_url']}"
-        r2 = self.s.get(status_url, timeout=30)
+        r2 = self._get(status_url)
         assert r2.status_code == 200, f"admission status must be queryable, got {r2.status_code}"
         record = r2.json()
         assert record.get("admission_id") == admission_id
@@ -182,7 +215,11 @@ class TestWebhookContractMatrix(E2EBaseTest):
         payload = dict(row.payload)
         payload["alert_id"] = alert_id
         payload["credentials"] = {"password": canary, "user": "canary-user"}
-        r = requests.post(self._alerts_url(), json=payload, headers=headers, timeout=30)
+        url = self._alerts_url()
+        r = request_with_429_retry(
+            lambda: requests.post(url, json=payload, headers=headers, timeout=30),
+            max_wait=80.0,
+        )
         assert (
             r.status_code == row.expect_status
         ), f"secret_canary row: expected {row.expect_status}, got {r.status_code}: {r.text[:300]}"

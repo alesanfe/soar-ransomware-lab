@@ -26,6 +26,7 @@ gates:
   runs a real synthetic encrypt→drill cycle on every pipeline.
 """
 
+import json
 import re
 from pathlib import Path
 
@@ -43,10 +44,25 @@ API_DRIVER = ROOT / "src/soar_lab/infrastructure/tar_backup_driver.py"
 EXEMPT = {
     "nginx_logs": "nginx access/error logs — already shipped to Loki "
     "(loki_data is backed up); backing them up twice adds no fidelity",
+    "cert_renewer_state": "ephemeral health markers + regenerated ca.cnf "
+    "only — the renewer rebuilds it every cycle; no state worth restoring",
+    "suricata_eve": "transient EVE handoff buffer — events are ingested "
+    "into Loki (loki_data is backed up); the file itself is redundant",
+    "gminst4ll_samples": "read-only test-fixture mirror staged by "
+    "'make fetch-gminst4ll-samples' — inputs are re-fetchable from the "
+    "origin repository on any host with egress; not service state",
 }
 
-# Volumes resolved live (anonymous): tenzir lib/cache are resolved from
-# container mounts by the core script; the cortex DinD anon volume and
+# Volumes covered by live container-mount resolution rather than a literal
+# name in the backup scripts — backup_core_stack.sh tenzir_vols() inspects
+# soar_tenzir_node and backs up whatever volume names /var/lib|/var/cache
+# resolve to. The backup-agent still mounts them :ro (DR-ZERO-001).
+DYNAMICALLY_RESOLVED = {
+    "tenzir_data": "resolved live via tenzir_vols() (/var/lib/tenzir)",
+    "tenzir_cache": "resolved live via tenzir_vols() (/var/cache/tenzir)",
+}
+
+# Volumes resolved live (anonymous): the cortex DinD anon volume and
 # the s3-init one-shot volume carry only regenerable state.
 
 
@@ -87,7 +103,7 @@ def test_every_declared_volume_is_covered_or_exempt():
     core = CORE_SH.read_text(encoding="utf-8")
     obs = OBS_SH.read_text(encoding="utf-8")
     uncovered = []
-    for vol in sorted(_declared_volumes() - set(EXEMPT)):
+    for vol in sorted(_declared_volumes() - set(EXEMPT) - set(DYNAMICALLY_RESOLVED)):
         if vol not in core and vol not in obs:
             uncovered.append(vol)
     assert not uncovered, f"volumes with no backup coverage: {uncovered}"
@@ -223,3 +239,116 @@ def test_ci_exercises_drill_pipeline():
 def test_env_example_documents_backup_passphrase():
     env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
     assert "BACKUP_PASSPHRASE" in env_example
+
+
+# ---------------------------------------------------------------------------
+# DR-ZERO — scheduled, quiesced, replicated backup-agent (zero-residual drive)
+# ---------------------------------------------------------------------------
+
+AGENT_SH = ROOT / "infra/docker/images/backup-agent/backup-agent.sh"
+AGENT_DF = ROOT / "infra/docker/images/backup-agent/Dockerfile"
+BASE_COMPOSE = COMPOSE_DIR / "docker-compose.yml"
+MISP_COMPOSE = COMPOSE_DIR / "docker-compose.misp.yml"
+IAM_JSON = ROOT / "infra/docker/config/seaweedfs/iam.config.json"
+S3_ENTRY = ROOT / "infra/docker/config/seaweedfs/s3-entrypoint.sh"
+S3_INIT = ROOT / "infra/docker/config/seaweedfs/s3-init.sh"
+
+
+@pytest.fixture()
+def agent_compose():
+    data = yaml.load(BASE_COMPOSE.read_text(encoding="utf-8"), Loader=_ComposeLoader)
+    return data["services"]["backup-agent"]
+
+
+def test_agent_service_declared_with_all_stateful_volumes(agent_compose):
+    """DR-ZERO-001: every stateful named volume must reach the agent :ro —
+    a missing mount means silent unrecoverable data."""
+    mounts = {v.split(":")[0] for v in agent_compose.get("volumes", [])}
+    missing = _declared_volumes() - set(EXEMPT) - mounts
+    assert not missing, f"volumes not mounted by backup-agent: {missing}"
+    non_ro = [
+        v for v in agent_compose["volumes"]
+        if isinstance(v, str) and v.split(":")[0] in _declared_volumes()
+        and ":ro" not in v and not v.endswith(":ro")
+    ]
+    assert not non_ro, f"backup-agent mounts not read-only: {non_ro}"
+
+
+def test_agent_quiesces_before_snapshot():
+    """DR-ZERO-002: crash-consistent was the documented residual — the
+    agent must quiesce every writable store before tarring."""
+    sh = AGENT_SH.read_text(encoding="utf-8")
+    for needle in ("_flush", "CHECKPOINT", "SAVE", "FLUSH TABLES WITH READ LOCK", ".backup"):
+        assert needle in sh, f"quiesce step missing: {needle}"
+
+
+def test_agent_encryption_matches_drill_format():
+    """DR-ZERO-003: agent output must be decryptable by the existing
+    drill — same cipher, same KDF, same SHA256SUMS manifest."""
+    sh = AGENT_SH.read_text(encoding="utf-8")
+    assert "aes-256-cbc" in sh and "pbkdf2" in sh and "600000" in sh
+    assert "SHA256SUMS" in sh and "manifest.json" in sh
+
+
+def test_backup_s3_identity_scoped_to_bucket():
+    """DR-ZERO-004: the replica identity must be bucket-scoped — an S3
+    key that can touch loki/tempo/admin is a lateral-movement risk."""
+    iam = json.loads(IAM_JSON.read_text(encoding="utf-8"))
+    backup = next(i for i in iam["identities"] if i["name"] == "backup")
+    assert backup["policyNames"] == ["backups-bucket-only"]
+    pol = next(p for p in iam["policies"] if p["name"] == "backups-bucket-only")
+    res = json.dumps(pol["document"])
+    assert "backups" in res and "loki" not in res and "tempo" not in res
+
+
+def test_s3_renders_backup_identity_and_init_creates_bucket():
+    """DR-ZERO-005: env-rendered identity + bucket bootstrap or the
+    replica silently 403s."""
+    entry = S3_ENTRY.read_text(encoding="utf-8")
+    assert "BACKUP_S3_ACCESS_KEY" in entry and "%%BACKUP_S3_SECRET_KEY%%" in entry
+    init = S3_INIT.read_text(encoding="utf-8")
+    assert "backups" in init
+
+
+def test_s3_volume_headroom_declared():
+    """DR-ZERO-006: the s3 node's default volume cap sat BELOW its real
+    count → topology free=negative → new collections could not grow
+    (PUTs to `backups` failed live). Keep -volume.max pinned."""
+    assert "-volume.max=64" in S3_ENTRY.read_text(encoding="utf-8")
+
+
+def test_misp_db_ftwrl_grant_documented():
+    """DR-ZERO-002b: mariadb root is localhost-only — the agent uses the
+    'misp' user, which needs RELOAD for FTWRL. The initdb grant keeps
+    fresh deployments quiesced."""
+    init = MISP_COMPOSE.read_text(encoding="utf-8")
+    assert "docker-entrypoint-initdb.d" in init
+    sql = (ROOT / "infra/docker/config/misp/initdb/99-backup-agent-reload.sql")
+    assert "RELOAD" in sql.read_text(encoding="utf-8")
+
+
+def test_agent_schedules_and_reports_health(agent_compose):
+    """DR-ZERO-001b: the agent must loop on a configurable interval and
+    expose cycle health — a silent dead scheduler is an RPO lie."""
+    env = " ".join(agent_compose.get("environment", {}).keys())
+    assert "BACKUP_AGENT_INTERVAL" in env and "BACKUP_KEEP" in env
+    assert agent_compose.get("restart") == "unless-stopped"
+    assert "healthcheck" in agent_compose
+    sh = AGENT_SH.read_text(encoding="utf-8")
+    assert ".agent-heartbeat" in sh and ".agent-state" in sh
+
+
+def test_agent_prunes_local_and_remote():
+    """DR-ZERO-004b: retention must bound BOTH copies — unbounded S3
+    growth is cost debt; unbounded local growth is disk debt."""
+    sh = AGENT_SH.read_text(encoding="utf-8")
+    assert "prune_local" in sh and "prune_remote" in sh and "BACKUP_KEEP" in sh
+
+
+def test_agent_uses_no_docker_socket(agent_compose):
+    """DR-ZERO-007: the host scripts need docker; the agent must NOT —
+    a scheduled job holding the socket is a standing privilege."""
+    joined = " ".join(str(v) for v in agent_compose.get("volumes", []))
+    assert "docker.sock" not in joined
+    caps = agent_compose.get("cap_add") or []
+    assert caps == ["DAC_READ_SEARCH"]

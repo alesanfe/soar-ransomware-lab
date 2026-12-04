@@ -219,3 +219,45 @@ class TestAsyncBulkhead:
         with pytest.raises(BulkheadFullError):
             await b.run(lambda: None)
         await task
+
+
+class TestCaVerifyResolution:
+    """Kill-mutants for ``ca_verify`` candidate ordering and fallback."""
+
+    def _patch_exists(self, monkeypatch, existing: set[str]):
+        from pathlib import Path
+
+        monkeypatch.setattr(
+            Path, "exists", lambda p: str(p) in existing
+        )
+
+    def test_bundle_wins_when_present(self, monkeypatch):
+        self._patch_exists(monkeypatch, {"/app/certs/ca-bundle.crt"})
+        from soar_lab.security.tls_config import ca_verify
+
+        assert ca_verify() == "/app/certs/ca-bundle.crt"
+
+    def test_lab_ca_when_bundle_absent(self, monkeypatch):
+        self._patch_exists(monkeypatch, {"/app/certs/ca.crt"})
+        from soar_lab.security.tls_config import ca_verify
+
+        assert ca_verify() == "/app/certs/ca.crt"
+
+    def test_repo_copy_when_container_paths_absent(self, monkeypatch):
+        from pathlib import Path
+
+        import soar_lab.security.tls_config as tls_config
+
+        repo_ca = (
+            Path(tls_config.__file__).resolve().parents[3]
+            / "infra" / "docker" / "config" / "certs" / "ca.crt"
+        )
+        self._patch_exists(monkeypatch, {str(repo_ca)})
+        assert tls_config.ca_verify() == str(repo_ca)
+
+    def test_default_when_nothing_exists(self, monkeypatch):
+        from soar_lab.security.tls_config import ca_verify
+
+        self._patch_exists(monkeypatch, set())
+        assert ca_verify() is True
+        assert ca_verify(default=False) is False

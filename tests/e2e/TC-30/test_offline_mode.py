@@ -225,11 +225,11 @@ class TestOfflineMode(E2EBaseTest):
             # Always reconnect, even if the test fails
             self._log("STEP 3: Reconnecting Cortex (cleanup)")
             self._reconnect_container("soar_cortex")
-            # JVM warmup after `docker start` takes minutes, not seconds —
-            # the workflow budget covers it (bounded poll, not blind wait).
+            # Cortex is a JVM service — cold-start after `docker start`
+            # measured 8-11min; the recycle budget covers it (bounded poll).
             cortex_healthy = self.wait_until(
                 lambda: self.verify_cortex()[0],
-                timeout=self.timeout("workflow") * 2,
+                timeout=self.timeout("misp_restart"),
                 interval=10,
                 description="Cortex healthy after reconnection",
             )

@@ -245,3 +245,48 @@ class TestDlqAutoRedrive:
         ]
         assert await queue.dlq_auto_redrive(max_redrives=3) == 0
         client.xadd.assert_not_awaited()
+
+
+class TestEntryIdleMs:
+    """``_entry_idle_ms`` must return ``None`` — never raise — for XPENDING
+    entries in unexpected shapes (sentinel/condition mutants turn the
+    miss path into a crash)."""
+
+    def test_scalar_entry_returns_none(self):
+        assert RedisStreamsQueue._entry_idle_ms(5) is None
+        assert RedisStreamsQueue._entry_idle_ms(None) is None
+
+    def test_len3_nontuple_entry_returns_none(self):
+        # ``and``→``or`` on the tuple guard reaches ``entry[2]`` on shapes
+        # that have a length but no XPENDING layout — must stay None.
+        assert RedisStreamsQueue._entry_idle_ms("abcd") is None
+        assert RedisStreamsQueue._entry_idle_ms({1, 2, 3}) is None
+
+
+class TestGroupMetricsDirect:
+    """Direct _group_metrics coverage — name match, key extraction,
+    missing-group and error paths all observable."""
+
+    async def test_matching_group_exact_return(self, queue, client):
+        client.xinfo_groups.return_value = [
+            {b"name": b"other", b"pending": 9, b"lag": 4},
+            {b"name": b"soar-api", b"pending": 5, b"lag": 3},
+        ]
+        out = await queue._group_metrics("soar-api")
+        assert out == {"pending": 5, "consumer_lag": 3}
+
+    async def test_no_match_returns_empty(self, queue, client):
+        client.xinfo_groups.return_value = [{b"name": b"other", b"pending": 9}]
+        assert await queue._group_metrics("soar-api") == {}
+
+    async def test_str_keys_and_missing_values(self, queue, client):
+        client.xinfo_groups.return_value = [{"name": "g", "pending": 7}]
+        assert await queue._group_metrics("g") == {"pending": 7, "consumer_lag": None}
+
+    async def test_pending_zero_vs_missing(self, queue, client):
+        client.xinfo_groups.return_value = [{b"name": b"g"}]
+        assert await queue._group_metrics("g") == {"pending": 0, "consumer_lag": None}
+
+    async def test_xinfo_error_returns_empty(self, queue, client):
+        client.xinfo_groups.side_effect = Exception("nope")
+        assert await queue._group_metrics("g") == {}

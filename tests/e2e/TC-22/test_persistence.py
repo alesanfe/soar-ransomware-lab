@@ -2,6 +2,9 @@
 """TC-22: Persistence and Restoration (Reboot, Backup) Tests data persistence
 across reboots and backup/restore functionality."""
 
+import os
+import re
+import socket
 import subprocess
 import sys
 import time
@@ -18,6 +21,7 @@ from assertions.persistence_assertions import (
 )
 
 from tests.e2e.base import E2EBaseTest
+from tests.e2e.base.timeouts import poll_until
 
 
 class TestPersistence(E2EBaseTest):
@@ -69,10 +73,11 @@ class TestPersistence(E2EBaseTest):
         if not self.workflow_id:
             return
         self._log(f"Waiting up to {timeout}s for pending executions to drain...")
-        deadline = time.time() + timeout
         poll_errors = 0
         pending_statuses = {"EXECUTING", "QUEUED", "PENDING", "RUNNING"}
-        while time.time() < deadline:
+
+        def _drained() -> bool:
+            nonlocal poll_errors
             try:
                 execs = self.shuffle.get_workflow_executions(self.workflow_id)
                 pending = []
@@ -89,20 +94,22 @@ class TestPersistence(E2EBaseTest):
                     pending.append(e)
                 if not pending:
                     self._log("Queue drained - no pending executions")
-                    return
+                    return True
                 self._log(f"  + {len(pending)} executions still pending, waiting...")
             except Exception as e:
                 poll_errors += 1
                 assert poll_errors < 10, f"Execution status check failed {poll_errors} times: {e}"
                 self._log(f"  + Could not check execution status ({poll_errors}/10): {e}")
-            time.sleep(self.POLL_INTERVAL)
-        self._log(f"WARNING: timed out after {timeout}s waiting for queue drain")
+            return False
+
+        drained = poll_until(_drained, timeout=timeout, interval=self.POLL_INTERVAL)
+        if not drained:
+            self._log(f"WARNING: timed out after {timeout}s waiting for queue drain")
 
     def _wait_for_execution(self, exec_id: str, timeout: int = 300) -> dict:
         """Poll until a specific workflow execution reaches a terminal
         status."""
-        deadline = time.time() + timeout
-        while time.time() < deadline:
+        def _terminal() -> dict | None:
             match = self.shuffle.get_execution(self.workflow_id, exec_id, include_results=False)
             if match and match.get("status", "") not in (
                 "EXECUTING",
@@ -113,9 +120,13 @@ class TestPersistence(E2EBaseTest):
             ):
                 self._log(f"Execution {exec_id} status: {match.get('status')}")
                 return match
-            time.sleep(self.POLL_INTERVAL)
-        self._log(f"WARNING: execution {exec_id} did not finish within {timeout}s")
-        return {}
+            return None
+
+        match = poll_until(_terminal, timeout=timeout, interval=self.POLL_INTERVAL)
+        if match is None:
+            self._log(f"WARNING: execution {exec_id} did not finish within {timeout}s")
+            return {}
+        return match
 
     def _log(self, msg: str):
         ts = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
@@ -157,13 +168,11 @@ class TestPersistence(E2EBaseTest):
         # Wait for the workflow execution to finish and ES indexing
         self._log("STEP 2: Waiting for workflow completion and Elasticsearch indexing")
 
-        deadline = time.time() + 120
-        doc = None
-        while time.time() < deadline:
-            doc = self.es.search_by_alert_id(payload["alert_id"])
-            if doc:
-                break
-            time.sleep(self.POLL_INTERVAL)
+        doc = poll_until(
+            lambda: self.es.search_by_alert_id(payload["alert_id"]),
+            timeout=120,
+            interval=self.POLL_INTERVAL,
+        )
 
         # Verify data is persisted
         self._log("STEP 3: Verifying data persistence")
@@ -220,16 +229,12 @@ class TestPersistence(E2EBaseTest):
         # Wait for the workflow execution to finish and case creation
         self._log("STEP 2: Waiting for workflow completion and TheHive case creation")
 
-        deadline = time.time() + 120
-        matching_cases: list = []
-        cases = []
-        while time.time() < deadline:
+        def _find_cases() -> list:
             cases = self.thehive.search_cases(range_="0-100", sort=["-caseId"])
             assert isinstance(cases, list), "TheHive cases must be a list"
-            matching_cases = [c for c in cases if payload["alert_id"] in c.get("description", "")]
-            if matching_cases:
-                break
-            time.sleep(self.POLL_INTERVAL)
+            return [c for c in cases if payload["alert_id"] in c.get("description", "")]
+
+        matching_cases = poll_until(_find_cases, timeout=120, interval=self.POLL_INTERVAL) or []
 
         # Verify case is persisted
         self._log("STEP 3: Verifying case persistence")
@@ -250,34 +255,37 @@ class TestPersistence(E2EBaseTest):
         """
         self._log("=== TC-22: VOLUME PERSISTENCE TEST STARTED ===")
 
-        # Validate that Docker volumes exist for key services
+        # Validate that Docker volumes exist for key services. The
+        # docker-socket-proxy whitelist denies the VOLUMES verb (a
+        # compromised api must not delete volumes), so persistence is
+        # verified through the allowed CONTAINERS verb: inspecting a
+        # stateful container reveals its named-volume mounts.
         self._log("STEP 1: Validating volume configuration")
-        try:
-            result = subprocess.run(
-                ["docker", "volume", "ls", "--format", "{{.Name}}"],
-                capture_output=True,
-                text=True,
-                timeout=30,
+        import os
+        from urllib.parse import urlsplit
+
+        import requests as _req
+
+        proxy = os.environ.get("DOCKER_HOST", "tcp://docker-socket-proxy:2375")
+        # The docker socket proxy speaks plain HTTP over its TCP listener.
+        proxy = urlsplit(proxy)._replace(scheme="http").geturl()
+        mounts: list[str] = []
+        for container in ("soar_elasticsearch", "soar_thehive", "soar_opensearch"):
+            r = _req.get(f"{proxy}/containers/{container}/json", timeout=15)
+            if r.status_code != 200:
+                continue
+            mounts.extend(
+                m["Name"] for m in r.json().get("Mounts", []) if m.get("Type") == "volume"
             )
-            assert (
-                result.returncode == 0
-            ), f"docker volume ls failed (exit {result.returncode}): {result.stderr}"
-            volumes = result.stdout.strip().split("\n") if result.stdout.strip() else []
-            assert len(volumes) > 0, "No Docker volumes found — volumes must exist for persistence"
+        self._log(f"Found {len(mounts)} named-volume mount(s): {mounts}")
+        assert mounts, "No named-volume mounts found — volumes must exist for persistence"
+        assert any("elastic" in v.lower() or "es" in v.lower() for v in mounts) or any(
+            "thehive" in v.lower() or "hive" in v.lower() for v in mounts
+        ), "No Elasticsearch or TheHive volumes found — data persistence not configured"
 
-            # Check for key service volumes (Elasticsearch, TheHive, Shuffle)
-            self._log(f"Found {len(volumes)} Docker volume(s)")
-
-            # At least some volumes should exist for data persistence
-            assert any("elastic" in v.lower() or "es" in v.lower() for v in volumes) or any(
-                "thehive" in v.lower() or "hive" in v.lower() for v in volumes
-            ), "No Elasticsearch or TheHive volumes found — data persistence not configured"
-
-            self._log("+ Elasticsearch data volume is configured")
-            self._log("+ TheHive data volume is configured")
-            self._log("+ Shuffle data volume is configured")
-        except FileNotFoundError:
-            pytest.fail("docker command not found — cannot verify volume persistence")
+        self._log("+ Elasticsearch data volume is configured")
+        self._log("+ TheHive data volume is configured")
+        self._log("+ Shuffle data volume is configured")
 
         elapsed = (datetime.now(UTC) - self.t0).total_seconds()
         self._log(f"Elapsed: {elapsed:.1f}s")
@@ -443,10 +451,10 @@ class TestPersistence(E2EBaseTest):
         # /api/v1/status) instead of the client's health_check (which
         # uses the same endpoint — the auth layer takes longer to init).
         self._log("STEP 4: Verifying TheHive is healthy (via Docker health)")
-        deadline = time.time() + 600
-        healthy = False
         poll_errors = 0
-        while time.time() < deadline:
+
+        def _thehive_healthy() -> bool:
+            nonlocal poll_errors
             try:
                 r = subprocess.run(
                     ["docker", "inspect", "--format", "{{.State.Health.Status}}", "soar_thehive"],
@@ -455,16 +463,15 @@ class TestPersistence(E2EBaseTest):
                     timeout=10,
                 )
                 status = r.stdout.strip()
-                if status == "healthy":
-                    healthy = True
-                    break
                 self._log(f"  + TheHive Docker health: {status}")
+                return status == "healthy"
             except Exception as e:
                 poll_errors += 1
                 assert poll_errors < 10, f"TheHive health check failed {poll_errors} times: {e}"
                 self._log(f"  + TheHive health check error ({poll_errors}/10): {e}")
-            time.sleep(self.POLL_INTERVAL)
-        assert healthy, "TheHive must be healthy after restart"
+                return False
+
+        self.wait_until(_thehive_healthy, timeout=600, description="TheHive Docker healthy")
 
         # Assert case count is preserved (use >= to allow for cases created
         # by other tests running in parallel)
@@ -516,22 +523,19 @@ class TestPersistence(E2EBaseTest):
 
         # Assert ES is healthy
         self._log("STEP 4: Verifying Elasticsearch is healthy")
-        deadline = time.time() + 120
-        healthy = False
         poll_errors = 0
-        while time.time() < deadline:
+
+        def _es_healthy() -> bool:
+            nonlocal poll_errors
             try:
-                health = self.es.cluster_health()
-                status = health.get("status", "")
-                if status in ("green", "yellow"):
-                    healthy = True
-                    break
+                return self.es.cluster_health().get("status", "") in ("green", "yellow")
             except Exception as e:
                 poll_errors += 1
                 assert poll_errors < 10, f"ES health check failed {poll_errors} times: {e}"
                 self._log(f"  + ES not yet healthy ({poll_errors}/10): {e}")
-            time.sleep(self.POLL_INTERVAL)
-        assert healthy, "Elasticsearch must be healthy after restart"
+                return False
+
+        self.wait_until(_es_healthy, timeout=120, description="Elasticsearch green/yellow")
 
         # Assert doc count is same as before restart
         self._log("STEP 5: Verifying ES doc count is preserved")
@@ -561,6 +565,17 @@ class TestPersistence(E2EBaseTest):
         """
         self._log("=== TC-22-03: DOCKER DOWN/UP TEST STARTED ===")
 
+        # In-container guard: `docker compose down` from inside soar_api
+        # kills the whole stack — including the runner itself. The dedicated
+        # soar_test_runner (mk_test_runner.py) sets E2E_EXTERNAL_RUNNER=1:
+        # it lives outside the compose project, so `down` cannot kill it.
+        if (Path("/.dockerenv").exists() or os.environ.get("DOCKER_HOST")) and not os.environ.get(
+            "E2E_EXTERNAL_RUNNER"
+        ):
+            pytest.skip(
+                "running inside soar_api — compose down would kill the test runner "
+                "(use soar_test_runner with E2E_EXTERNAL_RUNNER=1)"
+            )
         # Check if docker compose is available
         compose_available = False
         for cmd in (["docker", "compose", "version"], ["docker-compose", "version"]):
@@ -582,50 +597,219 @@ class TestPersistence(E2EBaseTest):
         case_count_before = len(cases_before)
         self._log(f"STEP 1: Recorded case count before docker down: {case_count_before}")
 
-        # Docker compose down
+        # Docker compose down — must target the full compose project (same
+        # -f list as Makefile.win COMPOSE_FILES, hardened overlay included).
         self._log("STEP 2: Running docker compose down")
-        compose_file = self.repo_root / "infra" / "docker" / "docker-compose.yml"
-        result = subprocess.run(
-            ["docker", "compose", "-f", str(compose_file), "down"],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            cwd=str(self.repo_root),
-        )
-        assert result.returncode == 0, f"docker compose down failed: {result.stderr}"
-        self._log("+ Docker compose down succeeded")
+        compose_dir = self.repo_root / "infra" / "docker" / "compose"
+        compose_files = [
+            "docker-compose.yml",
+            "docker-compose.core.yml",
+            "docker-compose.misp.yml",
+            "docker-compose.opensearch.yml",
+            "docker-compose.api.yml",
+            "logging/docker-compose.logging.yml",
+            "docker-compose.taxii.yml",
+            "docker-compose.victim.yml",
+            "docker-compose.hardened.yml",
+        ]
+        compose_args = [
+            arg
+            for name in compose_files
+            for arg in ("-f", str(compose_dir / name))
+        ]
+        env_file = self.repo_root / ".env"
+        env_args = ["--env-file", str(env_file)] if env_file.exists() else []
+        # Relative paths inside the compose files (configs.file, bare bind
+        # sources like ../../../scripts/...) resolve against
+        # --project-directory and are handed to the daemon as HOST paths.
+        # This runner sees the repo at /app — a path the host daemon cannot
+        # resolve — so `up` fails on e.g. logging/grafana-kpi-dashboard.yml.
+        # Derive the host-side compose dir from .env's RUNTIME_DIR. The
+        # daemon is Docker Desktop on Windows: it needs either the C:/ form
+        # (only absolute on a Windows client — compose-go on Linux treats it
+        # as relative and prepends the cwd) or the WSL drvfs view
+        # /run/desktop/mnt/host/<drv>/... which is Linux-absolute AND
+        # resolvable inside the docker-desktop VM. Convert C:/x -> that form.
+        project_dir_args: list[str] = []
+        env_unreadable = False
+        try:
+            for line in env_file.read_text().splitlines():
+                if line.startswith("RUNTIME_DIR="):
+                    rt = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    host_root = rt[: -len("/runtime")] if rt.endswith("/runtime") else ""
+                    m = re.match(r"^([A-Za-z]):/(.*)$", host_root)
+                    if m:
+                        host_root = (
+                            f"/run/desktop/mnt/host/{m.group(1).lower()}/{m.group(2)}"
+                        )
+                    if host_root:
+                        project_dir_args = [
+                            "--project-directory",
+                            host_root + "/infra/docker/compose",
+                        ]
+                    break
+        except OSError:
+            env_unreadable = True
+        if env_unreadable:
+            self._log("! .env unreadable — compose paths resolve against default project dir")
+        base_cmd = [
+            "docker", "compose", *project_dir_args, "-p", "soar", *compose_args, *env_args,
+        ]
 
-        # Docker compose up
-        self._log("STEP 3: Running docker compose up -d")
+        # `compose down` removes project networks only when no container is
+        # attached. This runner is attached to soar_net/logging_net/ti_net
+        # and is NOT part of the compose project. The runner MUST stay on
+        # soar_net: its DOCKER_HOST points at docker-socket-proxy, which
+        # lives only on soar_net — detaching it kills every docker CLI call
+        # (down/up/inspect) mid-test. Detach only the auxiliary nets; soar_net
+        # keeps its runner endpoint so `down` exits non-zero on network
+        # removal — tolerated below as long as no project containers remain
+        # (the networks are simply reused by the following `up -d`).
+        self_name = socket.gethostname()
+        nets_r = subprocess.run(
+            [
+                "docker", "inspect", self_name,
+                "--format", "{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}",
+            ],
+            capture_output=True, text=True, timeout=15,
+        )
+        runner_nets = nets_r.stdout.split() if nets_r.returncode == 0 else []
+        detach_nets = [n for n in runner_nets if n != "soar_net"]
+        self._log(f"STEP 2a: Runner networks to detach: {detach_nets} (soar_net kept for docker API)")
+
+        def _runner_nets_now() -> list[str]:
+            r = subprocess.run(
+                [
+                    "docker", "inspect", self_name,
+                    "--format", "{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}",
+                ],
+                capture_output=True, text=True, timeout=15,
+            )
+            return r.stdout.split() if r.returncode == 0 else []
+
+        cli_timeouts = 0
+        for net in detach_nets:
+            # `network disconnect` can exceed a short CLI timeout while the
+            # daemon still removes the endpoint — verify actual state via
+            # inspect and retry instead of trusting the CLI result.
+            for attempt in range(3):
+                try:
+                    subprocess.run(
+                        ["docker", "network", "disconnect", net, self_name],
+                        capture_output=True, text=True, timeout=120,
+                    )
+                except subprocess.TimeoutExpired:
+                    cli_timeouts += 1
+                    self._log(f"  ! disconnect {net} CLI timed out (attempt {attempt + 1})")
+                if net not in _runner_nets_now():
+                    break
+                time.sleep(5)
+            if net in _runner_nets_now():
+                self._log(f"  ! {net} still attached after retries — down may warn")
+        if cli_timeouts:
+            self._log(f"  ! {cli_timeouts} network-disconnect CLI call(s) timed out (state verified via inspect)")
+
+        self._log("STEP 2b: Running docker compose down")
         result = subprocess.run(
-            ["docker", "compose", "-f", str(compose_file), "up", "-d"],
+            [*base_cmd, "down"],
             capture_output=True,
             text=True,
             timeout=300,
             cwd=str(self.repo_root),
         )
-        assert result.returncode == 0, f"docker compose up -d failed: {result.stderr}"
+        if result.returncode != 0:
+            # `down` is not atomic: a container rm can race a restart policy
+            # and leave stragglers. Container removal is asynchronous — poll
+            # the project until empty (bounded) instead of a fixed sleep,
+            # then run the second pass. Still asserted below, not swallowed.
+            self._log(f"down rc={result.returncode}, retrying once: {result.stderr[-400:]}")
+
+            def _no_soar_containers() -> bool:
+                peek = subprocess.run(
+                    ["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=soar"],
+                    capture_output=True, text=True, timeout=30,
+                )
+                return not peek.stdout.split()
+
+            poll_until(_no_soar_containers, timeout=60, interval=5)
+            result = subprocess.run(
+                [*base_cmd, "down"],
+                capture_output=True,
+                text=True,
+                timeout=300,
+                cwd=str(self.repo_root),
+            )
+        leftover_r = subprocess.run(
+            ["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=soar"],
+            capture_output=True, text=True, timeout=30,
+        )
+        leftovers = leftover_r.stdout.split()
+        # rc!=0 is acceptable ONLY when it is the expected network-removal
+        # failure (runner still attached to soar_net) — the containers are
+        # what matter, and `up -d` reuses surviving networks anyway.
+        assert not leftovers, (
+            f"compose containers still present after down: {leftovers} "
+            f"(rc={result.returncode}: {result.stderr[-400:]})"
+        )
+        if result.returncode != 0:
+            self._log(
+                f"+ docker compose down rc={result.returncode} tolerated "
+                f"(network-removal only): {result.stderr.strip()[-200:]}"
+            )
+        self._log("+ Docker compose down succeeded (no project containers remain)")
+
+        # Docker compose up
+        self._log("STEP 3: Running docker compose up -d")
+        result = subprocess.run(
+            [*base_cmd, "up", "-d"],
+            capture_output=True,
+            text=True,
+            timeout=600,
+            cwd=str(self.repo_root),
+        )
+        assert result.returncode == 0, f"docker compose up -d failed: {result.stderr[-2000:]}"
         self._log("+ Docker compose up -d succeeded")
+
+        # Reconnect the runner to the recreated auxiliary networks (soar_net
+        # was never detached — it carried the docker API throughout).
+        for net in detach_nets:
+            for attempt in range(3):
+                try:
+                    cr = subprocess.run(
+                        ["docker", "network", "connect", net, self_name],
+                        capture_output=True, text=True, timeout=120,
+                    )
+                except subprocess.TimeoutExpired:
+                    self._log(f"  ! connect {net} CLI timed out (attempt {attempt + 1})")
+                    cr = None
+                if net in _runner_nets_now():
+                    break
+                if cr is not None and cr.returncode != 0 and attempt == 2:
+                    self._log(f"  ! network connect {net}: {cr.stderr.strip()[:160]}")
+                time.sleep(5)
+            if net not in _runner_nets_now():
+                self._log(f"  ! runner NOT reconnected to {net} — DNS/service checks may fail")
+        self._log(f"+ Runner reconnected to networks: {_runner_nets_now()}")
 
         # Wait 120s for all services to recover
         self._log("STEP 4: Waiting for all services to recover (health poll)")
 
         # Assert all services healthy
         self._log("STEP 5: Verifying all services are healthy")
-        deadline = time.time() + 180
-        all_healthy = False
         poll_errors = 0
-        while time.time() < deadline:
+
+        def _core_healthy() -> bool:
+            nonlocal poll_errors
             try:
                 self.verify_core_services()
-                all_healthy = True
-                break
+                return True
             except Exception as e:
                 poll_errors += 1
                 assert poll_errors < 10, f"Service health check failed {poll_errors} times: {e}"
                 self._log(f"  + Services not yet healthy ({poll_errors}/10): {e}")
-            time.sleep(self.POLL_INTERVAL)
-        assert all_healthy, "All services must be healthy after docker compose up"
+                return False
+
+        self.wait_until(_core_healthy, timeout=180, description="all services healthy after up")
 
         # Assert case count is same as before
         self._log("STEP 6: Verifying case count is preserved")

@@ -544,7 +544,7 @@ class TestLokiIntegration(E2EBaseTest):
         try:
             # Send alert to trigger log ingestion
             webhook_url = self.webhook_url
-            response = self.s.post(webhook_url, json=self.alert_data, timeout=30)
+            response = self.s.post(webhook_url, json=self.signed_webhook_envelope(self.alert_data), timeout=30)
             assert response.status_code == 200, f"Webhook failed: {response.status_code}"
 
             execution_id = response.json().get("execution_id")
@@ -559,9 +559,8 @@ class TestLokiIntegration(E2EBaseTest):
             alert_marker = str(self.alert_data.get("alert_id", ""))
             worker_stream = f'{{container="worker-{execution_id}"}}'
             marker_q = f'{{container=~".+"}} |= "{alert_marker}"'
-            result = []
-            deadline = time.time() + 60
-            while time.time() < deadline and not result:
+
+            def _loki_hit():
                 for q in (worker_stream, marker_q):
                     poll = self.s.get(
                         f"{loki_url}/loki/api/v1/query_range",
@@ -579,11 +578,17 @@ class TestLokiIntegration(E2EBaseTest):
                         timeout=10,
                     )
                     assert poll.status_code == 200, f"Loki poll failed: HTTP {poll.status_code}"
-                    result = poll.json().get("data", {}).get("result", [])
-                    if result:
-                        break
-                if not result:
-                    time.sleep(5)
+                    hit = poll.json().get("data", {}).get("result", [])
+                    if hit:
+                        return hit
+                return None
+
+            result = self.wait_until(
+                _loki_hit,
+                timeout_kind="loki_ingest",
+                interval=5,
+                description=f"Loki entries for worker-{execution_id} or alert_id={alert_marker}",
+            )
             assert result, (
                 f"No Loki log entries for worker-{execution_id} or "
                 f"alert_id={alert_marker} found within 60s of ingestion"
@@ -635,17 +640,15 @@ class TestLokiIntegration(E2EBaseTest):
             # Promtail tags each execution's logs with the container label
             # ``worker-<execution_id>`` — deterministic traceability from
             # webhook response to its ingested stream.
-            response = self.s.post(self.webhook_url, json=self.alert_data, timeout=30)
+            response = self.s.post(self.webhook_url, json=self.signed_webhook_envelope(self.alert_data), timeout=30)
             assert response.status_code == 200, f"Webhook failed: {response.status_code}"
             execution_id = response.json().get("execution_id")
             assert execution_id, "No execution_id returned"
 
             # Worker spawn + Promtail scrape + Loki ingest can take >60s
-            # under load — poll up to 180s. Fallback: the api logs
-            # `alert=<alert_id>` on the containment path.
-            streams = []
-            deadline = time.time() + 180
-            while time.time() < deadline and not streams:
+            # under load — poll up to the loki_ingest_load bound (180s).
+            # Fallback: the api logs `alert=<alert_id>` on the containment path.
+            def _loki_streams():
                 for q in (
                     f'{{container="worker-{execution_id}"}}',
                     f'{{container=~".+"}} |= "{self.alert_data["alert_id"]}"',
@@ -670,12 +673,17 @@ class TestLokiIntegration(E2EBaseTest):
                     ), f"Expected HTTP 200, got {response.status_code}"
                     data = response.json()
                     assert data["status"] == "success", "Query should succeed"
-                    streams = data.get("data", {}).get("result", [])
-                    if streams:
-                        break
-                if not streams:
-                    time.sleep(5)
+                    found = data.get("data", {}).get("result", [])
+                    if found:
+                        return found
+                return None
 
+            streams = self.wait_until(
+                _loki_streams,
+                timeout_kind="loki_ingest_load",
+                interval=self.POLL_INTERVAL,
+                description=f"Loki streams for worker-{execution_id}",
+            )
             assert streams, (
                 f"No Loki stream for worker-{execution_id} or "
                 f"alert_id={self.alert_data['alert_id']} within 180s "

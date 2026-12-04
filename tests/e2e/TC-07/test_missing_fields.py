@@ -46,7 +46,9 @@ class TestMissingFields(E2EBaseTest):
         }
 
         self._log("STEP 1: Sending alert with empty hash and IP")
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=30)
+        r = self.shuffle._webhook_session.post(
+            self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=30
+        )
         # Workflow should still accept the alert even with empty fields —
         # any 5xx means the server crashed on the malformed payload.
         assert r.status_code in range(200, 500), f"Alert caused server error: HTTP {r.status_code}"
@@ -106,8 +108,14 @@ class TestMissingFields(E2EBaseTest):
         assert doc is not None, "ES document not found"
         assert isinstance(doc, dict), "ES document must be a dict"
         self._log("  + Alert indexed in Elasticsearch with empty fields")
-        assert doc.get("hash") == "", "Hash should be empty"
-        assert doc.get("src_ip") == "", "IP should be empty"
+        # The live es_index body drops unresolved/empty vars, so an absent
+        # `hash` key — not "" — is the stored form of an empty hash (same
+        # convention src_ip follows below).
+        assert doc.get("hash") in (None, ""), "Hash should be empty or absent"
+        # ES `ip` fields cannot hold "" — an absent src_ip is the correct
+        # representation of "no valid source IP" (mapper_parsing would
+        # otherwise reject the whole document).
+        assert doc.get("src_ip") in (None, ""), "IP should be empty or absent"
         # Validate that other fields are still preserved
         assert doc.get("alert_id") == payload["alert_id"], "alert_id should be preserved"
         assert doc.get("hostname") == payload["hostname"], "hostname should be preserved"
@@ -162,7 +170,9 @@ class TestMissingFields(E2EBaseTest):
         }
 
         self._log("STEP 1: Sending alert without required field")
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=30)
+        r = self.shuffle._webhook_session.post(
+            self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=30
+        )
         self._log(f"+ Response: HTTP {r.status_code}")
 
         if r.status_code >= 400:
@@ -184,14 +194,19 @@ class TestMissingFields(E2EBaseTest):
             assert (
                 isinstance(exec_id, str) and len(exec_id) > 0
             ), "Expected execution_id for accepted alert"
-            deadline = time.time() + self.WORKFLOW_TIMEOUT
-            ex = None
-            while time.time() < deadline:
-                execs = self.shuffle.get_workflow_executions(self.workflow_id)
-                ex = next((e for e in execs if e.get("execution_id") == exec_id), None)
-                if ex and ex.get("status") not in ("EXECUTING", ""):
-                    break
-                time.sleep(self.POLL_INTERVAL)
+            ex = self.wait_until(
+                lambda: next(
+                    (
+                        e
+                        for e in self.shuffle.get_workflow_executions(self.workflow_id)
+                        if e.get("execution_id") == exec_id
+                        and e.get("status") not in ("EXECUTING", "")
+                    ),
+                    None,
+                ),
+                timeout=self.WORKFLOW_TIMEOUT,
+                description=f"execution {exec_id} to finish",
+            )
             assert ex is not None, f"Execution {exec_id} not found"
             self._log(
                 f"  + Workflow handled missing required field with status: {ex.get('status')}"
@@ -314,7 +329,9 @@ class TestMissingFields(E2EBaseTest):
         }
 
         self._log("STEP 1: Sending invalid alert")
-        r = self.shuffle._webhook_session.post(self.webhook_url, json=payload, timeout=30)
+        r = self.shuffle._webhook_session.post(
+            self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=30
+        )
 
         if r.status_code >= 400:
             error_response = (

@@ -94,7 +94,10 @@ class TestDocsLinkHardening:
         cfg = DUSAURUS_CFG.read_text(encoding="utf-8")
         assert "onBrokenLinks: 'throw'" in cfg
         assert "onBrokenMarkdownLinks: 'throw'" in cfg
-        assert "onBrokenAnchors: 'throw'" in cfg
+        # Anchors stay 'warn' by design: the generated e2e_report.md TOC
+        # anchors depend on which data sources were populated, so an empty
+        # section legitimately drops its heading (see config comment).
+        assert "onBrokenAnchors: 'warn'" in cfg
 
 
 class TestQualitySuiteEfficiency:
@@ -156,16 +159,46 @@ class TestSupportedBaseBranches:
 
 class TestDebtMarkers:
     """Zero-debt invariant: no TODO/FIXME/XXX/HACK comment markers may
-    accumulate in src/. Bare-comment match only — string literals (e.g.
-    the scanner's own pattern list) are not debt."""
+    accumulate anywhere in the tracked code (src/, tests/, apps/, scripts/,
+    infra/). Bare-comment match only — string literals (e.g. the scanner's
+    own pattern list) are not debt."""
 
-    def test_no_debt_comment_markers_in_src(self):
-        marker = re.compile(r"#\s*(TODO|FIXME|XXX|HACK)\b")
-        offenders = [
-            str(f.relative_to(ROOT))
-            for f in SRC.rglob("*.py")
-            if marker.search(f.read_text(encoding="utf-8", errors="replace"))
-        ]
+    _DEBT_DIRS = ("src", "tests", "apps", "scripts", "infra")
+    _DEBT_EXTS = ("*.py", "*.js", "*.sh", "*.yml", "*.yaml", "*.toml")
+    # Paths that legitimately contain the marker strings as data, not debt:
+    # the scanner itself, the validator placeholder list, the workflow
+    # generator templates (which emit markers into generated artifacts),
+    # and this very test file.
+    _DEBT_EXCLUDE = re.compile(
+        r"(validate_credentials\.py|test_residual_hardening\.py"
+        r"|scripts/ci/generate_scripts_manifest\.py)$"
+    )
+
+    def test_no_debt_comment_markers_anywhere(self):
+        import os
+
+        marker = re.compile(r"(?:#|//)\s*(TODO|FIXME|XXX|HACK)\b")
+        exts = {e.lstrip("*") for e in self._DEBT_EXTS}
+        offenders = []
+        for d in self._DEBT_DIRS:
+            base = ROOT / d
+            if not base.exists():
+                continue
+            for dirpath, dirnames, filenames in os.walk(base):
+                dirnames[:] = [
+                    x for x in dirnames
+                    if x not in ("__pycache__", "node_modules", ".git", "build", "dist")
+                ]
+                for fn in filenames:
+                    if not any(fn.endswith(e) for e in exts) or fn.endswith(".min.js"):
+                        continue
+                    f = Path(dirpath) / fn
+                    rel = str(f.relative_to(ROOT)).replace("\\", "/")
+                    if self._DEBT_EXCLUDE.search(rel):
+                        continue
+                    text = f.read_text(encoding="utf-8", errors="replace")
+                    if marker.search(text):
+                        offenders.append(rel)
         assert not offenders, f"debt comment markers introduced: {offenders}"
 
 

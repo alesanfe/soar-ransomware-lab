@@ -12,6 +12,17 @@ from soar_lab.auth.models import Permission, Role, User
 from soar_lab.common.exceptions import AuthError
 
 
+def _fake_jwt(alg: str = "HS256") -> str:
+    """Well-formed unsigned JWT for header-driven verify-path tests."""
+    import base64
+    import json
+
+    def _b64(d):
+        return base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
+
+    return f"{_b64({'alg': alg, 'typ': 'JWT'})}.{_b64({'user': 'testuser'})}.sig"
+
+
 class TestAuthService:
     """Test AuthService."""
 
@@ -92,13 +103,17 @@ class TestAuthService:
         token = service.create_jwt_token("testuser")
 
         assert token == "test-token"
-        mock_token_provider.create_token.assert_called_once_with(
+        mock_token_provider.create_token.assert_called_once()
+        call = mock_token_provider.create_token.call_args
+        assert call.args[:4] == (
             "testuser",
             "test-secret-key-min-32-chars-long",
             60,
             "HS256",
-            extra_claims={"role": "admin"},
         )
+        claims = call.kwargs["extra_claims"]
+        assert claims["role"] == "admin"
+        assert isinstance(claims["jti"], str) and len(claims["jti"]) == 32
 
     def test_create_jwt_token_no_secret(self):
         """Test JWT token creation when secret is not configured."""
@@ -155,11 +170,12 @@ class TestAuthService:
         mock_token_provider.verify_token.return_value = {"user": "testuser", "method": "jwt"}
 
         service = AuthService(mock_config, mock_token_provider)
-        payload = service.verify_jwt_token("test-token")
+        token = _fake_jwt("HS256")
+        payload = service.verify_jwt_token(token)
 
         assert payload == {"user": "testuser", "method": "jwt"}
         mock_token_provider.verify_token.assert_called_once_with(
-            "test-token", "test-secret-key-min-32-chars-long", "HS256"
+            token, "test-secret-key-min-32-chars-long", "HS256"
         )
 
     def test_verify_jwt_token_no_secret(self):
@@ -171,7 +187,7 @@ class TestAuthService:
         service = AuthService(mock_config, mock_token_provider)
 
         with pytest.raises(AuthError, match="Authentication system not properly configured"):
-            service.verify_jwt_token("test-token")
+            service.verify_jwt_token(_fake_jwt("HS256"))
 
     def test_verify_jwt_token_short_secret(self):
         """Test JWT token verification with short secret (non-legacy)"""
@@ -186,7 +202,7 @@ class TestAuthService:
         service = AuthService(mock_config, mock_token_provider)
 
         with pytest.raises(AuthError, match="Authentication system not properly configured"):
-            service.verify_jwt_token("test-token")
+            service.verify_jwt_token(_fake_jwt("HS256"))
 
     def test_get_auth_secret_uses_jwt_secret(self):
         """Test _get_auth_secret uses jwt_secret_key."""

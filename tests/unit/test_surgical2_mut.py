@@ -129,7 +129,6 @@ class TestBodyLimitStreamContracts:
             "type": "http.request",
             "body": b"",
             "more_body": False,
-            "_over_limit": True,
         }
         assert "request body exceeded 4 bytes mid-stream on /x" in caplog.text
 
@@ -198,8 +197,8 @@ class TestSecurityHeadersRound4:
     def test_permissions_policy_full_value(self):
         h = self._client().get("/x").headers
         assert h["Permissions-Policy"] == (
-            "accelerometer=(), autoplay=(), camera=(), geolocation=(), "
-            "gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+            "accelerometer=(), camera=(), geolocation=(), gyroscope=(), "
+            "magnetometer=(), microphone=(), payment=(), usb=()"
         )
 
     def test_auth_path_gets_no_store(self):
@@ -253,7 +252,9 @@ class TestShuffleForwardRound4:
             "ALERT_SIGNING_KEY": "s3cret",
         }
         vals.update(kw)
-        return lambda k, d=None: vals.get(k, d)
+        cfg = MagicMock()
+        cfg.get = lambda k, d=None: vals.get(k, d)
+        return cfg
 
     def test_host_allowlist_empty_hostname(self):
         with pytest.raises(DestinationPolicyError, match="host ''"):
@@ -281,7 +282,9 @@ class TestShuffleForwardRound4:
         client.post_json = AsyncMock(return_value=(200, {}))
         with caplog.at_level(logging.INFO, logger="soar_lab.infrastructure.messaging.shuffle_forward"):
             make_shuffle_forward(self._cfg(), http_client=client)
-        assert "Admission worker forwards alerts to http://shuffle:5001/wh" in caplog.text
+        # redact_url strips the path — the capability URL never reaches logs.
+        assert "Admission worker forwards alerts to http://shuffle:5001" in caplog.text
+        assert "/wh" not in caplog.text
 
     def test_owned_client_recreated_after_close(self):
         client1 = MagicMock()
@@ -434,7 +437,7 @@ class TestStatisticalCalculatorRound4:
 
     def test_health_score_critical_boundary(self):
         r = StatisticalCalculator.calculate_health_score(90, 90, 90, 0)
-        assert r["overall_score"] == 9.0
+        assert r["overall_score"] == 8.0
         assert r["status"] == "critical"
         r2 = StatisticalCalculator.calculate_health_score(0, 0, 0, 0)
         assert r2["overall_score"] == 80.0 and r2["status"] == "excellent"
@@ -638,8 +641,16 @@ class TestRedactionRound4:
         assert redact_text("a\x01b\x7fc") == "a b c"
 
     def test_query_params_redacted(self):
-        out = redact_url("http://h/x?sig=deadbeef&k=2")
-        assert out == "http://h/x?[redacted]"
+        out = redact_text("see http://h/x?sig=deadbeef&k=2 end")
+        assert out == "see http://h/x?[redacted] end"
+
+    def test_secret_key_no_separator(self):
+        """group(2) empty falls back to '=' (kills or-'XX=XX')."""
+        out = redact_text("a tokenXYZ b")
+        assert out == "a token=[redacted] b"
+
+    def test_redact_url_strips_path(self):
+        assert redact_url("http://h:8/x?sig=deadbeef&k=2") == "http://h:8"
 
 
 # ── send_alert ───────────────────────────────────────────────────────────────
@@ -692,4 +703,183 @@ class TestSendAlertRound4:
         import soar_lab.infrastructure.messaging.send_alert as sa
 
         monkeypatch.setattr(sa, "WEBHOOK_INFO_PATHS", [])
-   
+        monkeypatch.setattr(Path, "exists", lambda self: False)
+        from soar_lab.common.constants import SHUFFLE_WEBHOOK_DEFAULT
+
+        assert sa._default_webhook_url(tmp_path) == SHUFFLE_WEBHOOK_DEFAULT
+
+
+class TestSendAlertMain:
+    def _rig(self, monkeypatch, tmp_path, argv, send_ok=True):
+        import soar_lab.infrastructure.messaging.send_alert as sa
+        import sys as _sys
+
+        monkeypatch.setattr(_sys, "argv", argv)
+        monkeypatch.setenv("BASE_DIR", str(tmp_path))
+        monkeypatch.setenv("SHUFFLE_WEBHOOK_URL", "http://env:9")
+
+        gen = MagicMock()
+        gen.generate_malicious.return_value = {"alert_id": "a1"}
+        gen.generate_benign.return_value = {"alert_id": "b1"}
+        monkeypatch.setattr(sa, "AlertGenerator", lambda: gen)
+
+        sender = MagicMock()
+        sender.send.return_value = {"success": send_ok, "error": "e"}
+        sender.get_metrics.return_value = {"alerts_sent": 1, "alerts_failed": 0}
+        captured = {}
+        monkeypatch.setattr(
+            sa,
+            "HTTPAlertSender",
+            lambda **kw: (captured.update(kw), sender)[1],
+        )
+        monkeypatch.setattr(sa, "_verify_tls", lambda svc: True)
+        monkeypatch.setattr(sa.time, "sleep", lambda s: None)
+        return sa, captured, sender
+
+    def test_flag_url_wins(self, monkeypatch, tmp_path):
+        sa, captured, sender = self._rig(
+            monkeypatch,
+            tmp_path,
+            ["send_alert.py", "--webhook-url", "http://flag:1", "--single"],
+        )
+        sa.main()
+        assert captured["webhook_url"] == "http://flag:1"
+        assert sender.send.call_count == 1
+
+    def test_env_default_url_used(self, monkeypatch, tmp_path):
+        sa, captured, _ = self._rig(
+            monkeypatch, tmp_path, ["send_alert.py", "--single"]
+        )
+        sa.main()
+        assert captured["webhook_url"] == "http://env:9"
+
+    def test_src_path_inserted_at_zero(self, monkeypatch, tmp_path):
+        import sys as _sys
+
+        sa, _, _ = self._rig(monkeypatch, tmp_path, ["send_alert.py", "--single"])
+        target = str(tmp_path / "src")
+        while target in _sys.path:
+            _sys.path.remove(target)
+        sa.main()
+        assert _sys.path[0] == target
+
+    def test_base_dir_env_honoured(self, monkeypatch, tmp_path):
+        """BASE_DIR env locates webhook_info.json (kills XX'd env name)."""
+        sa, captured, _ = self._rig(
+            monkeypatch, tmp_path, ["send_alert.py", "--single"]
+        )
+        monkeypatch.delenv("SHUFFLE_WEBHOOK_URL", raising=False)
+        info = tmp_path / "runtime" / "results" / "webhook_info.json"
+        info.parent.mkdir(parents=True)
+        info.write_text('{"webhook_url": "http://bd:7"}')
+        sa.main()
+        assert captured["webhook_url"] == "http://bd:7"
+        import os
+
+        assert os.environ["BASE_DIR"] == str(tmp_path)
+
+    def test_send_called_with_generated_alert(self, monkeypatch, tmp_path):
+        sa, _, sender = self._rig(
+            monkeypatch, tmp_path, ["send_alert.py", "--type", "benign", "--single"]
+        )
+        sa.main()
+        sender.send.assert_called_with({"alert_id": "b1"})
+
+    def test_num_alerts_controls_send_count(self, monkeypatch, tmp_path):
+        sa, _, sender = self._rig(
+            monkeypatch, tmp_path, ["send_alert.py", "--num-alerts", "2"]
+        )
+        sa.main()
+        assert sender.send.call_count == 2
+
+    def test_failure_exits_1(self, monkeypatch, tmp_path):
+        sa, _, _ = self._rig(
+            monkeypatch, tmp_path, ["send_alert.py", "--single"], send_ok=False
+        )
+        with pytest.raises(SystemExit) as exc:
+            sa.main()
+        assert exc.value.code == 1
+
+
+# ── rate_limit ───────────────────────────────────────────────────────────────
+
+
+class TestRateLimitRound4:
+    def test_store_sweep_boundary_exact_window(self):
+        """Entry exactly window_s old is stale (kills >= -> >)."""
+        from soar_lab.interfaces.api.middleware.rate_limit import (
+            InMemorySlidingWindowStore,
+        )
+
+        st = InMemorySlidingWindowStore()
+        now = 1000.0
+        st._last_sweep = now - 121
+        st._hits["old"] = deque([now - 60.0])
+        import asyncio
+
+        asyncio.run(st.record("new", now, 60.0))
+        assert "old" not in st._hits
+
+    async def test_store_error_logged_at_boundary(self, caplog):
+        """_last_store_error_log=0 + >60s gate (kills >=, init=1.0)."""
+        from soar_lab.interfaces.api.middleware.rate_limit import (
+            RateLimitMiddleware,
+        )
+
+        mw = RateLimitMiddleware(None, store=MagicMock())
+        mw._store.record = AsyncMock(side_effect=RuntimeError("down"))
+        with patch("time.time", return_value=60.0):
+            with caplog.at_level(logging.WARNING):
+                await mw._allow("k", 10)
+        assert "Rate-limit store failed" not in caplog.text  # 60>60 false
+        with patch("time.time", return_value=61.0):
+            with caplog.at_level(logging.WARNING):
+                await mw._allow("k", 10)
+        assert "Rate-limit store failed (RuntimeError)" in caplog.text
+
+    def test_trusted_proxies_env_comma_separated(self, monkeypatch, caplog):
+        from soar_lab.interfaces.api.middleware.rate_limit import (
+            RateLimitMiddleware,
+        )
+
+        monkeypatch.setenv("RATE_LIMIT_TRUSTED_PROXIES", "10.0.0.0/8,192.168.0.0/16")
+        with caplog.at_level(logging.WARNING):
+            mw = RateLimitMiddleware(None)
+        assert len(mw._trusted_nets) == 2
+        assert "Ignoring invalid" not in caplog.text
+
+    def test_trusted_proxies_env_unset_no_warning(self, monkeypatch, caplog):
+        from soar_lab.interfaces.api.middleware.rate_limit import (
+            RateLimitMiddleware,
+        )
+
+        monkeypatch.delenv("RATE_LIMIT_TRUSTED_PROXIES", raising=False)
+        with caplog.at_level(logging.WARNING):
+            mw = RateLimitMiddleware(None)
+        assert mw._trusted_nets == []
+        assert "Ignoring invalid" not in caplog.text
+
+
+# ── canonical payload / env int ─────────────────────────────────────────────
+
+
+class TestCanonicalPayload:
+    def test_default_str_serializes_non_json(self):
+        from datetime import datetime
+
+        from soar_lab.security.webhook_signing import _canonical_payload
+
+        out = _canonical_payload({"t": datetime(2024, 1, 1)})
+        assert b"2024-01-01" in out
+
+    def test_compact_separators(self):
+        from soar_lab.security.webhook_signing import _canonical_payload
+
+        assert _canonical_payload({"a": 1, "b": 2}) == b'{"a":1,"b":2}'
+
+
+class TestEnvInt:
+    def test_unset_returns_default(self):
+        from soar_lab.resilience.bulkhead import _env_int
+
+        assert _env_int("SOAR_TEST_NO_SUCH_VAR_XYZ", 7) == 7

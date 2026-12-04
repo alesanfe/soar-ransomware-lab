@@ -41,6 +41,27 @@ def _docs_since(minutes: int) -> list[dict]:
 class TestKpiIsolation(E2EBaseTest):
     tc_id = "TC-KPI-02"
 
+    def _ensure_metrics_docs(self, minutes: int) -> None:
+        """Seed one real workflow execution when the metrics window is empty.
+
+        KPI assertions must always execute — an empty window is seeded with a
+        genuine alert rather than skipped, and a still-empty window after the
+        seed is a pipeline failure, not a reason to skip.
+        """
+        if _docs_since(minutes):
+            return
+        payload = self.build_alert_payload(alert_type="ransomware", severity=3)
+        self.submit_alert_and_wait(payload)
+        docs = self.wait_until(
+            lambda: _docs_since(minutes),
+            timeout=240,
+            interval=10,
+            description="soar-metrics docs after seeded workflow",
+        )
+        assert docs, (
+            "soar-metrics still empty after seeded workflow — metrics pipeline broken"
+        )
+
     def test_run_scoped_query_excludes_ambient_load(self):
         """Run docs (marked by alert_id/trace_id) are a strict subset of the window."""
         payload = self.build_alert_payload(alert_type="ransomware", severity=2)
@@ -72,10 +93,10 @@ class TestKpiIsolation(E2EBaseTest):
 
     def test_formal_numerator_denominator_success_rate(self):
         """success_rate = N(success==true) / N(success field present); den>0 required."""
+        self._ensure_metrics_docs(15)
         docs = _docs_since(15)
         eligible = [d for d in docs if "success" in d]
-        if not eligible:
-            pytest.skip("no docs with success field in window — ambient generator idle")
+        assert eligible, "no docs with success field in window after seed — pipeline broken"
         numerator = sum(1 for d in eligible if d.get("success") is True)
         denominator = len(eligible)
         assert denominator > 0
@@ -97,9 +118,9 @@ class TestKpiIsolation(E2EBaseTest):
         A REAL response decision with mttr<=0 would poison p95/mean, so any
         such doc not matching a known synthetic pattern fails the guard.
         """
-        docs = _docs_since(24 * 60)  # wide window — this is a data-integrity guard
-        if not docs:
-            pytest.skip("soar-metrics empty in last 24h")
+        self._ensure_metrics_docs(24 * 60)  # wide window — data-integrity guard
+        docs = _docs_since(24 * 60)
+        assert docs, "soar-metrics empty in last 24h after seed — pipeline broken"
         negative = [d for d in docs if isinstance(d.get("mttr_seconds"), (int, float))
                     and d["mttr_seconds"] < 0]
         assert not negative, f"negative MTTR regressed: {negative[:3]}"
@@ -117,8 +138,7 @@ class TestKpiIsolation(E2EBaseTest):
 
         positive = [d["mttr_seconds"] for d in docs
                     if isinstance(d.get("mttr_seconds"), (int, float)) and d["mttr_seconds"] > 0]
-        if not positive:
-            pytest.skip("no positive mttr docs in window")
+        assert positive, "no positive mttr docs in window after seed — pipeline broken"
         mean = sum(positive) / len(positive)
         self._log(
             f"mttr: n={len(positive)}/{len(docs)} positive, mean={mean:.1f}s, "

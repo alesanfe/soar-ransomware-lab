@@ -342,7 +342,7 @@ class TestCriticalSeverity(E2EBaseTest):
 
         # TC-06-02: assert case has a priority/flag indication. TheHive severity 3
         # IS the highest priority; the workflow also sets priority tags on creation
-        # (build_case_json adds "priority:critical","urgent" for severity>=3).
+        # (normalize_inputs adds "priority:critical","urgent" for severity>=3).
         tags = last.get("tags", [])
         assert isinstance(tags, list), f"Case tags must be a list, got {type(tags)}"
         priority_tags = [

@@ -24,6 +24,7 @@ import urllib.request
 import pytest
 
 from tests.e2e.base import E2EBaseTest
+from tests.e2e.base.timeouts import poll_until
 
 pytestmark = [
     pytest.mark.e2e,
@@ -34,12 +35,75 @@ pytestmark = [
 API = os.environ.get("E2E_API_URL", "http://api:8000")
 GUARD = "soar_api_egress_guard"
 API_C = "soar_api"
+RUNNER_C = "soar_test_runner"
 FORBIDDEN = "93.184.216.34"  # example.com — public, non-RFC1918
 CANARY_URL = f"http://{FORBIDDEN}/"
 
 
 def _docker(*args: str, timeout: int = 30) -> subprocess.CompletedProcess:
     return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=timeout)
+
+
+_COMPOSE_FILES = [
+    "docker-compose.yml",
+    "docker-compose.core.yml",
+    "docker-compose.misp.yml",
+    "docker-compose.opensearch.yml",
+    "docker-compose.api.yml",
+    "logging/docker-compose.logging.yml",
+    "docker-compose.taxii.yml",
+    "docker-compose.victim.yml",
+    "docker-compose.hardened.yml",
+]
+
+
+def _ensure_runner() -> bool:
+    """soar_test_runner lives outside the compose project and persists across
+    resets; on a truly fresh env the tc20-runner make step has not built it
+    yet — create it now (best effort: the api's proxied docker may refuse)."""
+    if _docker("inspect", RUNNER_C, timeout=15).returncode == 0:
+        return True
+    r = subprocess.run(
+        ["python3", "/app/scripts/debug/mk_test_runner.py"],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    return r.returncode == 0 and _docker("inspect", RUNNER_C, timeout=15).returncode == 0
+
+
+def _compose(*args: str, timeout: int = 120) -> subprocess.CompletedProcess:
+    """Run `docker compose` for a single service so it is recreated as a real
+    compose-managed container — `down` removes it and `up` reconciles it (a
+    hand-built `docker create` clone survives `down` yet trips the TC-22
+    leftover check).
+
+    The api's docker CLI goes through docker-socket-proxy, which 403s the
+    /volumes endpoints compose-go queries before any up/down — so when we are
+    proxied the command is delegated to soar_test_runner (raw socket) via
+    `docker exec`, an endpoint class the proxy does allow."""
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parents[3]
+    fargs = [
+        a
+        for n in _COMPOSE_FILES
+        for a in ("-f", f"infra/docker/compose/{n}")
+    ]
+    base = ["compose", "-p", "soar", *fargs, "--env-file", ".env", *args]
+    if os.environ.get("DOCKER_HOST", "").startswith("unix://"):
+        return subprocess.run(
+            ["docker", *base],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            cwd=str(repo),
+        )
+    if not _ensure_runner():
+        return subprocess.CompletedProcess(base, 1, "", "soar_test_runner unavailable")
+    return _docker(
+        "exec", "-w", str(repo), RUNNER_C, "docker", *base, timeout=timeout
+    )
 
 
 def _api_id() -> str:
@@ -81,51 +145,20 @@ def _reanchor_guard(timeout: int = 120) -> bool:
     api_id = _api_id()
     if not api_id:
         return False
+    # Recreate through compose, not `docker create`: a hand-built sidecar is
+    # not a real compose container (no config-hash), so `compose down` leaves
+    # it behind while the TC-22 leftover check counts it by project label —
+    # and `compose up -d` then collides on the fixed container_name.
+    # `--force-recreate` rebinds network_mode:service:api to the live api id.
     _docker("rm", "-f", GUARD)
-    spec = {
-        "Image": os.environ.get("NETSHOOT_IMAGE", "nicolaka/netshoot:latest"),
-        "Cmd": [
-            "sh", "-c",
-            "iptables -N EGRESS_GUARD 2>/dev/null || true;"
-            "iptables -F EGRESS_GUARD;"
-            "iptables -A EGRESS_GUARD -o lo -j ACCEPT;"
-            "iptables -A EGRESS_GUARD -d 127.0.0.0/8 -j ACCEPT;"
-            "iptables -A EGRESS_GUARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT;"
-            "iptables -A EGRESS_GUARD -d 10.0.0.0/8 -j ACCEPT;"
-            "iptables -A EGRESS_GUARD -d 172.16.0.0/12 -j ACCEPT;"
-            "iptables -A EGRESS_GUARD -d 192.168.0.0/16 -j ACCEPT;"
-            "iptables -A EGRESS_GUARD -d 169.254.0.0/16 -j ACCEPT;"
-            "iptables -A EGRESS_GUARD -j DROP;"
-            "iptables -C OUTPUT -j EGRESS_GUARD 2>/dev/null || iptables -I OUTPUT 1 -j EGRESS_GUARD;"
-            "sleep infinity",
-        ],
-        "HostConfig": {
-            "NetworkMode": f"container:{api_id}",
-            "CapAdd": ["NET_ADMIN"],
-            "ReadonlyRootfs": True,
-        },
-        "Labels": {"soar.egress-guard": "1", "soar.reanchored": "true"},
-    }
-    r = _docker(
-        "create", "--name", GUARD,
-        "--cap-add", "NET_ADMIN",
-        "--read-only",
-        "--network", f"container:{api_id}",
-        os.environ.get("NETSHOOT_IMAGE", "nicolaka/netshoot:latest"),
-        "sh", "-c", spec["Cmd"][-1],
-        timeout=60,
+    r = _compose(
+        "up", "-d", "--force-recreate", "--no-deps", "api-egress-guard",
+        timeout=180,
     )
     if r.returncode != 0:
         return False
-    r = _docker("start", GUARD, timeout=30)
-    if r.returncode != 0:
-        return False
-    deadline = time.time() + 30
-    while time.time() < deadline:
-        if _guard_rules_present():
-            return True
-        time.sleep(2)
-    return _guard_rules_present()
+    _docker("start", GUARD, timeout=30)
+    return bool(poll_until(_guard_rules_present, timeout=30, interval=2))
 
 
 class TestEgressAfterRecreate(E2EBaseTest):
@@ -237,35 +270,41 @@ class TestEgressAfterRecreate(E2EBaseTest):
         """docker restart keeps the same container/netns — rules must persist."""
         self._preflight_guarded()
         api_id_before = _api_id()
+        # Restarting soar_api kills every exec inside it — including this
+        # pytest when the suite runs in-container. Only runnable from the
+        # host / a dedicated runner container.
+        import socket
+
+        if socket.gethostname().startswith(api_id_before[:12]):
+            pytest.skip(
+                "restarting soar_api from inside soar_api kills the test runner — "
+                "requires an external runner (soar_test_runner)"
+            )
         r = _docker("restart", API_C, timeout=180)
         assert r.returncode == 0, f"api restart failed: {r.stderr[:200]}"
         try:
             # Same container ID → same netns → guard attachment still valid.
-            deadline = time.time() + 300
-            healthy = False
-            while time.time() < deadline and not healthy:
+            def _api_healthy() -> bool:
                 try:
-                    healthy = urllib.request.urlopen(f"{API}/health", timeout=5).status == 200
+                    return urllib.request.urlopen(f"{API}/health", timeout=5).status == 200
                 except Exception:
-                    pass
-                if not healthy:
-                    time.sleep(10)
+                    return False
+
+            healthy = poll_until(_api_healthy, timeout=300, interval=10)
             assert healthy, "api never healthy after restart"
             assert _api_id() == api_id_before, "restart changed container ID (unexpected)"
             assert _guard_rules_present(), "egress rules lost across restart"
             # Distinguish "blocked" from "outbound not warm yet": internal
             # egress must work before the forbidden assertion means anything.
-            internal_ok = False
-            deadline = time.time() + 300
-            while time.time() < deadline and not internal_ok:
+            def _internal_egress_ok() -> bool:
                 r = _docker(
                     "exec", API_C, "sh", "-c",
                     "curl -s -o /dev/null -w '%{http_code}' --max-time 8 "
                     "http://network-watcher:8080/health || true",
                 )
-                internal_ok = r.stdout.strip() not in ("", "000")
-                if not internal_ok:
-                    time.sleep(10)
+                return r.stdout.strip() not in ("", "000")
+
+            internal_ok = poll_until(_internal_egress_ok, timeout=300, interval=10)
             assert internal_ok, "internal egress never came back after restart"
             assert not _egress_reachable(), "egress opened across restart"
         finally:

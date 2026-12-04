@@ -108,3 +108,45 @@ class TestHeatmap:
         out = _uc([]).heatmap()
         assert out["techniques"] == {}
         assert out["response_rate_percent"] == 0.0
+
+
+class TestAccumulateResponseKillMutants:
+    """Kill continue->break and +=->= mutants in accumulate_response."""
+
+    def test_non_dict_alert_continues(self):
+        from soar_lab.domain.services.attack_coverage import accumulate_response
+
+        pt, tagged, responded = accumulate_response(
+            [
+                "not-a-dict",
+                {"mitre_techniques": ["T1486"], "status": "forwarded"},
+            ],
+            {"forwarded"},
+        )
+        assert tagged == 1 and responded == 1
+        assert pt["T1486"]["alerts"] == 1
+
+    def test_untagged_alert_continues(self):
+        from soar_lab.domain.services.attack_coverage import accumulate_response
+
+        pt, tagged, _ = accumulate_response(
+            [
+                {"status": "new"},
+                {"mitre_techniques": ["T1490"], "status": "s"},
+            ],
+            set(),
+        )
+        assert tagged == 1 and pt["T1490"]["alerts"] == 1
+
+    def test_multiple_responded_counts_all(self):
+        from soar_lab.domain.services.attack_coverage import accumulate_response
+
+        pt, _, responded = accumulate_response(
+            [
+                {"mitre_techniques": ["T1486"], "status": "forwarded"},
+                {"mitre_techniques": ["T1486"], "status": "forwarded"},
+            ],
+            {"forwarded"},
+        )
+        assert responded == 2
+        assert pt["T1486"]["responded"] == 2

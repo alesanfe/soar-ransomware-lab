@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import pytest
 
-from soar_lab.domain.services import cortex_job_classifier as cj
 from soar_lab.domain.services.cortex_job_classifier import (
     CATEGORY_EXPECTED_EMPTY,
     CATEGORY_INFRA_FAILURE,

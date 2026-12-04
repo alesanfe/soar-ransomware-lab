@@ -481,7 +481,7 @@ class TestDockerProxyImageCoverage:
     def test_hardened_compose_uses_published_tag(self):
         from pathlib import Path
 
-        text = Path("infra/docker/compose/docker-compose.hardened.yml").read_text(encoding="utf-8")
+        text = Path("infra/docker/compose/docker-compose.yml").read_text(encoding="utf-8")
         assert "docker-socket-proxy:0.4.1" not in text
         assert "docker-socket-proxy:v0.4.1" in text
 

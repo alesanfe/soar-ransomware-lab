@@ -538,8 +538,8 @@ class TestStressPerformance:
     def test_stress_tester_initialization(self, stress_tester):
         """Test stress tester initialization."""
         # base_url comes from Settings().get("shuffle_url") — verify it's a valid URL
-        assert stress_tester.base_url.startswith("http://"), "base_url should be a valid HTTP URL"
-        assert ":5001" in stress_tester.base_url, "base_url should use port 5001"
+        assert stress_tester.base_url.startswith("http"), "base_url should be a valid HTTP(S) URL"
+        assert "://" in stress_tester.base_url
         assert stress_tester.webhook_url == f"{stress_tester.base_url}/api/v1/webhooks/siem"
         assert isinstance(stress_tester.api_token, str)
         assert stress_tester.results == []

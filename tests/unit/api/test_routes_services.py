@@ -20,9 +20,19 @@ class _Cfg:
 
 
 def _app(**state) -> FastAPI:
+    from soar_lab.application.use_cases.ioc_cache import IocCacheUseCase
+    from soar_lab.infrastructure.redis_kv_cache import RedisKeyValueCache
+
     app = FastAPI()
     app.state.config_provider = _Cfg()
     app.state.get_current_user = None
+    # HEX-A3: mirror the composition root — a raw redis double implies
+    # the IoC cache use case over the KV adapter.
+    if "ioc_cache" not in state and "redis_client" in state:
+        rc = state["redis_client"]
+        state["ioc_cache"] = IocCacheUseCase(
+            RedisKeyValueCache(rc) if rc is not None else None
+        )
     for k, v in state.items():
         setattr(app.state, k, v)
     register_service_routes(app)
@@ -45,6 +55,7 @@ class TestIocCacheEndpoint:
 
             def set(self, k, v, ex=None):
                 self.calls.append((k, v, ex))
+                return True  # redis-py returns True on SET success
 
         redis = FakeRedis()
         app = _app(redis_client=redis)
@@ -309,7 +320,7 @@ class TestApprovalFlow:
         """An approval for request A must not execute request B."""
         client = TestClient(self._app())
         aid = self._park(client, self._REQ_A)
-        client.post(f"/api/v1/contain/{aid}/approve")
+        client.post(f"/api/v1/contain/{aid}/approve?reason=test+justification")
 
         resp = client.post("/api/v1/contain", json={**self._REQ_B, "approval_id": aid})
         body = resp.json()
@@ -343,10 +354,197 @@ class TestApprovalFlow:
         the analyst-driven execution already."""
         client = TestClient(self._app())
         aid = self._park(client, self._REQ_A)
-        approve = client.post(f"/api/v1/contain/{aid}/approve")
+        approve = client.post(f"/api/v1/contain/{aid}/approve?reason=test+justification")
         assert approve.status_code == 200
 
         resubmit = client.post("/api/v1/contain", json={**self._REQ_A, "approval_id": aid})
         assert (
             resubmit.json()["status"] == "pending_approval"
         ), f"double execution via resubmit after approve: {resubmit.json()}"
+
+
+class TestCacheLockEndpoints:
+    """D28 distributed-lock primitives — SET NX acquire + owner-checked release."""
+
+    class _FakeRedis:
+        """Sync redis double honoring nx/ex and a canned eval result."""
+
+        def __init__(self):
+            self.store = {}
+            self.set_calls = []
+            self.eval_calls = []
+
+        def set(self, k, v, ex=None, nx=False):
+            self.set_calls.append((k, v, ex, nx))
+            if nx and k in self.store:
+                return None
+            self.store[k] = v
+            return True
+
+        def eval(self, script, numkeys, *args):
+            self.eval_calls.append((script, numkeys, args))
+            k, expected = args[0], args[1]
+            if self.store.get(k) == expected:
+                del self.store[k]
+                return 1
+            return 0
+
+    def test_acquire_sets_nx_with_ttl(self):
+        redis = self._FakeRedis()
+        app = _app(redis_client=redis)
+        resp = TestClient(app).post(
+            "/api/v1/cache/lock",
+            json={"key": "soar:lock:case:A-1", "token": "t1", "ttl_seconds": 30},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["acquired"] is True
+        assert body["message"] == "acquired"
+        assert redis.set_calls == [("soar:lock:case:A-1", "t1", 30, True)]
+
+    def test_acquire_held_lock_fails(self):
+        redis = self._FakeRedis()
+        redis.store["soar:lock:case:A-1"] = "other-owner"
+        app = _app(redis_client=redis)
+        resp = TestClient(app).post(
+            "/api/v1/cache/lock",
+            json={"key": "soar:lock:case:A-1", "token": "t2", "ttl_seconds": 30},
+        )
+        body = resp.json()
+        assert body["acquired"] is False
+        assert body["message"] == "held"
+
+    def test_release_owner_token(self):
+        redis = self._FakeRedis()
+        redis.store["soar:lock:case:A-1"] = "t1"
+        app = _app(redis_client=redis)
+        resp = TestClient(app).post(
+            "/api/v1/cache/lock/release",
+            json={"key": "soar:lock:case:A-1", "token": "t1"},
+        )
+        body = resp.json()
+        assert body["acquired"] is True
+        assert body["message"] == "released"
+        assert "soar:lock:case:A-1" not in redis.store
+        assert redis.eval_calls  # compare-and-delete ran through the Lua path
+
+    def test_release_foreign_token_keeps_lock(self):
+        redis = self._FakeRedis()
+        redis.store["soar:lock:case:A-1"] = "t1"
+        app = _app(redis_client=redis)
+        resp = TestClient(app).post(
+            "/api/v1/cache/lock/release",
+            json={"key": "soar:lock:case:A-1", "token": "attacker"},
+        )
+        body = resp.json()
+        assert body["acquired"] is False
+        assert "not owner" in body["message"]
+        assert redis.store["soar:lock:case:A-1"] == "t1"  # untouched
+
+    def test_non_lock_key_rejected(self):
+        redis = self._FakeRedis()
+        app = _app(redis_client=redis)
+        for path in ("/api/v1/cache/lock", "/api/v1/cache/lock/release"):
+            resp = TestClient(app).post(
+                path, json={"key": "ioc:regular", "token": "t"}
+            )
+            assert resp.json()["acquired"] is False
+            assert "soar:lock:" in resp.json()["message"]
+        assert redis.set_calls == [] and redis.eval_calls == []
+
+    def test_no_redis_returns_unavailable(self):
+        app = _app(redis_client=None)
+        resp = TestClient(app).post(
+            "/api/v1/cache/lock",
+            json={"key": "soar:lock:case:A-1", "token": "t1"},
+        )
+        body = resp.json()
+        assert body["acquired"] is False
+        assert "not available" in body["message"]
+
+    def test_redis_error_surfaces_message(self):
+        class FailRedis:
+            def set(self, *a, **k):
+                raise ConnectionError("redis down")
+
+        app = _app(redis_client=FailRedis())
+        resp = TestClient(app).post(
+            "/api/v1/cache/lock",
+            json={"key": "soar:lock:case:A-1", "token": "t1"},
+        )
+        body = resp.json()
+        assert body["acquired"] is False
+        assert "redis down" in body["message"]
+
+
+class TestSecretsEndpoint:
+    """D4: allowlisted runtime secret delivery to workflow nodes."""
+
+    class _Cfg:
+        def __init__(self):
+            self.store = {
+                "THEHIVE_API_KEY": "thk-real",
+                "ELASTIC_USERNAME": "elastic",
+                "ELASTIC_PASSWORD": "espass",
+                "SECRETS_SERVICE_TOKEN": "boot-token",
+                "CACHE_SERVICE_TOKEN": "cache-tok",
+            }
+
+        def get(self, key, default=None):
+            if key == "API_REQUIRE_AUTH":
+                return "false"
+            return self.store.get(key, default)
+
+    def _app(self, file_overrides=None):
+        from soar_lab.application.use_cases.secrets_delivery import GetSecretUseCase
+
+        app = FastAPI()
+        app.state.config_provider = self._Cfg()
+        app.state.get_current_user = None
+        app.state.secrets_delivery = GetSecretUseCase(
+            app.state.config_provider, file_overrides=file_overrides
+        )
+        register_service_routes(app)
+        return app
+
+    def test_allowlisted_secret_returned(self):
+        resp = TestClient(self._app()).get("/api/v1/secrets/thehive_api_key")
+        assert resp.status_code == 200
+        assert resp.json() == {"name": "thehive_api_key", "value": "thk-real"}
+
+    def test_computed_basic_auth(self):
+        import base64
+
+        resp = TestClient(self._app()).get("/api/v1/secrets/elasticsearch_basic")
+        assert resp.status_code == 200
+        val = base64.b64decode(resp.json()["value"]).decode()
+        assert val == "elastic:espass"
+
+    def test_unknown_name_404_same_as_unset(self):
+        client = TestClient(self._app())
+        unknown = client.get("/api/v1/secrets/not_a_secret")
+        unset = client.get("/api/v1/secrets/tenzir_token")  # allowed but unset
+        assert unknown.status_code == 404 == unset.status_code
+        assert unknown.json()["detail"] == unset.json()["detail"]
+
+    def test_no_provider_503(self):
+        app = FastAPI()
+        app.state.config_provider = self._Cfg()
+        app.state.get_current_user = None
+        app.state.secrets_delivery = None
+        register_service_routes(app)
+        assert TestClient(app).get("/api/v1/secrets/thehive_api_key").status_code == 503
+
+    def test_file_override_wins_over_env(self, tmp_path):
+        f = tmp_path / "thehive_api_key.txt"
+        f.write_text("thk-file-fresh\n")
+        app = self._app(file_overrides={"thehive_api_key": str(f)})
+        resp = TestClient(app).get("/api/v1/secrets/thehive_api_key")
+        assert resp.json()["value"] == "thk-file-fresh"
+
+    def test_missing_file_falls_back_to_env(self, tmp_path):
+        app = self._app(
+            file_overrides={"thehive_api_key": str(tmp_path / "nope.txt")}
+        )
+        resp = TestClient(app).get("/api/v1/secrets/thehive_api_key")
+        assert resp.json()["value"] == "thk-real"

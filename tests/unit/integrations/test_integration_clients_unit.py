@@ -135,12 +135,21 @@ class TestCortexClientGetJob:
 
 class TestCortexClientHealthCheck:
     def test_health_check_true(self, requests_mock):
-        requests_mock.get("https://cortex:9443/", json={})
+        # GET / returns HTML (JSON parse fails) — the check must use the
+        # JSON versions endpoint /api/status, never the HTML root page.
+        requests_mock.get("https://cortex:9443/api/status", json={"versions": {}})
         client = CortexClient(base_url="https://cortex:9443", api_key="k")
         assert client.health_check() is True
 
+    def test_health_check_false_on_html_root(self, requests_mock):
+        # Regression: an HTML 200 from the status path would also break JSON
+        # parsing — the check must degrade to False, not crash.
+        requests_mock.get("https://cortex:9443/api/status", text="<html></html>")
+        client = CortexClient(base_url="https://cortex:9443", api_key="k")
+        assert client.health_check() is False
+
     def test_health_check_false_on_exception(self, requests_mock):
-        requests_mock.get("https://cortex:9443/", exc=ConnectionError("refused"))
+        requests_mock.get("https://cortex:9443/api/status", exc=ConnectionError("refused"))
         client = CortexClient(base_url="https://cortex:9443", api_key="k")
         assert client.health_check() is False
 

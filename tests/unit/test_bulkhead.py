@@ -89,6 +89,27 @@ def _raise():
     raise RuntimeError("boom")
 
 
+class TestBulkheadKillMutants:
+    """Deterministic killers: acquire timeout args and error identity."""
+
+    def test_slots_acquire_uses_timeout(self):
+        from unittest.mock import MagicMock
+
+        b = Bulkhead("t", concurrent=1, queued=1, acquire_timeout=0.05)
+        b._slots.acquire = MagicMock(return_value=False)
+        with pytest.raises(BulkheadFullError):
+            b.run(lambda: None)
+        b._slots.acquire.assert_called_once_with(timeout=0.05)
+
+    def test_slot_full_error_carries_name(self):
+        from unittest.mock import MagicMock
+
+        b = Bulkhead("slot-name", concurrent=1, queued=1, acquire_timeout=0.05)
+        b._slots.acquire = MagicMock(return_value=False)
+        with pytest.raises(BulkheadFullError, match="slot-name"):
+            b.run(lambda: None)
+
+
 class TestAsyncBulkhead:
     @pytest.mark.asyncio
     async def test_runs_coroutine(self):
@@ -111,6 +132,32 @@ class TestAsyncBulkhead:
         with pytest.raises(BulkheadFullError):
             await b.run(holder)
         task.cancel()
+
+    @pytest.mark.asyncio
+    async def test_wait_for_receives_acquire_timeout(self, monkeypatch):
+        import asyncio
+
+        calls = []
+        real_wait_for = asyncio.wait_for
+
+        async def spy(aw, timeout=None):
+            calls.append(timeout)
+            return await real_wait_for(aw, timeout)
+
+        monkeypatch.setattr(asyncio, "wait_for", spy)
+        b = AsyncBulkhead("a", concurrent=1, queued=1, acquire_timeout=0.05)
+        assert await b.run(lambda: None) is None
+        assert calls == [0.05, 0.05]
+
+    @pytest.mark.asyncio
+    async def test_async_slot_full_error_carries_name(self):
+        b = AsyncBulkhead("async-name", concurrent=1, queued=1, acquire_timeout=0.01)
+        b._ensure()
+        # Hold the only slot so the second acquire hits the timeout path.
+        await b._slots.acquire()
+        with pytest.raises(BulkheadFullError, match="async-name"):
+            await b.run(lambda: None)
+        b._slots.release()
 
 
 class TestBaseClientBulkhead:

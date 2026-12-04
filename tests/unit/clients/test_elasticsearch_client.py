@@ -261,8 +261,19 @@ class TestElasticsearchClient:
         client.search.assert_called_once_with(
             size=10,
             index="custom-index",
+            query=None,
             sort=[{"@timestamp": {"order": "desc", "unmapped_type": "date"}}],
         )
+
+    def test_get_latest_documents_hours_window(self):
+        """``hours`` must produce a server-side @timestamp range filter."""
+        client = ElasticsearchClient(base_url="http://localhost:9200")
+        client.search = Mock(return_value={"hits": {"hits": []}})
+
+        client.get_latest_documents(hours=6)
+
+        call = client.search.call_args
+        assert call.kwargs["query"] == {"range": {"@timestamp": {"gte": "now-21600s"}}}
 
     def test_search_by_alert_id_found(self):
         """Test searching by alert_id when found."""

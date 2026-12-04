@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 PLAYWRIGHT_AVAILABLE = importlib.util.find_spec("playwright") is not None
@@ -49,57 +50,43 @@ class TestUIScreenshots(E2EBaseTest):
     """Descubrimiento dinámico de UIs + captura + oráculo de render real."""
 
     tc_id = "TC-28"
+    test_type = "visual_regression"
 
     BROWSER_TIMEOUT_MS = 30_000
     SETTLE_MS = 4_000  # SPAs need a few seconds past first paint to mount
 
-    # Every host-published port of the stack. Keys = docker service names.
+    # Every host-published port of the stack, resolved from the .env port
+    # vars (host_urls) — hardcoded ports drift whenever .env changes.
     # UI ports get screenshots + render assertions; API ports get probed
     # and asserted to NOT serve an HTML UI (surface invariant).
-    _PORTS = {
-        "nginx": "http://localhost:80",
-        "api_swagger": "http://localhost:8000",
-        "shuffle_frontend": "http://localhost:8081/login",
-        "misp": "https://localhost:8083",
-        "grafana": "http://localhost:8084/login",
-        "web_management": "http://localhost:8085",
-        "docs_site": "http://localhost:8086/soar-ransomware-lab/",
-        "thehive": "https://localhost:18100",
-        "cortex": "https://localhost:18101",
-        "opensearch_dashboards": "http://localhost:19202",
-    }
-    _API_ONLY_PORTS = {
-        "shuffle_backend": "http://localhost:5001",
-        "elasticsearch": "https://localhost:19200",
-        "opensearch": "https://localhost:19201",
-        "network_watcher": "http://localhost:15130",
-        "tenzir_node": "http://localhost:15160",
-    }
+    _UI_SERVICES = (
+        "nginx", "api_swagger", "shuffle_frontend", "misp", "grafana",
+        "web_management", "docs_site", "thehive", "cortex",
+        "opensearch_dashboards",
+    )
+    _API_ONLY_SERVICES = (
+        "shuffle_backend", "elasticsearch", "opensearch",
+        "network_watcher", "tenzir_node",
+    )
+
+    @property
+    def _PORTS(self):
+        from host_urls import host_url
+        return {s: host_url(s) for s in self._UI_SERVICES}
+
+    @property
+    def _API_ONLY_PORTS(self):
+        from host_urls import host_url
+        return {s: host_url(s) for s in self._API_ONLY_SERVICES}
 
     def _ui_url(self, service: str) -> str:
-        return os.environ.get(f"E2E_UI_{service.upper()}_URL", self._PORTS[service])
-
-    # Client URLs: .env.full carries container hostnames (thehive:9000, …)
-    # which do not resolve from a host-side run — the E2E base would burn
-    # ~30 s per client in DNS retries. Force published localhost ports.
-    _HOST_URL_OVERRIDES = {
-        "SHUFFLE_URL": "http://localhost:5001",
-        "THEHIVE_URL": "https://localhost:18100",
-        "CORTEX_URL": "https://localhost:18101",
-        "MISP_URL": "https://localhost:8083",
-        "ES_URL": "https://localhost:19200",
-        "OPENSEARCH_URL": "https://localhost:19201",
-        "GRAFANA_URL": "http://localhost:8084",
-        "API_URL": "http://localhost:8000",
-        "LOKI_URL": "http://localhost:3100",
-        "NGINX_URL": "http://localhost:80",
-        "WEB_MANAGEMENT_URL": "http://localhost:8085",
-        "DOCS_URL": "http://localhost:8086",
-    }
+        from host_urls import ui_url
+        return ui_url(service)
 
     def load_env(self):
+        from host_urls import client_env_overrides
         env = super().load_env()
-        env.update(self._HOST_URL_OVERRIDES)
+        env.update(client_env_overrides())
         return env
 
     # --- host-side probes: skip in-container preflight entirely ---------
@@ -367,13 +354,17 @@ class TestUIScreenshots(E2EBaseTest):
 
     def _login_form(self, page, user_sel, pass_sel, user, password, submit_sel):
         """Generic form login for Angular/SPA UIs."""
-        page.locator(user_sel).first.fill(user)
+        # First-hit SPA compile can delay the form well past the default
+        # 30 s locator timeout — wait explicitly with a generous budget.
+        user_input = page.locator(user_sel).first
+        user_input.wait_for(state="visible", timeout=90_000)
+        user_input.fill(user)
         page.locator(pass_sel).first.fill(password)
         page.locator(submit_sel).first.click()
         page.wait_for_timeout(self.SETTLE_MS * 2)
 
     def _login_thehive(self, page, url):
-        # TheHive 5 React login: email + password, "Log in" submit.
+        # TheHive 5 React login: email + password, "Let me in" submit.
         self._login_form(
             page,
             "input[type='text'], input[type='email'], input:not([type])",
@@ -381,8 +372,18 @@ class TestUIScreenshots(E2EBaseTest):
             self.env.get("THEHIVE_ADMIN_USER", "admin@thehive.local"),
             self.env.get("THEHIVE_ADMIN_PASSWORD", ""),
             "button[type='submit'], button:has-text('Log in'), "
-            "button:has-text('Sign In'), input[type='submit']",
+            "button:has-text('Sign In'), button:has-text('Let me in'), "
+            "input[type='submit']",
         )
+        # Auth oracle (same rationale as _login_shuffle): probe a protected
+        # route — unauthenticated sessions bounce back to /login.
+        page.goto(url.rstrip("/") + "/cases", timeout=30_000)
+        page.wait_for_load_state("domcontentloaded")
+        # TH5 lazy-loads route chunks — give the client router room to
+        # either render /cases or bounce an anonymous session to /login.
+        page.wait_for_timeout(self.SETTLE_MS * 2)
+        if "/login" in page.url:
+            raise AssertionError(f"thehive login failed — bounced to {page.url}")
 
     def _login_cortex(self, page, url):
         self._login_form(
@@ -391,8 +392,15 @@ class TestUIScreenshots(E2EBaseTest):
             "input[type='password']",
             self.env.get("CORTEX_ADMIN_USER", ""),
             self.env.get("CORTEX_ADMIN_PASSWORD", ""),
-            "button:has-text('Sign In'), input[type='submit']",
+            "button:has-text('Sign In'), button[type='submit'], "
+            "input[type='submit']",
         )
+        # Auth oracle: unauthenticated sessions bounce to #/login.
+        page.goto(url.rstrip("/") + "/index.html#/jobs", timeout=30_000)
+        page.wait_for_load_state("domcontentloaded")
+        page.wait_for_timeout(self.SETTLE_MS * 2)
+        if "/login" in page.url:
+            raise AssertionError(f"cortex login failed — bounced to {page.url}")
 
     def _login_shuffle(self, page, url):
         # Shuffle login form lives in the left card; the topbar also has a
@@ -457,6 +465,9 @@ class TestUIScreenshots(E2EBaseTest):
             "docs": self._ui_url("docs_site").rstrip("/"),
             "osd": self._ui_url("opensearch_dashboards"),
         }
+        # Akka-HTTP frontends (TheHive/Cortex) reject "//" paths with 400 —
+        # normalize every base so base+path always yields a single slash.
+        base = {k: v.rstrip("/") for k, v in base.items()}
 
         # plan entries hold: service, shot_name, path, section_selector-or-None
         plan = [

@@ -14,7 +14,7 @@ from tests.e2e.base import E2EBaseTest
 
 pytestmark = [pytest.mark.e2e, pytest.mark.integration]
 
-TAXII = "http://taxii:5000"
+TAXII = "https://taxii:5000"
 ROOT = f"{TAXII}/soarlab"
 COLLECTION = "52892447-4d7e-4f70-94d0-6b2b7e8b4d0d"
 STIX_CT = "application/taxii+json;version=2.1"
@@ -55,11 +55,11 @@ class TestTAXIIPagination(E2EBaseTest):
             "valid_from": "2026-01-01T00:00:00Z",
         }
         return requests.post(self.url, json={"objects": [indicator]},
-                             headers=self.h_post, auth=self.auth, timeout=15)
+                             headers=self.h_post, auth=self.auth, timeout=15, verify="/app/certs/ca.crt")
 
     def _get(self, **params) -> requests.Response:
         return requests.get(self.url, params=params, headers=self.h_json,
-                            auth=self.auth, timeout=20)
+                            auth=self.auth, timeout=20, verify="/app/certs/ca.crt")
 
     def test_pagination_limit_and_next(self):
         """Pull with a small limit: the server must return a bounded page

@@ -98,9 +98,9 @@ class TestCompliance(E2EBaseTest):
                 mitigation_actions_found += 1
 
         # Also validate mitigation tasks are reflected in TheHive
-        cases = self.thehive.search_cases()
-        new_cases = len(cases) - self.cases_before
-        assert new_cases > 0, "No new TheHive case created"
+        # NOTE: a len(cases)-len(cases_before) diff saturates once the case
+        # count exceeds the 1000-case page cap — match the alert_id instead.
+        cases = self.thehive.search_cases(sort=["-createdAt"], range_="0-200")
         matching = [
             c
             for c in sorted(cases, key=lambda c: c.get("caseId", 0), reverse=True)

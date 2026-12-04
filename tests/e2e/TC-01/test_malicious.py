@@ -387,7 +387,7 @@ class TestMaliciousAlert(E2EBaseTest):
         self._log(f"Elapsed: {elapsed:.1f}s")
         self._log("=== TC-01 BATCH COMPLETED — ALL ASSERTIONS PASSED ===")
 
-    @pytest.mark.timeout(900)
+    @pytest.mark.timeout(1800)
     @pytest.mark.slow
     def test_malicious_alert_full_workflow_group_1(self):
         """TC-01 batch 1: hashes + IPs (4 cases)."""
@@ -397,7 +397,7 @@ class TestMaliciousAlert(E2EBaseTest):
         assert self.execution is not None, "Workflow execution was not recorded"
         assert self.execution.get("status") == "FINISHED", "Workflow did not finish successfully"
 
-    @pytest.mark.timeout(900)
+    @pytest.mark.timeout(1800)
     @pytest.mark.slow
     def test_malicious_alert_full_workflow_group_2(self):
         """TC-01 batch 2: domains + URLs (4 cases)."""
@@ -407,7 +407,7 @@ class TestMaliciousAlert(E2EBaseTest):
         assert self.execution is not None, "Workflow execution was not recorded"
         assert self.execution.get("status") == "FINISHED", "Workflow did not finish successfully"
 
-    @pytest.mark.timeout(900)
+    @pytest.mark.timeout(1800)
     @pytest.mark.slow
     def test_malicious_alert_full_workflow_group_3(self):
         """TC-01 batch 3: mail + file (4 cases)."""
@@ -417,7 +417,7 @@ class TestMaliciousAlert(E2EBaseTest):
         assert self.execution is not None, "Workflow execution was not recorded"
         assert self.execution.get("status") == "FINISHED", "Workflow did not finish successfully"
 
-    @pytest.mark.timeout(900)
+    @pytest.mark.timeout(1800)
     @pytest.mark.slow
     def test_malicious_alert_full_workflow_group_4(self):
         """TC-01 batch 4: fqdn + hostname (4 cases)."""

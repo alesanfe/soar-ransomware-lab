@@ -56,7 +56,7 @@ _WEBHOOK_INFO_PATHS = [
     REPO_ROOT / "reports" / "validation" / "results" / "webhook_info.json",
 ]
 
-from soar_lab.security.tls_config import ca_verify
+from soar_lab.security.tls_config import ca_verify  # noqa: F401
 
 
 class LabDatastoreAuth:
@@ -181,6 +181,21 @@ class ConfigMixin:
                     v = v.strip()
                     if k not in result:
                         result[k] = v
+
+        # THEHIVE_API_KEY rotates mid-campaign: init_thehive (run by TC-40
+        # idempotency tests and recovery drills) renews the key inside the
+        # container where no .env is writable, so it persists the fresh value
+        # to the host-mounted marker file. The host-side sync_thehive_key.py
+        # job propagates it to .env.full between runs — but suites launching
+        # after a rotation and before that sync must prefer the marker, which
+        # is always the newest authoritative value.
+        key_marker = Path("/app/runtime/results/thehive_api_key.txt")
+        if not key_marker.exists():
+            key_marker = REPO_ROOT / "runtime" / "results" / "thehive_api_key.txt"
+        if key_marker.exists():
+            marker_key = key_marker.read_text(encoding="utf-8").strip()
+            if len(marker_key) > 10:
+                result["THEHIVE_API_KEY"] = marker_key
         return result
 
     def resolve_paths(self) -> None:

@@ -221,7 +221,7 @@ class TestStartupValidation:
     def test_missing_integrations_logged(self, caplog):
         import logging
 
-        from soar_lab.interfaces.api.composition import CompositionRoot
+        from soar_lab.bootstrap.composition import CompositionRoot
 
         root = CompositionRoot.__new__(CompositionRoot)
         provider = Mock()
@@ -237,7 +237,7 @@ class TestStartupValidation:
     def test_fully_configured_no_warning(self, caplog):
         import logging
 
-        from soar_lab.interfaces.api.composition import CompositionRoot
+        from soar_lab.bootstrap.composition import CompositionRoot
 
         root = CompositionRoot.__new__(CompositionRoot)
         provider = Mock()

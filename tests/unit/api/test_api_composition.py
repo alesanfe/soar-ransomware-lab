@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from soar_lab.interfaces.api.composition import CompositionRoot, create_app
+from soar_lab.bootstrap.composition import CompositionRoot, create_app
 
 
 class TestCompositionRoot:
@@ -13,10 +13,10 @@ class TestCompositionRoot:
     def test_composition_root_init_missing_base_dir(self):
         """Test CompositionRoot raises ValueError when base_dir is not
         provided."""
-        with patch("soar_lab.interfaces.api.composition.create_settings") as mock_settings:
+        with patch("soar_lab.bootstrap.composition.create_settings") as mock_settings:
             mock_settings.return_value = {}
             with patch(
-                "soar_lab.interfaces.api.composition.InfrastructureConfigProvider"
+                "soar_lab.bootstrap.composition.InfrastructureConfigProvider"
             ) as mock_config_provider:
                 mock_config = Mock()
                 mock_config.get.return_value = None  # base_dir is None
@@ -31,7 +31,7 @@ class TestCreateApp:
 
     def test_create_app_returns_fastapi(self):
         """Test create_app returns FastAPI instance."""
-        with patch("soar_lab.interfaces.api.composition.CompositionRoot") as mock_composition_root:
+        with patch("soar_lab.bootstrap.composition.CompositionRoot") as mock_composition_root:
             mock_composition = Mock()
             mock_app = Mock()
             mock_composition.create_fastapi_app.return_value = mock_app
@@ -48,7 +48,7 @@ def _mock_root_deps(monkeypatch, cfg_map=None):
     """Patch every collaborator CompositionRoot wires, with a fake config."""
     from unittest.mock import MagicMock
 
-    import soar_lab.interfaces.api.composition as comp
+    import soar_lab.bootstrap.composition as comp
 
     cfg = MagicMock()
     cfg.get.side_effect = lambda k, d=None: (cfg_map or {}).get(k, d)

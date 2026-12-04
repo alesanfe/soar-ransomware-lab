@@ -115,6 +115,12 @@ class TestStreamingAccounting:
         # responds; the over-limit hit is logged for the next request.
         assert resp.status_code == 200
         assert "exceeded 1000 bytes mid-stream" in caplog.text
+        # Exact message — substring assertions alone let XX-flip mutants
+        # survive because the text remains nested inside the wrapper.
+        assert any(
+            r.getMessage() == "request body exceeded 1000 bytes mid-stream on /api/v1/alerts"
+            for r in caplog.records
+        )
 
     def test_chunked_under_limit_ok(self):
         chunks = (b"x" * 10 for _ in range(3))

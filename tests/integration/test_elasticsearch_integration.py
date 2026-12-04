@@ -4,6 +4,7 @@ SOAR Ransomware Lab - Elasticsearch Integration Tests
 Complete integration tests for Elasticsearch
 """
 
+import os
 from datetime import UTC, datetime
 
 import pytest
@@ -21,7 +22,9 @@ class TestElasticsearchIntegration:
     def es_client(self):
         """Create Elasticsearch client for testing."""
         return ElasticsearchClient(
-            hosts=["https://localhost:19200"], username="elastic", password=None
+            base_url=os.environ.get("ES_URL", "https://localhost:19200"),
+            username=os.environ.get("ELASTIC_USERNAME", "elastic"),
+            password=os.environ.get("ELASTIC_PASSWORD"),
         )
 
     def test_connection_and_authentication(self, es_client):

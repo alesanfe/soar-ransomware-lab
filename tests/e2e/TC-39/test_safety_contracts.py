@@ -9,8 +9,7 @@ Small, fast checks that pin regressions we already hit for real:
   - a corrupted backup is rejected BEFORE any file is touched
 """
 
-import hashlib
-import os
+import contextlib
 import tarfile
 import tempfile
 import time
@@ -43,8 +42,46 @@ class TestSafetyContracts(E2EBaseTest):
                 json={"query": {"prefix": {"alert_id": "TC39-"}}},
                 timeout=30,
             )
-        except Exception:
+        except requests.RequestException:
             pass
+
+    def _delete_metrics_prefix(self, prefix: str) -> None:
+        es_url = self.get_service_url("es")
+        # Best-effort teardown cleanup — a metrics-delete failure must
+        # never fail the test that already ran.
+        with contextlib.suppress(requests.RequestException):
+            self.s.post(
+                f"{es_url}/soar-metrics/_delete_by_query?refresh=true",
+                json={"query": {"prefix": {"alert_id": prefix}}},
+                timeout=30,
+            )
+
+    def _wait_and_delete_skew_metrics(self, expected: int, timeout: float = 300.0) -> None:
+        """Skew alerts are fire-and-forget — their metrics docs index
+        asynchronously *after* this test returns, escaping teardown_method.
+        Wait (bounded) for them, then delete so degenerate mttr values
+        (clamped 0 / ~86k) never pollute the recent-docs window sampled
+        by TC-KPI-01."""
+        es_url = self.get_service_url("es")
+
+        def _skew_count() -> int:
+            r = self.s.post(
+                f"{es_url}/soar-metrics/_count",
+                json={"query": {"prefix": {"alert_id": "TC39-SKEW-"}}},
+                timeout=15,
+            )
+            return r.json().get("count", 0) if r.status_code == 200 else 0
+
+        # Best-effort bounded wait — the delete below runs regardless of
+        # whether the count query or the deadline fails.
+        with contextlib.suppress(Exception):
+            self.wait_until(
+                lambda: _skew_count() >= expected,
+                timeout=timeout,
+                interval=10,
+                description="TC39-SKEW metrics docs",
+            )
+        self._delete_metrics_prefix("TC39-SKEW-")
 
     # ── TC-39-01: clock skew ──────────────────────────────────────────────
 
@@ -60,13 +97,14 @@ class TestSafetyContracts(E2EBaseTest):
             payload["alert_id"] = f"TC39-SKEW-{label}-{int(time.time())}"
             payload["detection_time"] = dt.isoformat()
             t0 = time.time()
-            r = requests.post(self.webhook_url, json=payload, timeout=60)
+            r = requests.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=60)
             elapsed = time.time() - t0
             self._log(f"{label} skew: HTTP {r.status_code} in {elapsed:.1f}s")
             assert elapsed < 60, f"{label} skew hung the webhook"
             assert r.status_code < 500, (
                 f"{label} skew caused 5xx: {r.status_code} {r.text[:200]}"
             )
+        self._wait_and_delete_skew_metrics(expected=2)
 
     # ── TC-39-02: secret canary in logs ───────────────────────────────────
 

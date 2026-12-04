@@ -153,7 +153,7 @@ class TestObservabilityOutages(E2EBaseTest):
             payload["alert_id"] = f"TC36-OS-{int(time.time())}"
             t0 = time.time()
             try:
-                r = requests.post(self.webhook_url, json=payload, timeout=45)
+                r = requests.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=45)
                 self._log(f"webhook during OS outage: HTTP {r.status_code}")
             except requests.RequestException as e:
                 self._log(f"webhook during OS outage: bounded connection error: {e}")
@@ -212,7 +212,7 @@ class TestObservabilityOutages(E2EBaseTest):
             payload["alert_id"] = f"TC36-ES-{int(time.time())}"
             t0 = time.time()
             try:
-                r = requests.post(self.webhook_url, json=payload, timeout=60)
+                r = requests.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=60)
                 self._log(f"webhook during ES outage: HTTP {r.status_code}")
             except requests.RequestException as e:
                 self._log(f"webhook during ES outage: bounded error: {e}")
@@ -260,7 +260,7 @@ class TestObservabilityOutages(E2EBaseTest):
             t0 = time.time()
             status = None
             try:
-                r = requests.post(self.webhook_url, json=payload, timeout=60)
+                r = requests.post(self.webhook_url, json=self.signed_webhook_envelope(payload), timeout=60)
                 status = r.status_code
                 self._log(f"webhook during Redis outage: HTTP {status}")
             except requests.RequestException as e:

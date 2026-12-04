@@ -55,9 +55,14 @@ class TestOfflineSamples:
         """Every hash entry and every downloadable sample pins a valid
         lowercase SHA-256 — the manifest IS the integrity contract."""
         data = _load()
+        # Inner-archive members (hash-pinned IoCs extracted from the .rar
+        # samples) are never decompressed by contract, so their byte size is
+        # unknowable — only directly fetchable entries must pin a size.
+        downloadable_names = {s["name"].replace(" ", "_") for s in data["downloadable_samples"]}
         for h in data["hashes_sha256"]:
             assert HEX64.match(h["hash"]), f"bad sha256 for {h['name']}: {h['hash']!r}"
-            assert isinstance(h.get("size_bytes"), int) and h["size_bytes"] > 0
+            if h["name"] in downloadable_names:
+                assert isinstance(h.get("size_bytes"), int) and h["size_bytes"] > 0
         for s in data["downloadable_samples"]:
             assert HEX64.match(s["sha256"]), f"bad sha256 for {s['name']!r}"
             assert s["size_bytes"] > 0

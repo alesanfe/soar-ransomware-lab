@@ -59,23 +59,29 @@ class ShuffleMixin:
 
         Tests that bypass :meth:`submit_alert` and post to the webhook through
         the raw session otherwise produce an incomplete evidence bundle.
+        The hook is applied per-thread by ``ShuffleClient._webhook_session``
+        so concurrent webhook posts keep the recording wrapper.
         """
-        session = getattr(self.shuffle, "_webhook_session", None)
-        if session is None:
+        shuffle = getattr(self, "shuffle", None)
+        if shuffle is None or not hasattr(shuffle, "_webhook_local"):
             return
-        original_post = session.post
 
-        def _recorded_post(url: Any, *args: Any, **kwargs: Any) -> Any:
-            if "/api/v1/hooks/" in str(url):
-                try:
-                    payload = kwargs.get("json", args[0] if args else None)
-                    if payload is not None:
-                        self.write_evidence("payload.json", payload)
-                except Exception:
-                    pass
-            return original_post(url, *args, **kwargs)
+        def _wrap(session: Any) -> None:
+            original_post = session.post
 
-        session.post = _recorded_post
+            def _recorded_post(url: Any, *args: Any, **kwargs: Any) -> Any:
+                if "/api/v1/hooks/" in str(url):
+                    try:
+                        payload = kwargs.get("json", args[0] if args else None)
+                        if payload is not None:
+                            self.write_evidence("payload.json", payload)
+                    except Exception:
+                        pass
+                return original_post(url, *args, **kwargs)
+
+            session.post = _recorded_post
+
+        shuffle._webhook_post_hook = _wrap
 
     def build_alert_payload(
         self,
@@ -113,6 +119,51 @@ class ShuffleMixin:
         payload.update(extra)
         return payload
 
+    def signed_webhook_envelope(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Wrap a raw alert in the CONTRACT-003 envelope + HMAC-002 signature.
+
+        Mirrors ``infrastructure.messaging.shuffle_forward.forward``: the
+        alert fields stay top-level (``$exec.*`` still resolves) and the
+        ``security`` block travels inside the body because Shuffle hooks
+        do not forward HTTP headers to the workflow. Since D16 removed
+        the workflow's unsigned mode, every webhook post that expects the
+        workflow to run MUST go through this envelope — unsigned bodies
+        are rejected at ``normalize_inputs``.
+        """
+        from soar_lab.security.webhook_signing import sign_envelope
+
+        env = getattr(self, "env", None) or {}
+        key = env.get("ALERT_SIGNING_KEY", "")
+        if not key:
+            return payload  # unsigned — normalize_inputs rejects (fail-closed)
+        envelope: dict[str, Any] = {
+            "schema_version": "1.0",
+            "event_id": str(payload.get("alert_id") or uuid.uuid4()),
+            "delivery_id": uuid.uuid4().hex,
+            "attempt": int(payload.get("attempt") or 1),
+            "idempotency_key": payload.get("idempotency_key") or payload.get("alert_id"),
+        }
+        envelope.update(payload)
+        return sign_envelope(
+            envelope,
+            key,
+            key_id=env.get("ALERT_SIGNING_KEY_ID") or "api-forward-1",
+        )
+
+    def post_signed_webhook(self, payload: dict[str, Any], **kwargs: Any) -> Any:
+        """POST a signed envelope to the Shuffle webhook.
+
+        Shared entry point for test code that talks to the hook directly
+        (``requests.post(self.webhook_url, json=payload)`` would arrive
+        unsigned). Extra ``kwargs`` (``timeout``, ``headers``...) pass
+        through to the underlying ``session.post``.
+        """
+        session = getattr(self.shuffle, "_webhook_session", None) or requests
+        kwargs.setdefault("verify", getattr(self.s, "verify", True))
+        return session.post(
+            self.webhook_url, json=self.signed_webhook_envelope(payload), **kwargs
+        )
+
     def submit_alert(self, payload: dict[str, Any]) -> str | None:
         """Submit an alert to the Shuffle webhook and return the execution ID.
 
@@ -139,12 +190,13 @@ class ShuffleMixin:
         # Use the Shuffle client's webhook session if available (it has the
         # correct SSL/timeout configuration), otherwise fall back to requests.
         session = getattr(self.shuffle, "_webhook_session", None) or requests
+        body = self.signed_webhook_envelope(payload)
 
         for attempt in range(5):
             try:
                 r = session.post(
                     self.webhook_url,
-                    json=payload,
+                    json=body,
                     headers=headers,
                     timeout=20,
                     verify=self.s.verify,
@@ -335,38 +387,52 @@ class CortexMixin:
         Records the assertion and returns the job if successful.
         """
         t0 = time.time()
-        try:
-            analyzers = self.cortex.list_analyzers_by_type(data_type)
-            if not analyzers:
-                self.record_assertion(
-                    "cortex_jobs_created",
-                    False,
-                    time.time() - t0,
-                    {"error": f"No analyzers for type={data_type}"},
-                )
-                return None
+        last_error: str | None = None
+        job: dict[str, Any] | None = None
+        analyzer_id = ""
+        # Cortex runs analyzers as DinD containers — under campaign load a
+        # single /run call can exceed the client read timeout while the job
+        # itself is fine. One retry separates a cold analyzer pool from a
+        # genuinely broken integration.
+        for attempt in range(2):
+            try:
+                analyzers = self.cortex.list_analyzers_by_type(data_type)
+                if not analyzers:
+                    self.record_assertion(
+                        "cortex_jobs_created",
+                        False,
+                        time.time() - t0,
+                        {"error": f"No analyzers for type={data_type}"},
+                    )
+                    return None
 
-            analyzer_id = analyzers[0]["_id"]
-            job = self.cortex.run_analyzer(analyzer_id, data_type, data)
-            job_id = job.get("id", "N/A")
-            self._log(f"  + Cortex job created: {job_id}")
-            self.register_resource("cortex_jobs", job_id)
-            self.record_assertion(
-                "cortex_jobs_created",
-                True,
-                time.time() - t0,
-                {"job_id": job_id, "analyzer": analyzer_id},
-            )
-            return job
-        except Exception as e:
-            self._log(f"  + Cortex analyzer failed: {e}")
+                analyzer_id = analyzers[0]["_id"]
+                job = self.cortex.run_analyzer(analyzer_id, data_type, data)
+                break
+            except Exception as e:
+                last_error = str(e)
+                if attempt == 0:
+                    self._log(f"  + Cortex analyzer failed (retrying): {e}")
+                    time.sleep(5)
+        if job is None:
+            self._log(f"  + Cortex analyzer failed: {last_error}")
             self.record_assertion(
                 "cortex_jobs_created",
                 False,
                 time.time() - t0,
-                {"error": str(e)},
+                {"error": last_error},
             )
             return None
+        job_id = job.get("id", "N/A")
+        self._log(f"  + Cortex job created: {job_id}")
+        self.register_resource("cortex_jobs", job_id)
+        self.record_assertion(
+            "cortex_jobs_created",
+            True,
+            time.time() - t0,
+            {"job_id": job_id, "analyzer": analyzer_id},
+        )
+        return job
 
 
 class MispMixin:

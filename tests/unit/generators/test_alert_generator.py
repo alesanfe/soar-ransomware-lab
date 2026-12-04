@@ -75,6 +75,7 @@ class TestAlertGeneratorMutationHardening:
         import soar_lab.domain.alert_generator as m
 
         monkeypatch.setattr(m.random, "choice", lambda seq: seq[0])
+        monkeypatch.setattr(m.random, "random", lambda: 1.0)  # 1.0 >= 0.30 → no url
         g = AlertGenerator()
         a = g.generate_malicious()
         assert set(a) == {
@@ -86,7 +87,9 @@ class TestAlertGeneratorMutationHardening:
             "timestamp",
             "event_type",
             "alert_type",
+            "domain",
         }
+        assert a["domain"].endswith(".bad.example")
         assert a["alert_type"] == "ransomware"
         assert a["event_type"] == "ransomware_detection"
         assert a["severity"] == 2  # seq[0] of [2,3]
@@ -145,3 +148,24 @@ class TestAlertGeneratorMutationHardening:
         monkeypatch.setattr(ag.random, "randrange", lambda n: 10_000)
         g = AlertGenerator()
         assert g._seq_offset == 0  # 10_000 % 10_000; `% 10001` mutant yields 10_000
+
+    def test_url_gate_boundary_exactly_030(self, monkeypatch):
+        """``random() < 0.30`` — a ``<=`` mutant opens the gate at the
+        exact boundary value."""
+        import soar_lab.domain.alert_generator as m
+
+        monkeypatch.setattr(m.random, "choice", lambda seq: seq[0])
+        monkeypatch.setattr(m.random, "random", lambda: 0.30)
+        g = AlertGenerator()
+        assert "url" not in g.generate_malicious()
+
+    def test_url_field_exact_when_gate_opens(self, monkeypatch):
+        """The URL must land under the literal ``url`` key with the
+        ``c2-<counter>.bad.example/payload.exe`` shape."""
+        import soar_lab.domain.alert_generator as m
+
+        monkeypatch.setattr(m.random, "choice", lambda seq: seq[0])
+        monkeypatch.setattr(m.random, "random", lambda: 0.0)
+        g = AlertGenerator(seq_offset=0)
+        a = g.generate_malicious()
+        assert a["url"] == "http://c2-0001.bad.example/payload.exe"

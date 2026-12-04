@@ -33,6 +33,19 @@ class TestLatencies:
         alerts = [{"alert_id": "X", "timestamp": "2025-01-01T00:00:00", "experiment_tag": "v"}]
         assert _uc(alerts=alerts, cases=[]).latencies_by_variant() == {}
 
+    def test_earliest_case_wins_when_unordered(self):
+        """An alert linked to several cases must take the EARLIEST case
+        timestamp — first-seen ordering would inflate latency."""
+        alerts = [
+            {"alert_id": "A1", "timestamp": "2025-01-01T00:00:00", "experiment_tag": "v"}
+        ]
+        cases = [
+            {"alert_id": "A1", "timestamp": "2025-01-01T00:05:00"},  # later, listed first
+            {"alert_id": "A1", "timestamp": "2025-01-01T00:01:00"},  # earliest
+        ]
+        groups = _uc(alerts=alerts, cases=cases).latencies_by_variant()
+        assert groups["v"] == [60.0]
+
 
 class TestCompare:
     def test_delta_and_variants(self):

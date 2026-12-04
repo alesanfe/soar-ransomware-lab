@@ -99,6 +99,25 @@ class TestForward:
         assert store.records["adm-1"]["status"] == "forwarded"
         assert store.records["adm-1"]["downstream_execution_id"] == "wx-1"
 
+    async def test_forwarded_alert_carries_admission_id(self):
+        """CONTRACT-004 regression: the workflow callback needs
+        ``admission_id`` inside the forwarded alert body — the queue event
+        carries it outside ``alert``. Missing stamp left every admission
+        stuck at ``forwarded`` (callbacks fired with a null id)."""
+        captured = {}
+
+        async def forward(alert):
+            captured.update(alert)
+            return {"ok": True, "exec_id": "wx-2"}
+
+        queue, store = FakeQueue(), FakeStore()
+        queue.entries = [("e-1", _admission(7))]
+        worker = AdmissionWorker(queue, store, forward=forward)
+        await worker.run_once()
+        assert captured["admission_id"] == "adm-7"
+        assert captured["attempt"] == 1
+        assert captured["delivery_id"] == "adm-7:1"
+
     async def test_failure_increments_attempts_and_requeues(self):
         queue, store = FakeQueue(), FakeStore()
         queue.entries = [("e-1", _admission(1))]

@@ -2,7 +2,7 @@
 """M-016/018/019 — node timing integrity: duplicate labels accumulated,
 corrupt clocks rejected and counted (never silently merged)."""
 
-from soar_lab.application.use_cases.node_timing_extractor import NodeTimingExtractor
+from soar_lab.infrastructure.monitoring.node_timing_extractor import NodeTimingExtractor
 
 BASE = 1_700_000_000  # wf epoch seconds
 

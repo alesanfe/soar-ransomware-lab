@@ -283,3 +283,82 @@ def test_stix_export_is_spec_valid():
     assert not errors, f"STIX validation: {errors}"
     assert bundle["type"] == "bundle"
     assert len(bundle["objects"]) > 50, "bundle suspiciously small"
+
+
+# ---------------------------------------------------------------------------
+# Sigma evaluator coverage (SIGMA-EVAL) — rules must load AND evaluate
+# ---------------------------------------------------------------------------
+
+# Per-rule fixtures: one malicious alert the rule MUST fire on, one benign
+# it MUST NOT fire on. Boundary cases pin the numeric modifiers.
+SIGMA_FIXTURES = {
+    "c2-infrastructure.yml": [
+        ({"data": {"source_ip": "185.220.101.45"}}, True),
+        ({"data": {"domain": "malware.bit"}}, True),
+        ({"data": {"source_ip": "10.0.0.5", "domain": "example.com"}}, False),
+    ],
+    "credential-stuffing.yml": [
+        ({"data": {"event_type": "auth_failed", "fail_count": 25}}, True),
+        ({"data": {"event_type": "auth_failed", "fail_count": 20}}, False),  # strict gt
+        ({"data": {"event_type": "auth_failed", "fail_count": 3}}, False),
+    ],
+    "data-exfiltration.yml": [
+        ({"data": {"domain": "mega.nz"}}, True),
+        ({"data": {"bytes_out": 600_000_000}}, True),
+        ({"data": {"bytes_out": 500_000_000}}, False),  # strict gt
+        ({"data": {"domain": "example.com", "bytes_out": 1_024}}, False),
+    ],
+    "phishing-bec.yml": [
+        ({"data": {"domain": "login-secure.example.com"}}, True),
+        ({"data": {"url": "https://x.com/account-verify"}}, True),
+        ({"data": {"domain": "example.com", "url": "https://x.com/home"}}, False),
+    ],
+    "ransomware-mitre-impact.yml": [
+        ({"data": {"mitre_techniques": ["T1486"]}}, True),
+        ({"data": {"mitre_techniques": ["T1490", "T1071"]}}, True),
+        ({"data": {"mitre_techniques": ["T1059"]}}, False),
+    ],
+    "webshell-activity.yml": [
+        ({"data": {"url": "/uploads/shell.php"}}, True),
+        ({"data": {"event_type": "webshell_write"}}, True),
+        ({"data": {"url": "/index.html", "event_type": "page_view"}}, False),
+    ],
+}
+
+
+def _eval_uc():
+    from soar_lab.application.use_cases.sigma_eval import SigmaEvalUseCase
+    return SigmaEvalUseCase
+
+
+def test_sigma_rules_load_without_unsupported_features():
+    """SIGMA-EVAL-001: every committed rule must sit inside the evaluator's
+    supported subset — an out-of-subset modifier or condition must raise
+    loudly at load, never silently mis-evaluate."""
+    uc = _eval_uc()
+    loaded = uc.load_rules(SIGMA_DIR)
+    assert len(loaded) == len(list(SIGMA_DIR.glob("*.yml")))
+
+
+def test_sigma_fixtures_cover_every_rule():
+    """SIGMA-EVAL-002: a rule with no fixture is unverifiable — fixtures
+    and the rules directory must stay in lockstep."""
+    on_disk = {f.name for f in SIGMA_DIR.glob("*.yml")}
+    assert set(SIGMA_FIXTURES) == on_disk, (
+        f"fixture drift: missing={on_disk - set(SIGMA_FIXTURES)} "
+        f"stale={set(SIGMA_FIXTURES) - on_disk}"
+    )
+
+
+@pytest.mark.parametrize("rule_file", sorted(SIGMA_FIXTURES))
+def test_sigma_rule_evaluates_fixtures(rule_file):
+    """SIGMA-EVAL-003: each rule fires on its malicious fixtures and stays
+    silent on the benign/boundary ones."""
+    uc = _eval_uc()
+    loaded = {r["_source_file"]: r for r in uc.load_rules(SIGMA_DIR)}
+    rule = loaded[rule_file]
+    evaluator = uc()
+    for alert, expected in SIGMA_FIXTURES[rule_file]:
+        assert evaluator.evaluate(rule, alert) is expected, (
+            f"{rule_file} misfired on {alert} (expected {expected})"
+        )

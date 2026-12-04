@@ -96,7 +96,12 @@ class TestAuthorizationRBAC:
     def test_role_based_access_control(self, auth_service):
         """Test role-based access control."""
         admin = User(id="admin", username="admin", role=Role.ADMIN)
-        analyst = User(id="analyst", username="analyst", role=Role.ANALYST)
+        analyst = User(
+            id="analyst",
+            username="analyst",
+            role=Role.ANALYST,
+            permissions=auth_service.get_role_permissions(Role.ANALYST),
+        )
         readonly = User(id="readonly", username="readonly", role=Role.READONLY)
 
         # Admin can access everything

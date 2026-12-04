@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from soar_lab.application.use_cases.node_timing_extractor import NodeTimingExtractor
+from soar_lab.infrastructure.monitoring.node_timing_extractor import NodeTimingExtractor
 
 
 @pytest.fixture

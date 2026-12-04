@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIGURE_ES = ROOT / "scripts" / "setup" / "configure_es.py"
 SQLITE_REPO = ROOT / "src" / "soar_lab" / "infrastructure" / "persistence" / "sqlite_alert_repository.py"
 ES_REPO = ROOT / "src" / "soar_lab" / "infrastructure" / "persistence" / "elasticsearch_alert_repository.py"
-COMPOSITION = ROOT / "src" / "soar_lab" / "interfaces" / "api" / "composition.py"
+COMPOSITION = ROOT / "src" / "soar_lab" / "bootstrap" / "composition.py"  # HEX-C1
 
 
 def _read(p: Path) -> str:
