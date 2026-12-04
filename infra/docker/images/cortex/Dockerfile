@@ -1,6 +1,6 @@
 # checkov:skip=CKV_DOCKER_2: healthcheck is defined in docker-compose.yml
 # checkov:skip=CKV_DOCKER_3: DinD — needs root to reach mounted docker.sock
-FROM thehiveproject/cortex:3.2.0-1@sha256:92d4ae6aaeb75f148cc6e0fa9a8b6920b9b741a78cc29958a5f984fbc51d14ac
+FROM thehiveproject/cortex:4.0.0-1@sha256:f43733e12efda50b045caaaff064c90c2ca6a6cc45a5f8e3dc794c7944739389
 
 # Install Python dependencies for Cortex analyzers.
 # Supply-chain (DK-P1-021): the pip bootstrap is fetched over HTTPS and
