@@ -58,6 +58,21 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     docker-cli \
     && rm -rf /var/lib/apt/lists/*
 
+# docker compose CLI plugin — tests/integration/test_compose_rendered.py
+# renders the hardened profile in-container (`docker compose config` is
+# client-side; no daemon access needed). Pinned release + sha256-verified.
+ARG COMPOSE_VERSION=v5.7.1
+ARG TARGETARCH
+RUN set -eux; \
+    case "$TARGETARCH" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) echo "unsupported arch: $TARGETARCH"; exit 1 ;; esac; \
+    base="https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}"; \
+    curl -fsSL "${base}/docker-compose-linux-${arch}" -o "/tmp/docker-compose-linux-${arch}"; \
+    curl -fsSL "${base}/docker-compose-linux-${arch}.sha256" -o /tmp/compose.sha256; \
+    (cd /tmp && sha256sum -c compose.sha256); \
+    mkdir -p /usr/local/lib/docker/cli-plugins; \
+    install -m 0755 "/tmp/docker-compose-linux-${arch}" /usr/local/lib/docker/cli-plugins/docker-compose; \
+    rm -f "/tmp/docker-compose-linux-${arch}" /tmp/compose.sha256
+
 # Built Python environment (site-packages + console scripts) from stage 1.
 COPY --from=builder /install /usr/local
 

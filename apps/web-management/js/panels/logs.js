@@ -1,22 +1,38 @@
-// Live log streaming over WebSocket (WEB-AUTH-001/002/007).
+// Live log streaming over WebSocket (WEB-AUTH-001/002/007, WEB-LOGS-002).
 
-import {API_BASE, state} from '../state.js';
-import {getAuthHeaders, showMessage} from '../util.js';
+import {state} from '../state.js';
+import {wsStatus} from '../ux.js';
+import {apiFetch, showMessage} from '../util.js';
+
+const WS_MAX_RECONNECT = 3;
+let wsReconnects = 0;
+let wsStoppedByUser = false;
+
+function setToggle(text) {
+    const el = document.getElementById('logsToggleText');
+    if (el) el.textContent = text;
+}
 
 export function toggleLogs() {
-    const toggleText = document.getElementById('logsToggleText');
+    if (state.ws || state.logsWanted) {
+        stopLogs();
+    } else {
+        wsStoppedByUser = false;
+        wsReconnects = 0;
+        state.logsWanted = true;
+        setToggle('Stop Live Logs');
+        startWebSocketLogs();
+    }
+}
 
+export function stopLogs() {
+    wsStoppedByUser = true;
+    state.logsWanted = false;
     if (state.ws) {
-        // Stop logs
         state.ws.close();
         state.ws = null;
-        if (state.logsInterval) clearInterval(state.logsInterval);
-        toggleText.textContent = 'Start Live Logs';
-    } else {
-        // Start logs
-        startWebSocketLogs();
-        toggleText.textContent = 'Stop Live Logs';
     }
+    setToggle('Start Live Logs');
 }
 
 async function startWebSocketLogs() {
@@ -24,28 +40,32 @@ async function startWebSocketLogs() {
     // The primary JWT never goes on the WS URL (WEB-AUTH-007).
     let ticket;
     try {
-        const resp = await fetch(`${API_BASE}/auth/ws-ticket`, {
-            method: 'POST',
-            headers: getAuthHeaders(),
-        });
+        const resp = await apiFetch('/auth/ws-ticket', {method: 'POST'});
+        // The user may have stopped while the ticket request was in flight.
+        if (!state.logsWanted) return;
         if (resp.status === 401) {
-            showMessage('Session expired — please log in again', 'error');
-            return;
+            return; // soar:unauthorized already logged the session out
         }
         if (resp.status === 403) {
             showMessage('No permission to stream logs', 'error');
+            stopLogs();
             return;
         }
         if (!resp.ok) {
             showMessage('Could not start log stream', 'error');
+            scheduleReconnect();
             return;
         }
         const data = await resp.json();
         ticket = data.ticket;
     } catch (e) {
+        if (!state.logsWanted) return;
         showMessage('Network error starting log stream', 'error');
+        scheduleReconnect();
         return;
     }
+
+    if (!state.logsWanted) return;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/api/ws/logs?ticket=${encodeURIComponent(ticket)}`;
@@ -53,20 +73,28 @@ async function startWebSocketLogs() {
     state.ws = new WebSocket(wsUrl);
 
     state.ws.onopen = function () {
-        console.log('WebSocket connection established');
+        wsReconnects = 0;
+        wsStatus('on');  // P8
+        import('../ux.js').then(m => m.recordSystemEvent('Live logs connected')).catch(() => {});
     };
 
     state.ws.onmessage = function (event) {
-        const logData = JSON.parse(event.data);
+        let logData;
+        try {
+            logData = JSON.parse(event.data);
+        } catch (e) {
+            return; // malformed frame — drop it, keep the stream alive
+        }
         appendLog(logData);
     };
 
-    state.ws.onerror = function (error) {
-        console.error('WebSocket error:', error);
-        showMessage('Failed to connect to logs stream', 'error');
+    state.ws.onerror = function () {
+        // onclose fires right after — reconnect logic lives there.
     };
 
     state.ws.onclose = function (event) {
+        state.ws = null;
+        wsStatus(state.logsWanted ? 'warn' : 'off');  // P8
         // WEB-AUTH-002: distinguish auth/authorization/limit/internal closes.
         const reasons = {
             4401: 'Log stream rejected: authentication required',
@@ -75,27 +103,51 @@ async function startWebSocketLogs() {
             4429: 'Too many log streams open',
             4500: 'Log stream internal error',
         };
-        if (reasons[event.code]) showMessage(reasons[event.code], 'error');
-        console.log('WebSocket connection closed');
-        state.ws = null;
-        document.getElementById('logsToggleText').textContent = 'Start Live Logs';
+        const fatal = event.code === 4401 || event.code === 4403;
+        if (reasons[event.code] && event.code !== 4408) showMessage(reasons[event.code], 'error');
+        if (fatal || wsStoppedByUser || !state.logsWanted) {
+            setToggle('Start Live Logs');
+            state.logsWanted = false;
+            return;
+        }
+        scheduleReconnect();
     };
+}
+
+// WEB-LOGS-002: bounded auto-reconnect — a dropped stream previously sat
+// dead until the operator noticed and toggled manually.
+function scheduleReconnect() {
+    if (!state.logsWanted) return;
+    if (wsReconnects >= WS_MAX_RECONNECT) {
+        showMessage('Log stream unavailable — giving up', 'error');
+        state.logsWanted = false;
+        setToggle('Start Live Logs');
+        return;
+    }
+    wsReconnects += 1;
+    setToggle('Reconnecting…');
+    setTimeout(() => {
+        if (state.logsWanted) startWebSocketLogs();
+    }, 1000 * wsReconnects);
 }
 
 function appendLog(logData) {
     const logsOutput = document.getElementById('logsOutput');
     const logLevel = document.getElementById('logLevel').value;
+    const level = typeof logData.level === 'string' && logData.level
+        ? logData.level.toUpperCase() : 'INFO';
 
     // Filter logs by level
     if (logLevel !== 'all') {
-        if (logLevel === 'error' && logData.level !== 'ERROR') return;
-        if (logLevel === 'warning' && !['ERROR', 'WARNING'].includes(logData.level)) return;
-        if (logLevel === 'info' && !['ERROR', 'WARNING', 'INFO'].includes(logData.level)) return;
+        if (logLevel === 'error' && level !== 'ERROR') return;
+        if (logLevel === 'warning' && !['ERROR', 'WARNING'].includes(level)) return;
+        if (logLevel === 'info' && !['ERROR', 'WARNING', 'INFO'].includes(level)) return;
     }
 
     const logElement = document.createElement('div');
-    logElement.className = `log-${logData.level.toLowerCase()}`;
-    logElement.textContent = `[${logData.timestamp}] ${logData.level}: ${logData.message}`;
+    logElement.className = `log-${level.toLowerCase()}`;
+    const ts = logData.timestamp ? `[${logData.timestamp}] ` : '';
+    logElement.textContent = `${ts}${level}: ${logData.message ?? ''}`;
 
     logsOutput.appendChild(logElement);
 

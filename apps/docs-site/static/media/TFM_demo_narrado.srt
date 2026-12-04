@@ -1,0 +1,39 @@
+1
+00:00:00.50 --> 00:00:12.81
+Laboratorio SOAR para respuesta ante ransomware. Este vídeo muestra el sistema en funcionamiento real: un pipeline que detecta, decide y contiene amenazas de forma automática.
+
+2
+00:00:16.54 --> 00:00:28.54
+Todo el stack es observable. Grafana centraliza las métricas del pipeline: MTTR, percentiles, tasas de éxito y los objetivos de nivel de servicio de cada componente.
+
+3
+00:00:33.66 --> 00:00:47.38
+La evidencia experimental es completa y reproducible. Este informe recoge la campaña end-to-end: cuarenta y ocho casos funcionales y cuatrocientos cuarenta tests en verde, con trazabilidad completa por artefactos.
+
+4
+00:00:48.78 --> 00:00:56.91
+La consola de operación muestra el estado del pipeline en tiempo real: ejecuciones, decisiones y salud de cada servicio.
+
+5
+00:01:33.10 --> 00:01:40.01
+Vamos a disparar una alerta maliciosa real contra el sistema en vivo y seguir su recorrido por el pipeline.
+
+6
+00:01:50.38 --> 00:02:02.23
+Shuffle orquesta el workflow de respuesta. Cada nodo ejecuta una fase: validación, decisión con indicadores de compromiso, creación del caso, contención y métricas.
+
+7
+00:02:19.42 --> 00:02:26.54
+TheHive convierte la alerta en un caso de incidente gestionable, con tareas y observables para el analista.
+
+8
+00:02:43.94 --> 00:02:55.48
+Los resultados son cuantitativos: el tiempo medio de respuesta es de veintinueve segundos, un noventa y nueve por ciento menos que la respuesta manual, con intervalos de confianza bootstrap.
+
+9
+00:02:57.06 --> 00:03:06.42
+Toda la evidencia es reproducible: manifiestos con hashes, datasets anonimizados y documentación generada automáticamente desde el repositorio.
+
+10
+00:03:10.18 --> 00:03:21.77
+En conclusión: un laboratorio SOAR reproducible que reduce el tiempo de respuesta más de un noventa y nueve por ciento. Gracias. Pasamos a preguntas.

@@ -11,6 +11,8 @@ export const state = {
     kpiInterval: null,
     pipelineInterval: null,
     currentExecId: null,
+    serviceLinks: null,
+    logsWanted: false,
 };
 
 // API base URL — rutas relativas para funcionar detrás de Nginx

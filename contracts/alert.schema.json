@@ -34,6 +34,8 @@
     },
     "hash": {"type": "string", "minLength": 32, "maxLength": 64},
     "domain": {"type": "string", "maxLength": 253},
+    "url": {"type": "string", "maxLength": 2048},
+    "trace_id": {"type": "string", "maxLength": 64},
     "detection_time": {"type": "string", "maxLength": 64},
     "mitre_techniques": {
       "type": "array",

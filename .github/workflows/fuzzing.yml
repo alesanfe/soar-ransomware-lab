@@ -1,0 +1,29 @@
+name: Fuzzing (ClusterFuzzLite)
+# Coverage-guided fuzzing of the untrusted-input pipeline (PayloadSanitizer,
+# alert envelope parsing) on every PR and push to main, plus a scheduled
+# batch run. Mode 'code-change' bounds fuzz time per commit; crashes upload
+# as artifacts and fail the job — regressions in the sanitizer surface here.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 4 * * 1'
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Build fuzzers
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1
+        with:
+          language: python
+      - name: Run fuzzers
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1
+        with:
+          language: python
+          fuzz-seconds: 300
+          mode: 'code-change'
+          github-token: ${{ secrets.GITHUB_TOKEN }}

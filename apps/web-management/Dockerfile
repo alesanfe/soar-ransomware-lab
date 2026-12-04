@@ -5,12 +5,13 @@ FROM nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef
 # Copy static files
 COPY index.html styles.css /usr/share/nginx/html/
 COPY js/ /usr/share/nginx/html/js/
+COPY fonts/ /usr/share/nginx/html/fonts/
 
 # Copy nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Expose port 80
-EXPOSE 80
+# nginx listens on 8080 (unprivileged port — see nginx.conf)
+EXPOSE 8080
 
 # Start nginx
 CMD ["nginx", "-g", "daemon off;"]

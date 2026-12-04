@@ -21,7 +21,7 @@ jobs:
       - name: Validate docker-compose
         working-directory: infra/docker/compose
         run: |
-          docker compose \
+          docker compose --env-file ../../../.env.example \
             -f docker-compose.yml \
             -f docker-compose.core.yml \
             -f docker-compose.misp.yml \
@@ -104,7 +104,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Lint bash scripts
         run: |
-          find infra src -name "*.sh" -print0 | xargs -0 shellcheck
+          # scripts/ holds the maintenance operators (backup, gen_certs,
+          # revoke_cert, netns_guardian) — leaving it out would let the
+          # riskiest shell code in the repo go unlinted.
+          find infra src scripts -name "*.sh" -print0 | xargs -0 shellcheck
 
   test-unit:
     runs-on: ubuntu-latest
@@ -126,6 +129,7 @@ jobs:
         uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238 # v4
         with:
           file: ./coverage.xml
+          flags: unittests
       - name: Upload test results (ISO 29119 — completion record)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -153,7 +157,13 @@ jobs:
           python -m pytest tests/atomic tests/architecture tests/security
           tests/contract tests/contracts tests/general tests/quality
           -m "not requires_docker and not requires_external" -q --tb=short
+          --cov=src.soar_lab --cov-report=xml
           --junitxml=reports/junit/local-suites.xml
+      - name: Upload coverage (local suites flag)
+        uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238 # v4
+        with:
+          file: ./coverage.xml
+          flags: local-suites
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -175,7 +185,7 @@ jobs:
       - name: Start services
         run: |
           cp .env.example .env.full
-          docker compose \
+          docker compose --env-file .env.full \
             -f infra/docker/compose/docker-compose.yml \
             -f infra/docker/compose/docker-compose.core.yml \
             -f infra/docker/compose/docker-compose.api.yml \
@@ -192,7 +202,7 @@ jobs:
           if-no-files-found: ignore
       - name: Cleanup
         run: |
-          docker compose \
+          docker compose --env-file .env.full \
             -f infra/docker/compose/docker-compose.yml \
             -f infra/docker/compose/docker-compose.core.yml \
             -f infra/docker/compose/docker-compose.api.yml \
@@ -205,6 +215,18 @@ jobs:
       security-events: write  # upload-sarif → GitHub code scanning
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # SUPPLY-P1: SBOM artefacto — dependencias auditables sin escanear.
+      - name: Generate SBOM
+        uses: anchore/sbom-action@e8d2a6937ece383f7511f0b4d42e79e2413f1c4a # v0.17.2
+        with:
+          format: 'cyclonedx-json'
+          output-file: 'sbom.cyclonedx.json'
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sbom
+          path: sbom.cyclonedx.json
+          retention-days: 90
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec # master
         with:
@@ -233,6 +255,15 @@ jobs:
         run: pip install -e .[quality]
       - name: Check import contracts (ARC-002)
         run: lint-imports
+      - name: Hexagonal gates (application purity + adapter isolation)
+        run: python -m pytest tests/architecture/test_hexagonal_imports.py -q --no-cov
+      - name: Architecture metrics + health dashboard (HEX-E1) — gate on forbidden edges
+        run: python scripts/ci/architecture_metrics.py --out arch-metrics
+      - name: Upload architecture metrics + dashboard
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: arch-metrics-${{ github.sha }}
+          path: arch-metrics/
 
   sbom:
     runs-on: ubuntu-latest
@@ -262,35 +293,12 @@ jobs:
           python-version: '3.11'
       - name: Install
         run: pip install -e ".[test,quality]"
-      - name: Mutation gate on canonical statistics (TST-003)
-        # Bounded scope: the new statistical core has dedicated tests,
-        # so surviving mutants here mean genuinely weak assertions.
-        # 'mutmut junitxml' emits one <testcase> per mutant — failures
-        # are survivors, giving a machine-readable score.
-        run: |
-          mutmut run --paths-to-mutate=src/soar_lab/domain/statistics.py \
-                     --tests-dir=tests/unit/domain/test_statistics_core.py \
-                     --no-progress || true
-          mutmut junitxml > mutmut.xml || true
-          python - <<'PY'
-          import sys, xml.etree.ElementTree as ET
-          try:
-              root = ET.parse("mutmut.xml").getroot()
-          except Exception:
-              print("No mutmut report — nothing to gate"); sys.exit(0)
-          cases = root.iter("testcase")
-          total = survived = 0
-          for c in cases:
-              total += 1
-              if c.find("failure") is not None:
-                  survived += 1
-          if total == 0:
-              print("No mutants generated"); sys.exit(0)
-          score = (total - survived) / total * 100
-          print(f"Mutation score: {score:.1f}% ({total-survived}/{total} killed)")
-          if score < 80:
-              print("MUTATION GATE FAILED (<80%)"); sys.exit(1)
-          PY
+      - name: Mutation gate on canonical domain modules (TST-003/HEX-G2)
+        # mutmut 3.x scopes via [tool.mutmut] source_paths — the gate script
+        # builds a bounded scope dir (statistics.py + grants.py), runs mutmut
+        # and fails on ANY surviving mutant: these modules have dedicated
+        # tests, so a survivor is a genuinely weak assertion.
+        run: python scripts/ci/mutation_gate.py
 
   backup-test:
     runs-on: ubuntu-latest

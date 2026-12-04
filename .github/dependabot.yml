@@ -56,6 +56,16 @@ updates:
     # infra/docker/cortex-analyzers/robtex-*-patched: deprecated images
     # kept for historical compat (AGENTS.md) — intentionally untracked.
 
+  - package-ecosystem: "docker"
+    directory: "/infra/docker/images/backup-agent"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "docker"
+    directory: "/infra/docker/images/cert-renewer"
+    schedule:
+      interval: "weekly"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

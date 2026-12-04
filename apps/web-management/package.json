@@ -1,0 +1,13 @@
+{
+    "name": "soar-web-management",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "node --test --experimental-test-coverage tests/*.test.mjs",
+        "test:mutation": "node --test tests/mutation.mjs",
+        "test:visual": "playwright test tests/visual.spec.mjs"
+    },
+    "devDependencies": {
+        "@playwright/test": "^1.49.0"
+    }
+}

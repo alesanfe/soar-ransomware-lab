@@ -16,7 +16,11 @@ const config = {
     trailingSlash: false,
 
     onBrokenLinks: 'throw',
-    onBrokenAnchors: 'throw',
+    // 'warn' not 'throw': the generated reports/e2e/e2e_report.md (copied in at
+    // build time) has a hardcoded TOC whose section anchors depend on which data
+    // sources were populated — an empty section (e.g. 0 workflow notifications)
+    // legitimately drops its heading and would otherwise fail the whole build.
+    onBrokenAnchors: 'warn',
 
     i18n: {
         defaultLocale: 'en',
@@ -44,6 +48,11 @@ const config = {
         format: 'md',
         hooks: {
             onBrokenMarkdownLinks: 'throw',
+            // 'warn' like onBrokenAnchors: generated e2e reports embed chart
+            // refs that depend on which data sources were populated — a
+            // baseline report can reference a chart the current campaign
+            // never emitted. Warn, don't fail the whole site build.
+            onBrokenMarkdownImages: 'warn',
         },
     },
 
@@ -68,6 +77,11 @@ const config = {
                         sidebarId: 'reportsSidebar',
                         position: 'left',
                         label: 'Reports',
+                    },
+                    {
+                        to: '/docs/demo',
+                        label: 'Demo',
+                        position: 'left',
                     },
                     {
                         href: 'https://github.com/alesanfe/soar-ransomware-lab',

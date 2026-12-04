@@ -3,11 +3,17 @@
 import {openExecModal} from './exec.js';
 
 export const SECTION_IDS = [
-    'sec-overview', 'sec-pipeline', 'sec-services', 'sec-tests', 'sec-logs', 'sec-backups',
+    'sec-overview', 'sec-pipeline', 'sec-services', 'sec-tests', 'sec-ops', 'sec-logs',
+    'sec-backups',
 ];
 
 export function routeHash() {
-    const hash = decodeURIComponent(window.location.hash.slice(1));
+    let hash;
+    try {
+        hash = decodeURIComponent(window.location.hash.slice(1));
+    } catch (e) {
+        return; // malformed percent-encoding — nothing routable
+    }
     if (hash.startsWith('exec=')) {
         openExecModal(hash.slice(5));
         return;

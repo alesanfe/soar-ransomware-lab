@@ -12,6 +12,21 @@
     --ifm-color-primary-lightest: #3cad6e;
 }
 
+/* WCAG AA (axe color-contrast): the brand primary #2e8555 is ~4.3:1 on
+   white — under the 4.5:1 threshold for text. Active nav/breadcrumb
+   states are text, so they use the darkest brand step (~7:1). Infima
+   reads --ifm-menu-color-active / --ifm-breadcrumb-color-active. */
+:root {
+    --ifm-menu-color-active: #205d3b;
+    --ifm-breadcrumb-color-active: #205d3b;
+}
+.menu__link--active,
+.menu__link--active:hover,
+.breadcrumbs__item--active .breadcrumbs__link,
+.breadcrumbs__item--active .breadcrumbs__link:hover {
+    color: #205d3b;
+}
+
 .docusaurus-highlight-code-line {
     background-color: rgba(0, 0, 0, 0.1);
     display: block;

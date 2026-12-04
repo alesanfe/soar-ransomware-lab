@@ -1,15 +1,18 @@
 // Backup create/list/restore panel.
 
-import {API_BASE} from '../state.js';
-import {getAuthHeaders, showLoading} from '../util.js';
+import {apiFetch, showLoading} from '../util.js';
+import {updateServicesStatus} from './metrics.js';
 
 export async function createBackup() {
     showLoading(true);
 
     try {
-        const response = await fetch(`${API_BASE}/backup/create`, {
+        // Empty JSON body — the API auto-generates soar_backup_<ts>.tar.gz
+        // (WEB-BACKUP-001: a missing body used to 422 the button forever).
+        const response = await apiFetch('/backup/create', {
             method: 'POST',
-            headers: getAuthHeaders()
+            headers: {'Content-Type': 'application/json'},
+            body: '{}'
         });
 
         if (response.ok) {
@@ -17,7 +20,7 @@ export async function createBackup() {
             showBackupStatus(`Backup created successfully: ${data.backup_name || data.filename || 'OK'}`, 'success');
             listBackups();
         } else {
-            throw new Error('Failed to create backup');
+            throw new Error(`Failed to create backup (HTTP ${response.status})`);
         }
     } catch (error) {
         showBackupStatus('Failed to create backup: ' + error.message, 'error');
@@ -28,9 +31,7 @@ export async function createBackup() {
 
 export async function listBackups() {
     try {
-        const response = await fetch(`${API_BASE}/backup/list`, {
-            headers: getAuthHeaders()
-        });
+        const response = await apiFetch('/backup/list');
 
         if (response.ok) {
             const data = await response.json();
@@ -39,8 +40,8 @@ export async function listBackups() {
             // Clear existing options
             backupList.innerHTML = '<option value="">Select backup...</option>';
 
-            // Add backup options — API returns a plain string array of names
-            data.backups.forEach(backup => {
+            const backups = Array.isArray(data.backups) ? data.backups : [];
+            backups.forEach(backup => {
                 const option = document.createElement('option');
                 const name = typeof backup === 'object' ? backup.name : backup;
                 option.value = name;
@@ -63,27 +64,27 @@ export async function restoreBackup() {
         return;
     }
 
-    if (!confirm(`Are you sure you want to restore backup "${backupName}"? This will replace current data.`)) {
+    if (!confirm(`Restore backup "${backupName}"?\n\nThis REPLACES current data and may briefly degrade services.`)) {
         return;
     }
 
     showLoading(true);
 
     try {
-        const response = await fetch(`${API_BASE}/backup/restore`, {
+        const response = await apiFetch('/backup/restore', {
             method: 'POST',
-            headers: {
-                ...getAuthHeaders(),
-                'Content-Type': 'application/json'
-            },
+            headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({backup_name: backupName})
         });
 
         if (response.ok) {
             const data = await response.json();
-            showBackupStatus(`Backup restored successfully: ${data.message}`, 'success');
+            showBackupStatus(`Backup restored: ${data.message}`, 'success');
+            // A restore can flap services — re-check so the status card
+            // doesn't keep showing pre-restore health (WEB-BACKUP-002).
+            updateServicesStatus();
         } else {
-            throw new Error('Failed to restore backup');
+            throw new Error(`Failed to restore backup (HTTP ${response.status})`);
         }
     } catch (error) {
         showBackupStatus('Failed to restore backup: ' + error.message, 'error');

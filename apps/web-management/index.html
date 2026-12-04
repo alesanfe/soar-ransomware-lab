@@ -9,40 +9,128 @@
           rel="icon">
 </head>
 <body>
+    <!-- P44: skip link — first focusable element -->
+    <a class="skip-link" href="#sec-overview">Skip to content</a>
+
+    <!-- P1: dedicated login screen — shown until authenticated -->
+    <div id="loginScreen" class="login-screen" role="dialog" aria-label="Sign in">
+        <div class="login-card">
+            <div class="login-logo" aria-hidden="true">🛡️</div>
+            <h2 class="login-title">SOAR Lab Management</h2>
+            <p class="login-sub">Security Operations Console</p>
+            <div id="loginStatus" class="login-status" aria-live="polite"></div>
+            <div id="loginHealth" class="login-health muted">…</div>
+            <p class="login-foot">Restricted access · all actions are audited</p>
+        </div>
+    </div>
 <div class="container">
     <!-- Header -->
     <header class="header">
         <div class="header-content">
             <h1>🛡️ SOAR Lab Management</h1>
             <div class="header-controls">
+                <!-- P9 heartbeat · P8 ws status · P6 freshness · P4 user chip · P56 version -->
+                <span id="wsDot" class="ws-dot" title="WebSocket status" aria-label="WebSocket status">●</span>
+                <span id="freshBadge" class="fresh-badge" title="Data freshness" aria-live="off">—</span>
+                <span id="hbBadge" class="hb-badge muted" title="Last received event">—</span>
+                <span id="userChip" class="user-chip" title="Signed-in principal" style="display:none"></span>
+                <button class="ver-badge muted" id="verBadge" data-action="openChangelog"
+                        title="Version — open changelog" style="background:none;border:0;cursor:pointer"></button>
+                <select class="log-select hdr-sel" id="densitySel" title="Display density" aria-label="Display density">
+                    <option value="compact">Compact</option>
+                    <option value="comfort">Comfortable</option>
+                </select>
+                <select class="log-select hdr-sel" id="themeSel" title="Theme" aria-label="Theme">
+                    <option value="dark">Dark</option>
+                    <option value="socpro">SOC Pro</option>
+                </select>
+                <select class="log-select hdr-sel" id="refreshSel" title="Auto-refresh interval" aria-label="Auto-refresh interval">
+                    <option value="">Auto</option>
+                    <option value="5000">5s</option>
+                    <option value="15000">15s</option>
+                    <option value="30000">30s</option>
+                    <option value="0">Off</option>
+                </select>
+                <button class="btn-mini" id="hcToggle" title="High contrast" aria-pressed="false">◐</button>
                 <button class="theme-toggle" id="themeToggle" title="Toggle theme">🌙</button>
-                <div class="auth-section" id="authSection">
-                    <input class="auth-input" id="username" placeholder="Username" type="text">
-                    <input class="auth-input" id="password" placeholder="Password" type="password">
-                    <button class="btn btn-primary" id="loginBtn">Login</button>
-                    <button class="btn btn-secondary" id="logoutBtn" style="display: none;">Logout</button>
-                </div>
+                <form class="auth-section" id="authSection" autocomplete="on">
+                    <input class="auth-input" id="username" name="username" placeholder="Username"
+                           type="text" autocomplete="username" aria-label="Username">
+                    <input class="auth-input" id="password" name="password" placeholder="Password"
+                           type="password" autocomplete="current-password" aria-label="Password">
+                    <button class="btn btn-primary" id="loginBtn" type="submit">Login</button>
+                    <button class="btn btn-secondary" id="logoutBtn" style="display: none;" type="button">Logout</button>
+                </form>
             </div>
         </div>
     </header>
 
     <!-- Section navigation (WEB-NAV-001) -->
-    <nav class="section-nav" id="sectionNav" aria-label="Secciones">
-        <a href="#sec-overview" data-nav="sec-overview">Overview</a>
-        <a href="#sec-pipeline" data-nav="sec-pipeline">Pipeline</a>
-        <a href="#sec-services" data-nav="sec-services">Services</a>
-        <a href="#sec-tests" data-nav="sec-tests">Tests</a>
-        <a href="#sec-logs" data-nav="sec-logs">Logs</a>
-        <a href="#sec-backups" data-nav="sec-backups">Backups</a>
+    <nav class="section-nav" id="sectionNav" aria-label="Sections">
+        <a href="#sec-overview" data-nav="sec-overview"><span class="nav-ico" aria-hidden="true">▤</span><span class="nav-lbl">Overview</span></a>
+        <a href="#sec-pipeline" data-nav="sec-pipeline"><span class="nav-ico" aria-hidden="true">⇄</span><span class="nav-lbl">Pipeline</span></a>
+        <a href="#sec-services" data-nav="sec-services"><span class="nav-ico" aria-hidden="true">▦</span><span class="nav-lbl">Services</span></a>
+        <a href="#sec-tests" data-nav="sec-tests"><span class="nav-ico" aria-hidden="true">▶</span><span class="nav-lbl">Tests</span></a>
+        <a href="#sec-ops" data-nav="sec-ops"><span class="nav-ico" aria-hidden="true">⚒</span><span class="nav-lbl">Ops</span><span class="nav-badge" id="navOpsBadge" hidden></span></a>
+        <a href="#sec-int" data-nav="sec-int"><span class="nav-ico" aria-hidden="true">⬡</span><span class="nav-lbl">Integr.</span></a>
+        <a href="#sec-logs" data-nav="sec-logs"><span class="nav-ico" aria-hidden="true">≡</span><span class="nav-lbl">Logs</span></a>
+        <a href="#sec-backups" data-nav="sec-backups"><span class="nav-ico" aria-hidden="true">◈</span><span class="nav-lbl">Backups</span></a>
     </nav>
+
+    <!-- P10: Kibana-style right context panel -->
+    <aside id="ctxPanel" class="ctx-panel" role="complementary" aria-label="Context details" aria-hidden="true">
+        <div class="ctx-head">
+            <h2 id="ctxTitle">Details</h2>
+            <button class="btn-mini" data-action="closeCtx" aria-label="Close panel">✕</button>
+        </div>
+        <div class="ctx-body" id="ctxBody"></div>
+    </aside>
+
+    <!-- P20: onboarding checklist -->
+    <div id="checklist" class="checklist" role="region" aria-label="Getting started"></div>
+
+    <!-- P59 command palette (Ctrl+K) -->
+    <div id="cmdk" class="cmdk" role="dialog" aria-label="Command palette" hidden>
+        <input id="cmdkInput" class="cmdk-input" placeholder="Jump to… (sections, actions)" aria-label="Command palette">
+        <div id="cmdkList" class="cmdk-list" role="listbox"></div>
+    </div>
+
+    <!-- P65 first-visit guided tour -->
+    <!-- P58: changelog modal -->
+    <div id="changelogModal" class="tour-overlay" hidden role="dialog" aria-label="Changelog">
+        <div class="tour-card">
+            <h3>What's new</h3>
+            <ul class="changelog-list">
+                <li><strong>v1.6.0</strong> — dedicated login, freshness badges, decision analytics, MITRE heatmap, command palette, wallboard mode</li>
+                <li><strong>v1.5.0</strong> — async test jobs, DLQ operations, RBAC matrix, audit trail</li>
+                <li><strong>v1.4.0</strong> — live log streaming, service detail, alert search</li>
+            </ul>
+            <button class="btn btn-primary" data-action="closeChangelog">Close</button>
+        </div>
+    </div>
+
+    <div id="tourOverlay" class="tour-overlay" hidden>
+        <div class="tour-card" role="dialog" aria-label="Quick tour">
+            <h3>Welcome to the SOAR console</h3>
+            <ol>
+                <li><strong>Overview</strong> — health, KPIs, resources at a glance.</li>
+                <li><strong>Ops</strong> — DLQ, alert search, analytics, audit.</li>
+                <li><strong>Tests</strong> — asynchronous job engine with history.</li>
+                <li><kbd>Ctrl</kbd>+<kbd>K</kbd> jumps anywhere; <kbd>g o</kbd>/<kbd>g p</kbd>/<kbd>g s</kbd> too.</li>
+            </ol>
+            <button class="btn btn-primary" data-action="dismissTour">Got it</button>
+        </div>
+    </div>
 
     <!-- Main Content -->
     <main class="main-content" id="mainContent" style="display: none;">
+        <!-- P47: live summary for screen readers -->
+        <div id="srSummary" class="sr-only" role="status" aria-live="polite"></div>
         <!-- Dashboard Overview -->
         <section class="dashboard" id="sec-overview">
             <h2>📊 System Overview</h2>
             <div class="cards-grid">
-                <div class="card">
+                <div class="card" id="svcCard">
                     <h3>Services Status</h3>
                     <div class="status-indicator" id="servicesStatus">
                         <span class="status-dot loading">⟳</span>
@@ -62,8 +150,9 @@
                             <span class="summary-value offline" id="offlineServices">0</span>
                         </div>
                     </div>
+                    <div class="muted" id="servicesUpdated" aria-live="polite"></div>
                 </div>
-                <div class="card">
+                <div class="card" id="resCard">
                     <h3>System Resources</h3>
                     <div class="metrics">
                         <div class="metric">
@@ -89,7 +178,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="card">
+                <div class="card" id="covCard">
                     <h3>Test Coverage</h3>
                     <div class="coverage-display">
                         <div class="coverage-circle" id="coverageCircle">
@@ -102,14 +191,15 @@
                         </div>
                     </div>
                 </div>
-                <div class="card">
-                    <h3>📈 KPIs</h3>
+                <div class="card" id="kpiCard">
+                    <h3>📈 KPIs <button class="btn-mini" data-action="kpiDetails" id="kpiDetailsBtn">Details</button></h3>
+                    <div class="health-badges" id="healthBadges"></div>
                     <div class="coverage-details">
-                        <div>MTTR: <span id="kpiMttr">—</span></div>
-                        <div>Total Alerts: <span id="kpiTotalAlerts">—</span></div>
-                        <div>Malicious: <span id="kpiMalicious">—</span></div>
-                        <div>Benign: <span id="kpiBenign">—</span></div>
-                        <div>Detection Rate: <span id="kpiDetectionRate">—</span></div>
+                        <div title="Mean time to respond">MTTR: <span id="kpiMttr">—</span></div>
+                        <div>Exec. Coverage: <span id="kpiDetectionRate">—</span></div>
+                        <div class="kpi-detail" hidden>Total Alerts: <span id="kpiTotalAlerts">—</span></div>
+                        <div class="kpi-detail" hidden>Malicious: <span id="kpiMalicious">—</span></div>
+                        <div class="kpi-detail" hidden>Benign: <span id="kpiBenign">—</span></div>
                     </div>
                 </div>
             </div>
@@ -119,62 +209,108 @@
         <section class="pipeline-section" id="sec-pipeline">
             <h2>🎯 SOAR Pipeline</h2>
             <div class="pipeline-grid">
-                <div class="card">
-                    <h3>Admission Queue</h3>
+                <div class="card" id="queueCard">
+                    <h3>Admission Queue <button class="btn-mini" data-action="queueDetails" id="queueDetailsBtn">Details</button></h3>
                     <div class="coverage-details" id="queuePanel">
                         <div>Depth: <span id="queueDepth">—</span></div>
-                        <div>Stream length: <span id="queueStreamLen">—</span></div>
-                        <div>Consumer lag: <span id="queueLag">—</span></div>
-                        <div>Pending: <span id="queuePending">—</span></div>
                         <div>DLQ: <span class="dlq-value" id="queueDlq">—</span></div>
+                        <div class="q-detail" hidden>Stream length: <span id="queueStreamLen">—</span></div>
+                        <div class="q-detail" hidden>Consumer lag: <span id="queueLag">—</span></div>
+                        <div class="q-detail" hidden>Pending: <span id="queuePending">—</span></div>
                     </div>
                 </div>
-                <div class="card decisions-card">
-                    <h3>Recent Decisions <button class="btn-mini" data-action="loadDecisions" title="Refresh">⟳</button></h3>
-                    <div class="decisions-list" id="decisionsList">
-                        <span class="muted">Loading…</span>
+                <div class="card" id="soarHealthCard">
+                    <h3>SOAR Health</h3>
+                    <div class="soar-health" id="soarHealth"><span class="muted">—</span></div>
+                </div>
+                <div class="card" id="sysTimelineCard">
+                    <h3>System Timeline</h3>
+                    <div class="sys-timeline" id="sysTimeline"><span class="muted">—</span></div>
+                </div>
+                <div class="card decisions-card" id="pipelineCard">
+                    <h3>Recent Decisions
+                        <span class="mode-toggle" role="tablist" aria-label="View mode">
+                            <button class="btn-mini mode-btn sel" data-action="pipeMode" data-mode="basic" role="tab" aria-selected="true">Basic</button>
+                            <button class="btn-mini mode-btn" data-action="pipeMode" data-mode="advanced" role="tab" aria-selected="false">Advanced</button>
+                        </span>
+                        <span class="ops-actions">
+                            <button class="btn-mini" data-action="exportDecision" title="Export JSON">⤓</button>
+                            <button class="btn-mini" data-action="loadDecisions" title="Refresh">⟳</button>
+                        </span>
+                    </h3>
+                    <div class="search-controls">
+                        <select class="log-select" id="decFilterVerdict" data-action="filterDecisions" aria-label="Verdict filter">
+                            <option value="">Any verdict</option><option value="malicious">malicious</option>
+                            <option value="suspicious">suspicious</option><option value="benign">benign</option>
+                            <option value="unknown">unknown</option>
+                        </select>
+                        <select class="log-select" id="decFilterAction" data-action="filterDecisions" aria-label="Action filter">
+                            <option value="">Any action</option><option value="contain">contain</option>
+                            <option value="isolate">isolate</option><option value="monitor">monitor</option>
+                            <option value="none">none</option>
+                        </select>
+                        <input class="auth-input" id="decFilterQ" data-action="filterDecisions" placeholder="filter text…" aria-label="Filter decisions">
                     </div>
+                    <div id="decisionAnalytics"></div>
+                    <div class="decisions-list" id="decisionsList">
+                        <div class="skeleton" aria-busy="true"></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3>⚡ Simulate Alert</h3>
+                    <p class="muted">Drive a synthetic alert through the real pipeline (POST /v1/alerts/simulate).</p>
+                    <div class="simulate-controls">
+                        <button class="btn btn-warning" data-action="simulateAlert" data-alert-type="malicious">⚠️ Malicious</button>
+                        <button class="btn btn-secondary" data-action="simulateAlert" data-alert-type="benign">✓ Benign</button>
+                    </div>
+                    <div class="muted" id="simulateStatus" aria-live="polite"></div>
                 </div>
             </div>
         </section>
 
-        <!-- Services Links -->
+        <!-- Services Links + Operations detail -->
         <section class="services-section" id="sec-services">
             <h2>🔗 Service Links</h2>
+            <div class="svc-detail" id="svcDetail">
+                <h3>Container detail (<span id="svcDetailCount">—</span>)
+                    <button class="btn-mini" data-action="refreshServiceDetail" title="Refresh">↻</button>
+                </h3>
+                <div class="svc-detail-grid" id="serviceDetailGrid"><span class="muted">Loading…</span></div>
+            </div>
 
             <!-- SOAR Stack -->
             <div class="stack-group">
                 <h3>🛡️ SOAR Stack</h3>
                 <div class="services-grid">
-                    <a class="service-link" href="https://localhost/thehive/" target="_blank">
+                    <a class="service-link" data-service-link="thehive" href="#" target="_blank" rel="noopener">
                         <div class="service-card">
                             <h3>TheHive</h3>
                             <p>Case Management</p>
-                            <span class="port">:443 /thehive/</span>
+                            <span class="port" data-service-port="thehive">:443 /thehive/</span>
                             <span class="status" data-service="thehive">●</span>
                         </div>
                     </a>
-                    <a class="service-link" href="https://localhost/cortex/" target="_blank">
+                    <a class="service-link" data-service-link="cortex" href="#" target="_blank" rel="noopener">
                         <div class="service-card">
                             <h3>Cortex</h3>
                             <p>Analysis Engine</p>
-                            <span class="port">:443 /cortex/</span>
+                            <span class="port" data-service-port="cortex">:443 /cortex/</span>
                             <span class="status" data-service="cortex">●</span>
                         </div>
                     </a>
-                    <a class="service-link" href="http://localhost:8081/" target="_blank">
+                    <a class="service-link" data-service-link="shuffle-frontend" href="#" target="_blank" rel="noopener">
                         <div class="service-card">
                             <h3>Shuffle</h3>
                             <p>Workflow Automation</p>
-                            <span class="port">:8081 (HTTP)</span>
+                            <span class="port" data-service-port="shuffle-frontend">—</span>
                             <span class="status" data-service="shuffle-frontend">●</span>
                         </div>
                     </a>
-                    <a class="service-link" href="https://localhost/shuffle-api/" target="_blank">
+                    <a class="service-link" data-service-link="shuffle-backend" href="#" target="_blank" rel="noopener">
                         <div class="service-card">
                             <h3>Shuffle API</h3>
                             <p>Workflow Backend</p>
-                            <span class="port">:443 /shuffle-api/</span>
+                            <span class="port" data-service-port="shuffle-backend">:443 /shuffle-api/</span>
                             <span class="status" data-service="shuffle-backend">●</span>
                         </div>
                     </a>
@@ -185,30 +321,26 @@
             <div class="stack-group">
                 <h3>⚙️ Core Stack</h3>
                 <div class="services-grid">
-                    <a class="service-link" href="https://localhost/api/" target="_blank">
+                    <a class="service-link" data-service-link="api" href="#" target="_blank" rel="noopener">
                         <div class="service-card">
                             <h3>API</h3>
                             <p>REST API</p>
-                            <span class="port">:443 /api/</span>
+                            <span class="port" data-service-port="api">:443 /api/</span>
                             <span class="status" data-service="api">●</span>
                         </div>
                     </a>
-                    <a class="service-link" href="#" target="_blank">
-                        <div class="service-card">
-                            <h3>Elasticsearch</h3>
-                            <p>Search Engine</p>
-                            <span class="port">🔒 :9201 interno</span>
-                            <span class="status" data-service="elasticsearch">●</span>
-                        </div>
-                    </a>
-                    <a class="service-link" href="#" target="_blank">
-                        <div class="service-card">
-                            <h3>Redis</h3>
-                            <p>Cache & Sessions</p>
-                            <span class="port">🔒 :6379 interno</span>
-                            <span class="status" data-service="redis">●</span>
-                        </div>
-                    </a>
+                    <div class="service-card service-card-internal">
+                        <h3>Elasticsearch</h3>
+                        <p>Search Engine</p>
+                        <span class="port">🔒 internal only</span>
+                        <span class="status" data-service="elasticsearch">●</span>
+                    </div>
+                    <div class="service-card service-card-internal">
+                        <h3>Redis</h3>
+                        <p>Cache & Sessions</p>
+                        <span class="port">🔒 internal only</span>
+                        <span class="status" data-service="redis">●</span>
+                    </div>
                 </div>
             </div>
 
@@ -216,30 +348,26 @@
             <div class="stack-group">
                 <h3>📊 Logging Stack</h3>
                 <div class="services-grid">
-                    <a class="service-link" href="#" target="_blank">
-                        <div class="service-card">
-                            <h3>Loki</h3>
-                            <p>Log Aggregation</p>
-                            <span class="port">🔒 :3100 interno</span>
-                            <span class="status" data-service="loki">●</span>
-                        </div>
-                    </a>
-                    <a class="service-link" href="http://localhost:8084/" target="_blank">
+                    <div class="service-card service-card-internal">
+                        <h3>Loki</h3>
+                        <p>Log Aggregation</p>
+                        <span class="port">🔒 internal only</span>
+                        <span class="status" data-service="loki">●</span>
+                    </div>
+                    <a class="service-link" data-service-link="grafana" href="#" target="_blank" rel="noopener">
                         <div class="service-card">
                             <h3>Grafana</h3>
                             <p>Log Visualization</p>
-                            <span class="port">:8084 (HTTP)</span>
+                            <span class="port" data-service-port="grafana">—</span>
                             <span class="status" data-service="grafana">●</span>
                         </div>
                     </a>
-                    <a class="service-link" href="#" target="_blank">
-                        <div class="service-card">
-                            <h3>Promtail</h3>
-                            <p>Log Collector</p>
-                            <span class="port">🔒 :9080 interno</span>
-                            <span class="status" data-service="promtail">●</span>
-                        </div>
-                    </a>
+                    <div class="service-card service-card-internal">
+                        <h3>Promtail</h3>
+                        <p>Log Collector</p>
+                        <span class="port">🔒 internal only</span>
+                        <span class="status" data-service="promtail">●</span>
+                    </div>
                 </div>
             </div>
 
@@ -247,11 +375,11 @@
             <div class="stack-group">
                 <h3>🎯 MISP Stack</h3>
                 <div class="services-grid">
-                    <a class="service-link" href="http://localhost:8083/" target="_blank">
+                    <a class="service-link" data-service-link="misp" href="#" target="_blank" rel="noopener">
                         <div class="service-card">
                             <h3>MISP</h3>
                             <p>Threat Intelligence</p>
-                            <span class="port">:8083 (HTTP)</span>
+                            <span class="port" data-service-port="misp">—</span>
                             <span class="status" data-service="misp">●</span>
                         </div>
                     </a>
@@ -262,11 +390,11 @@
             <div class="stack-group">
                 <h3>🌐 Infrastructure</h3>
                 <div class="services-grid">
-                    <a class="service-link" href="https://localhost/nginx-health" target="_blank">
+                    <a class="service-link" data-service-link="nginx" href="#" target="_blank" rel="noopener">
                         <div class="service-card">
                             <h3>Nginx</h3>
                             <p>Reverse Proxy</p>
-                            <span class="port">:443 /nginx-health</span>
+                            <span class="port" data-service-port="nginx">:443 /nginx-health</span>
                             <span class="status" data-service="nginx">●</span>
                         </div>
                     </a>
@@ -277,11 +405,11 @@
             <div class="stack-group">
                 <h3>📚 Documentation</h3>
                 <div class="services-grid">
-                    <a class="service-link" href="http://localhost:8086/" target="_blank">
+                    <a class="service-link" data-service-link="docs-site" href="#" target="_blank" rel="noopener">
                         <div class="service-card docs-card">
                             <h3>Documentation</h3>
                             <p>Project Documentation</p>
-                            <span class="port">:8086 (HTTP)</span>
+                            <span class="port" data-service-port="docs-site">—</span>
                             <span class="status" data-service="docs-site">●</span>
                         </div>
                     </a>
@@ -294,36 +422,49 @@
             <h2>🧪 Test Management</h2>
             <div class="testing-controls">
                 <div class="test-categories">
-                    <button class="btn btn-test" data-category="unit" data-action="runTests">
+                    <button class="btn btn-test" data-min-role="admin" data-category="unit" data-action="runTests">
                         Unit Tests
                     </button>
-                    <button class="btn btn-test" data-category="integration" data-action="runTests">
+                    <button class="btn btn-test" data-min-role="admin" data-category="integration" data-action="runTests">
                         Integration Tests
                     </button>
-                    <button class="btn btn-test" data-category="e2e" data-action="runTests">
+                    <button class="btn btn-test" data-min-role="admin" data-category="e2e" data-action="runTests">
                         E2E Tests
                     </button>
-                    <button class="btn btn-test" data-category="atomic" data-action="runTests">
+                    <button class="btn btn-test" data-min-role="admin" data-category="atomic" data-action="runTests">
                         Atomic Tests
                     </button>
-                    <button class="btn btn-test" data-category="performance" data-action="runTests">
+                    <button class="btn btn-test" data-min-role="admin" data-category="performance" data-action="runTests">
                         Performance Tests
                     </button>
-                    <button class="btn btn-test" data-category="security" data-action="runTests">
+                    <button class="btn btn-test" data-min-role="admin" data-category="security" data-action="runTests">
                         Security Tests
                     </button>
-                    <button class="btn btn-test" data-category="smoke" data-action="runTests">
+                    <button class="btn btn-test" data-min-role="admin" data-category="smoke" data-action="runTests">
                         🔥 Smoke Tests
                     </button>
-                    <button class="btn btn-primary btn-large" data-action="runTests">
+                    <button class="btn btn-primary btn-large" data-min-role="admin" data-category="all" data-action="runTests">
                         🚀 Run All Tests
                     </button>
                 </div>
             </div>
 
-            <!-- Test Results -->
+            <!-- Test Results — async job view (JOBS-001) -->
             <div class="test-results" id="testResults" style="display: none;">
-                <h3>Test Results</h3>
+                <div class="job-header">
+                    <h3>Test Job</h3>
+                    <span class="ops-actions">
+                        <button class="btn-mini" id="jobExportBtn" data-action="exportJob" style="display: none;" title="Export run as JSON">⤓ Export</button>
+                        <button class="btn-mini" id="jobJunitBtn" data-action="downloadJunit" style="display: none;" title="Download JUnit XML">⤓ JUnit</button>
+                        <button class="btn-mini" id="jobRerunBtn" data-action="rerunFailed" data-min-role="operator" style="display: none;" title="Re-run only failed tests">↻ Failed</button>
+                        <button class="btn-mini" id="jobRetryBtn" data-action="retryJob" data-min-role="operator" style="display: none;" title="Re-run this suite">↻ Retry</button>
+                        <button class="btn-mini btn-warning" id="jobCancelBtn" data-action="cancelJob" style="display: none;">Cancel job</button>
+                    </span>
+                </div>
+                <div class="job-status-row">
+                    <span class="job-status" id="jobStatus" aria-live="polite">—</span>
+                    <span class="muted" id="jobProgress"></span>
+                </div>
                 <div class="results-summary" id="resultsSummary">
                     <div class="summary-item passed">
                         <span class="count" id="passedCount">0</span>
@@ -345,6 +486,206 @@
                 <div class="results-details" id="resultsDetails">
                     <pre id="resultsOutput"></pre>
                 </div>
+            </div>
+
+            <!-- Job history -->
+            <div class="job-history-card">
+                <h3>Job history <button class="btn-mini" data-action="loadJobHistory" title="Refresh">↻</button></h3>
+                <div class="decisions-list" id="jobHistory"><span class="muted">Loading…</span></div>
+            </div>
+
+            <div class="job-history-card">
+                <h3>Run alerts <button class="btn-mini" data-action="loadTestAlerts" title="Refresh">↻</button></h3>
+                <div class="decisions-list" id="testAlerts"><span class="muted">Coverage/regression signals</span></div>
+            </div>
+        </section>
+
+        <!-- Operations center: DLQ + alert search + audit -->
+        <section class="ops-section" id="sec-ops">
+            <h2>🛠️ Operations Center</h2>
+
+            <div class="ops-card" id="approvalsCard">
+                <h3>⛔ Containment Approvals
+                    <span class="ops-actions">
+                        <button class="btn-mini" data-action="loadApprovals" title="Refresh">↻</button>
+                    </span>
+                </h3>
+                <div class="decisions-list" id="approvalsList"><span class="muted">—</span></div>
+            </div>
+
+            <div class="ops-card">
+                <h3>Dead-Letter Queue (<span id="dlqCount">—</span>)
+                    <span class="ops-actions">
+                        <button class="btn-mini" data-action="loadDlq" title="Refresh">↻</button>
+                        <button class="btn-mini" data-action="groupDlq" title="Group by error">▤ Group</button>
+                        <button class="btn-mini" data-action="diagnoseDlq" title="Auto-diagnose failure groups">⚕ Diagnose</button>
+                        <button class="btn-mini" data-action="exportDlq" title="Download JSON snapshot">⤓ Export</button>
+                        <button class="btn-mini" data-min-role="operator" data-action="importDlq" title="Import JSON snapshot into DLQ">⤒ Import</button>
+                        <button class="btn-mini" data-min-role="operator" data-action="forwardEntry" title="Forward entry to another stream">⇉ Forward</button>
+                        <button class="btn-mini" data-min-role="operator" data-action="redriveScheduled" title="Schedule a delayed mass redrive">⏱ Schedule</button>
+                        <button class="btn-mini" data-min-role="operator" data-action="redriveAll" title="Redrive every entry">↻↻ Redrive all</button>
+                        <button class="btn-mini btn-warning" data-min-role="admin" data-action="purgeDlq" title="Purge DLQ (auto-snapshots first)">🗑 Purge</button>
+                    </span>
+                </h3>
+                <div class="decisions-list" id="dlqList"><span class="muted">Loading…</span></div>
+                <div class="dlq-detail" id="dlqDetail" style="display: none;">
+                    <h4>Entry detail</h4>
+                    <div id="dlqDetailMeta"></div>
+                    <pre class="exec-result" id="dlqPayload"></pre>
+                </div>
+            </div>
+
+            <div class="ops-card">
+                <h3>Alert search</h3>
+                <div class="search-controls">
+                    <input class="auth-input" id="alertSearchId" placeholder="alert_id" aria-label="Alert ID">
+                    <input class="auth-input" id="alertSearchQ" placeholder="free text (hash, IP, technique…)" aria-label="Free text search">
+                    <input class="auth-input" id="alertSearchHost" placeholder="hostname" aria-label="Hostname filter">
+                    <select class="log-select" id="alertSearchVerdict" aria-label="Status filter">
+                        <option value="">Any status</option>
+                        <option value="processed">processed</option>
+                        <option value="received">received</option>
+                    </select>
+                    <button class="btn btn-primary" data-action="searchAlerts">Search</button>
+                    <button class="btn btn-secondary" data-action="clearAlertSearch">Clear</button>
+                    <button class="btn btn-secondary" data-action="compareDecisions" title="Diff 2-4 alerts side-by-side">⇄ Compare</button>
+                    <button class="btn-mini" data-action="saveSearchFav" title="Save this query as favorite">☆</button>
+                    <select class="log-select" id="searchFavs" data-action="applySearchFav" aria-label="Saved searches">
+                        <option value="">Favorites…</option>
+                    </select>
+                    <button class="btn-mini" data-action="shareView" title="Copy shareable URL">🔗</button>
+                </div>
+                <div class="decisions-list" id="alertSearchResults"><span class="muted">Enter a query</span></div>
+                <div class="dlq-detail" id="alertTimeline" aria-live="polite"><span class="muted">Click a result to see its timeline</span></div>
+            </div>
+
+            <div class="ops-card">
+                <h3>Alert analytics
+                    <span class="ops-actions">
+                        <select class="log-select" id="aggRange" data-action="loadAggregations" aria-label="Time range">
+                            <option value="1">1h</option>
+                            <option value="24" selected>24h</option>
+                            <option value="48">48h</option>
+                            <option value="168">7d</option>
+                            <option value="720">30d</option>
+                        </select>
+                        <button class="btn-mini" data-action="loadAggregations" title="Refresh">↻</button>
+                    </span>
+                </h3>
+                <div id="alertAggs"><div class="skeleton" aria-busy="true"></div></div>
+            </div>
+
+            <div class="ops-card">
+                <h3>Console health</h3>
+                <div class="ui-health" id="uiHealth"><span class="muted">collecting…</span></div>
+            </div>
+
+            <div class="ops-card" id="sloCard">
+                <h3>🎯 SLO <button class="btn-mini" data-action="loadSlo" title="Refresh">↻</button></h3>
+                <div id="sloList"><div class="skeleton" aria-busy="true"></div></div>
+            </div>
+
+            <div class="ops-card" id="attackCovCard">
+                <h3>🛡️ ATT&CK coverage <button class="btn-mini" data-action="loadAttackCoverage" title="Refresh">↻</button></h3>
+                <div id="attackCov"><div class="skeleton" aria-busy="true"></div></div>
+            </div>
+
+            <div class="ops-card" id="sigmaCard">
+                <h3>📐 Sigma matches <button class="btn-mini" data-action="loadSigma" title="Refresh">↻</button></h3>
+                <div id="sigmaList"><div class="skeleton" aria-busy="true"></div></div>
+            </div>
+
+            <div class="ops-card">
+                <h3>📄 Incident report</h3>
+                <div class="search-controls">
+                    <input class="auth-input" id="incidentId" placeholder="alert_id" aria-label="Alert ID for incident report">
+                    <button class="btn-mini" data-action="incidentReport">Open report</button>
+                </div>
+            </div>
+
+            <div class="ops-card" id="grantsCard" data-min-role="admin">
+                <h3>🔑 RBAC grants <button class="btn-mini" data-action="loadGrants" title="Refresh">↻</button></h3>
+                <div class="search-controls">
+                    <input class="auth-input" id="grantSub" placeholder="subject" aria-label="Grant subject">
+                    <select class="log-select" id="grantPerm" aria-label="Permission">
+                        <option value="">permission…</option>
+                    </select>
+                    <select class="log-select" id="grantTtl" aria-label="Grant TTL">
+                        <option value="3600">1h</option><option value="86400">24h</option>
+                        <option value="604800">7d</option>
+                    </select>
+                    <button class="btn-mini" data-action="createGrant">Grant</button>
+                </div>
+                <div id="grantsList"><div class="skeleton" aria-busy="true"></div></div>
+            </div>
+
+            <div class="ops-card">
+                <h3>⚗ Experiment A/B</h3>
+                <div class="search-controls">
+                    <input class="auth-input" id="expA" placeholder="variant A" value="baseline" aria-label="Variant A">
+                    <input class="auth-input" id="expB" placeholder="variant B" value="current" aria-label="Variant B">
+                    <button class="btn-mini" data-action="runExperiment">Compare</button>
+                </div>
+                <div id="expResult"><span class="muted">Compare two pipeline variants</span></div>
+            </div>
+
+            <div class="ops-card" data-min-role="analyst">
+                <h3>🧬 IOC cache</h3>
+                <div class="search-controls">
+                    <input class="auth-input" id="iocKey" placeholder="ioc key (sha256/ip/domain)" aria-label="IOC key">
+                    <input class="auth-input" id="iocValue" placeholder="verdict/value" aria-label="IOC value">
+                    <select class="log-select" id="iocTtl" aria-label="IOC TTL">
+                        <option value="3600">1h</option><option value="86400">24h</option>
+                    </select>
+                    <button class="btn-mini" data-action="cacheIoc">Cache</button>
+                </div>
+                <pre class="exec-result" id="iocResult" style="min-height:2em"></pre>
+            </div>
+
+
+            <div class="ops-card">
+                <h3>Audit trail
+                    <span class="ops-actions">
+                        <button class="btn-mini" data-action="loadAudit" title="Refresh">↻</button>
+                        <button class="btn-mini" data-action="exportAudit" title="Download JSON">⤓ Export</button>
+                    </span>
+                </h3>
+                <div class="decisions-list" id="auditList"><span class="muted">Loading…</span></div>
+            </div>
+        </section>
+
+        <!-- Integrations Section (wave-8b): external SOAR services -->
+        <section class="ops-section" id="sec-int">
+            <h2>⬡ Integrations</h2>
+            <div class="ops-card" id="intHealthCard">
+                <h3>Service health <button class="btn-mini" data-action="loadIntHealth" title="Refresh">↻</button></h3>
+                <div id="intHealth"><div class="skeleton" aria-busy="true"></div></div>
+            </div>
+            <div class="ops-card" id="hiveCard">
+                <h3>🐝 TheHive cases <button class="btn-mini" data-action="loadHive" title="Refresh">↻</button></h3>
+                <div class="decisions-list" id="hiveList"><div class="skeleton" aria-busy="true"></div></div>
+            </div>
+            <div class="ops-card" id="mispCard">
+                <h3>🛰 MISP events <button class="btn-mini" data-action="loadMisp" title="Refresh">↻</button></h3>
+                <div class="decisions-list" id="mispList"><div class="skeleton" aria-busy="true"></div></div>
+            </div>
+            <div class="ops-card" id="cortexCard">
+                <h3>🧠 Cortex analyzers <button class="btn-mini" data-action="loadCortex" title="Refresh">↻</button></h3>
+                <div id="cortexList"><div class="skeleton" aria-busy="true"></div></div>
+            </div>
+            <div class="ops-card" id="shuffleWfCard">
+                <h3>🔀 Shuffle workflows <button class="btn-mini" data-action="loadShuffleWf" title="Refresh">↻</button></h3>
+                <div class="decisions-list" id="shuffleWfList"><div class="skeleton" aria-busy="true"></div></div>
+            </div>
+            <div class="ops-card" id="taxiiCard">
+                <h3>📡 TAXII / STIX
+                    <span class="ops-actions">
+                        <button class="btn-mini" data-action="loadTaxii" title="Refresh">↻</button>
+                        <button class="btn-mini" data-action="stixPreview" title="Preview bundle">👁</button>
+                        <button class="btn-mini" data-action="stixBundle" title="Download STIX bundle">⤓ Bundle</button>
+                    </span>
+                </h3>
+                <div id="taxiiList"><div class="skeleton" aria-busy="true"></div></div>
             </div>
         </section>
 
@@ -372,13 +713,13 @@
         <section class="backup-section" id="sec-backups">
             <h2>💾 Backup Management</h2>
             <div class="backup-controls">
-                <button class="btn btn-primary" data-action="createBackup">Create Backup</button>
+                <button class="btn btn-primary" data-min-role="admin" data-action="createBackup">Create Backup</button>
                 <button class="btn btn-secondary" data-action="listBackups">List Backups</button>
                 <div class="restore-section">
                     <select class="backup-select" id="backupList" aria-label="Backup to restore">
                         <option value="">Select backup...</option>
                     </select>
-                    <button class="btn btn-warning" data-action="restoreBackup">Restore</button>
+                    <button class="btn btn-warning" data-min-role="admin" data-action="restoreBackup">Restore</button>
                 </div>
             </div>
             <div class="backup-status" id="backupStatus"></div>
@@ -386,12 +727,12 @@
     </main>
 
         <!-- Execution detail drawer (WEB-DETAIL-001) -->
-        <div class="exec-modal" id="execModal" style="display: none;" role="dialog" aria-modal="true" aria-label="Execution detail">
+        <div class="exec-modal" id="execModal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="execModalTitle">
             <div class="exec-modal-backdrop" data-action="closeExec"></div>
             <div class="exec-modal-panel">
                 <div class="exec-modal-header">
                     <h3 id="execModalTitle">Execution detail</h3>
-                    <button class="btn-mini" data-action="closeExec" title="Close">✕</button>
+                    <button class="btn-mini" id="execModalClose" data-action="closeExec" title="Close" aria-label="Close execution detail">✕</button>
                 </div>
                 <div class="exec-modal-actions">
                     <button class="btn-mini" data-action="copyExecId" title="Copy execution id">⧉ Copy ID</button>
