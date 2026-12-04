@@ -389,6 +389,7 @@ make docs-lint
 - Utilizar TLS y credenciales seguras en todo momento
 - Realizar copias de seguridad periódicas de la configuración
 - Mantener actualizadas las dependencias y Docker images
+- Reportar vulnerabilidades siguiendo la política de seguridad en **[SECURITY.md](SECURITY.md)**
 
 ---
 

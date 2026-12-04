@@ -18,11 +18,18 @@ dependencies = [
     # uvicorn --loop auto selects uvloop automatically when installed.
     "uvloop>=0.19,<0.22; sys_platform != 'win32'",
     "httptools>=0.6,<0.7",
+    # WEB-LOGS-003: WebSocket backend for uvicorn — without it /ws/logs
+    # upgrades fall through to HTTP routing and 404 (tested via TestClient
+    # in CI, which does not exercise a real WS handshake).
+    "websockets>=13.0,<18",
     "pydantic>=2.0.0,<3.0",
     "redis>=4.0.0,<9.0",
     "docker>=6.0.0,<8.0",
     "psutil>=5.9.0,<8.0",
     "PyJWT>=2.8.0,<3.0",
+    # RS256/ES256 JWT signing + JWKS (A1.4) — asymmetric keys require
+    # cryptography; PyJWT only wires algorithms when it is installed.
+    "cryptography>=42.0.0,<51.0",
     "python-dotenv>=1.0.0,<2.0",
     # Imported directly by src/ — must not rely on transitive resolution
     # (fawltydeps check_undeclared).
@@ -30,12 +37,21 @@ dependencies = [
     "starlette>=0.40,<2.0",
     "urllib3>=2.0,<3.0",
     "pyyaml>=6.0.0,<7.0",
+    # Reference implementations replacing hand-rolled code:
+    # pyotp — RFC 6238 TOTP (stdlib port removed from user_directory).
+    "pyotp>=2.9.0,<3.0",
+    # jsonschema — full Draft-7 contract validation (interfaces/api/
+    # validation.py previously enforced only a keyword subset).
+    "jsonschema>=4.17.0,<5.0",
+    # stix2-patterns — official OASIS STIX-pattern grammar validator;
+    # guards every pattern the STIX export domain service emits.
+    "stix2-patterns>=2.0.0,<3.0",
     # O1: distributed tracing (enabled via OTEL_ENABLED=1; spans export
     # over OTLP/HTTP — FastAPI + requests auto-instrumented).
     "opentelemetry-sdk>=1.37.0,<2.0",
     "opentelemetry-exporter-otlp-proto-http>=1.37.0,<2.0",
-    "opentelemetry-instrumentation-fastapi>=0.58b0,<0.59",
-    "opentelemetry-instrumentation-requests>=0.58b0,<0.59",
+    "opentelemetry-instrumentation-fastapi>=0.66b2,<0.67",
+    "opentelemetry-instrumentation-requests>=0.66b2,<0.67",
 ]
 
 [project.optional-dependencies]
@@ -374,7 +390,10 @@ source_paths = [
     "src/soar_lab/security/",
     "src/soar_lab/resilience/",
 ]
-pytest_add_cli_args = ["-q", "--tb=no", "--timeout=120", "--no-cov", "-o", "addopts=", "-o", "pythonpath=.", "-p", "no:cacheprovider", "--deselect", "tests/unit/test_property_based.py", "--deselect", "tests/unit/test_fase1_hardening.py::TestRepoRootDotenv::test_es_credentials_ignore_cwd_decoy"]
+# Deselected: property_based (hypothesis profiles), cwd-decoy (env-sensitive),
+# test_even_sample_uses_true_median (order-dependent under pytest-randomly seeds —
+# passes in isolation; scripts-quality test outside the mutation scope).
+pytest_add_cli_args = ["-q", "--tb=no", "--timeout=120", "--no-cov", "-o", "addopts=", "-o", "pythonpath=.", "-p", "no:cacheprovider", "--deselect", "tests/unit/test_property_based.py", "--deselect", "tests/unit/test_fase1_hardening.py::TestRepoRootDotenv::test_es_credentials_ignore_cwd_decoy", "--deselect", "tests/unit/quality/test_generate_e2e_report.py::TestMttdMedian::test_even_sample_uses_true_median"]
 pytest_add_cli_args_test_selection = ["tests/unit/"]
 # `*/ports/*` holds only Protocol `...` stubs — mutating declarations cannot
 # produce observable behavior differences (equivalent mutants by construction)

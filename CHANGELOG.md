@@ -1,8 +1,8 @@
 # Changelog — SOAR Ransomware Lab
 
-Toda la historia detallada de cambios académicos y de implementación se mantiene en:
-
-- [docs/thesis/CHANGELOG_THESIS_UPDATE.md](docs/thesis/CHANGELOG_THESIS_UPDATE.md)
+Toda la historia detallada de cambios académicos y de implementación se mantiene en el
+[Anexo G de `docs/project/annexes.md`](docs/project/annexes.md#anexo-g-documentación-de-mejoras-implementadas)
+(antes `docs/thesis/CHANGELOG_THESIS_UPDATE.md` → `docs/thesis/appendix_g.md`, migrado en commit `4f2ea35`).
 
 ## [Unreleased]
 

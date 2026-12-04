@@ -12,7 +12,9 @@ COMPOSE_FILES := -f infra/docker/compose/docker-compose.yml \
                  -f infra/docker/compose/docker-compose.misp.yml \
                  -f infra/docker/compose/docker-compose.opensearch.yml \
                  -f infra/docker/compose/docker-compose.api.yml \
-                 -f infra/docker/compose/logging/docker-compose.logging.yml
+                 -f infra/docker/compose/logging/docker-compose.logging.yml \
+                 -f infra/docker/compose/docker-compose.taxii.yml \
+                 -f infra/docker/compose/docker-compose.victim.yml
 # Secure-by-default (DK-P0-001): `make up` always composes the hardened
 # overlay. The relaxed lab topology (API as root, RW docker socket, optional
 # auth) requires an explicit opt-out: `make up-lab` or `make up LAB=1`.
@@ -26,23 +28,24 @@ DC := docker compose -p $(PROJECT) $(COMPOSE_FILES) --env-file .env
 .PHONY: help install install-dev
 .PHONY: up up-lab down restart logs ps health
 .PHONY: test-unit test-integration test-integration-external test-e2e test-atomic test-smoke test-security test-performance test-local test-all test-coverage test-docker-runtime preflight doctor
-.PHONY: test-e2e-report
-.PHONY: test-e2e-tc00 test-e2e-tc00-01 test-e2e-tc00-02 test-e2e-tc00-03 test-e2e-tc00-04 test-e2e-tc01 test-e2e-tc01-01 test-e2e-tc01-02 test-e2e-tc01-03 test-e2e-tc01-04 test-e2e-tc01-05 test-e2e-tc01-06 test-e2e-tc01-07 test-e2e-tc01-08 test-e2e-tc01-09 test-e2e-tc01-10 test-e2e-tc01-11 test-e2e-tc02 test-e2e-tc02-01 test-e2e-tc02-02 test-e2e-tc02-03 test-e2e-tc02-04 test-e2e-tc02-05 test-e2e-tc03 test-e2e-tc03-01 test-e2e-tc04 test-e2e-tc04-01 test-e2e-tc04-02 test-e2e-tc04-03 test-e2e-tc04-04 test-e2e-tc04-05 test-e2e-tc04-06 test-e2e-tc04-07 test-e2e-tc04-08 test-e2e-tc05 test-e2e-tc05-01 test-e2e-tc05-02 test-e2e-tc05-03 test-e2e-tc05-04 test-e2e-tc06 test-e2e-tc06-01 test-e2e-tc06-02 test-e2e-tc07 test-e2e-tc07-01 test-e2e-tc07-02 test-e2e-tc07-03 test-e2e-tc07-04 test-e2e-tc07-05 test-e2e-tc08 test-e2e-tc08-01 test-e2e-tc08-02 test-e2e-tc08-03 test-e2e-tc08-04 test-e2e-tc09 test-e2e-tc09-01 test-e2e-tc09-02 test-e2e-tc09-03 test-e2e-tc09-04 test-e2e-tc09-05 test-e2e-tc09-06 test-e2e-tc09-07 test-e2e-tc10 test-e2e-tc10-01 test-e2e-tc10-02 test-e2e-tc10-03 test-e2e-tc10-04 test-e2e-tc10-05 test-e2e-tc10-06 test-e2e-tc10-07 test-e2e-tc11 test-e2e-tc11-01 test-e2e-tc11-02 test-e2e-tc11-03 test-e2e-tc11-04 test-e2e-tc11-05 test-e2e-tc11-06 test-e2e-tc11-07 test-e2e-tc11-08 test-e2e-tc11-09 test-e2e-tc11-10 test-e2e-tc11-11 test-e2e-tc12 test-e2e-tc12-01 test-e2e-tc12-02 test-e2e-tc12-03 test-e2e-tc12-04 test-e2e-tc12-05 test-e2e-tc12-06 test-e2e-tc12-07 test-e2e-tc12-08 test-e2e-tc12-09 test-e2e-tc12-10 test-e2e-tc13 test-e2e-tc13-01 test-e2e-tc13-02 test-e2e-tc13-03 test-e2e-tc13-04 test-e2e-tc13-05 test-e2e-tc13-06 test-e2e-tc13-07 test-e2e-tc13-08 test-e2e-tc13-09 test-e2e-tc13-10 test-e2e-tc13-11 test-e2e-tc13-12 test-e2e-tc13-13 test-e2e-tc14 test-e2e-tc14-01 test-e2e-tc14-02 test-e2e-tc14-03 test-e2e-tc14-04 test-e2e-tc14-05 test-e2e-tc14-06 test-e2e-tc14-07 test-e2e-tc15 test-e2e-tc15-01 test-e2e-tc15-02 test-e2e-tc15-03 test-e2e-tc15-04 test-e2e-tc15-05 test-e2e-tc15-06 test-e2e-tc16 test-e2e-tc16-01 test-e2e-tc16-02 test-e2e-tc16-03 test-e2e-tc17 test-e2e-tc17-01 test-e2e-tc17-02 test-e2e-tc17-03 test-e2e-tc17-04 test-e2e-tc17-05 test-e2e-tc17-06 test-e2e-tc17-07 test-e2e-tc17-08 test-e2e-tc18 test-e2e-tc18-01 test-e2e-tc18-02 test-e2e-tc18-03 test-e2e-tc19 test-e2e-tc19-01 test-e2e-tc20 test-e2e-tc20-01 test-e2e-tc21 test-e2e-tc21-01 test-e2e-tc21-02 test-e2e-tc22 test-e2e-tc22-01 test-e2e-tc22-02 test-e2e-tc23 test-e2e-tc23-01 test-e2e-tc24 test-e2e-tc24-01 test-e2e-tc24-02 test-e2e-tc24-03 test-e2e-tc24-04 test-e2e-tc25 test-e2e-tc25-01 test-e2e-tc25-02 test-e2e-tc25-03 test-e2e-tc26 test-e2e-tc26-01 test-e2e-tc26-02 test-e2e-tc27 test-e2e-tc27-01 test-e2e-tc27-02 test-e2e-tc28 test-e2e-tc28-01 test-e2e-tc28-02 test-e2e-tc28-03 test-e2e-tc28-04 test-e2e-tc28-05 test-e2e-tc28-06 test-e2e-tc28-07 test-e2e-tc28-08 test-e2e-tc28-09 test-e2e-tc29 test-e2e-tc29-01 test-e2e-tc30 test-e2e-tc30-01 test-e2e-tc30-02 test-e2e-tc30-03 test-e2e-tc31 test-e2e-tc31-01 test-e2e-tc31-02 test-e2e-tc31-03 test-e2e-tc32 test-e2e-tc32-01 test-e2e-tc32-02 test-e2e-tc32-03 test-e2e-tc32-04 test-e2e-tc32-05 test-e2e-kpi-01 test-e2e-kpi-01-01 test-e2e-kpi-02 test-e2e-kpi-02-01 test-e2e-kpi-02-02 test-e2e-kpi-03 test-e2e-kpi-03-01 test-e2e-kpi-04 test-e2e-kpi-04-01 test-e2e-kpi-05 test-e2e-kpi-05-01 test-e2e-tc33 test-e2e-tc33-01 test-e2e-tc33-02 test-e2e-tc33-03 test-e2e-tc33-04 test-e2e-tc33-05 test-e2e-tc33-06 test-e2e-tc33-07 test-e2e-tc33-08 test-e2e-tc33-09 test-e2e-tc33-10 test-e2e-kpi-06 test-e2e-kpi-06-01 test-e2e-kpi-06-02 test-e2e-kpi-06-03 test-e2e-kpi-06-04 test-e2e-kpi-06-05 test-e2e-kpi-06-06 test-e2e-kpi-06-07 test-e2e-kpi-06-08 test-e2e-kpi-06-09 test-e2e-tc34 test-e2e-tc34-01 test-e2e-tc34-02 test-e2e-tc34-03 test-e2e-tc34-04 test-e2e-tc34-05 test-e2e-tc34-06 test-e2e-tc14-08 test-e2e-tc14-09 test-e2e-tc14-10 test-e2e-tc25-04 test-e2e-tc11-12 test-e2e-tc11-13 test-e2e-tc34-07 test-e2e-tc35 test-e2e-tc36 test-e2e-tc37 test-e2e-tc38 test-e2e-tc39 test-e2e-tc40 test-e2e-tc41 test-e2e-destructive test-e2e-non-destructive
+.PHONY: test-e2e-report campaign-manifest objectives-matrix repro-package reproduce-thesis preflight-checks kpi-analysis
+.PHONY: test-e2e-tc00 test-e2e-tc00-01 test-e2e-tc00-02 test-e2e-tc00-03 test-e2e-tc00-04 test-e2e-tc01 test-e2e-tc01-01 test-e2e-tc01-02 test-e2e-tc01-03 test-e2e-tc01-04 test-e2e-tc01-05 test-e2e-tc01-06 test-e2e-tc01-07 test-e2e-tc01-08 test-e2e-tc01-09 test-e2e-tc01-10 test-e2e-tc01-11 test-e2e-tc02 test-e2e-tc02-01 test-e2e-tc02-02 test-e2e-tc02-03 test-e2e-tc02-04 test-e2e-tc02-05 test-e2e-tc03 test-e2e-tc03-01 test-e2e-tc04 test-e2e-tc04-01 test-e2e-tc04-02 test-e2e-tc04-03 test-e2e-tc04-04 test-e2e-tc04-05 test-e2e-tc04-06 test-e2e-tc04-07 test-e2e-tc04-08 test-e2e-tc05 test-e2e-tc05-01 test-e2e-tc05-02 test-e2e-tc05-03 test-e2e-tc05-04 test-e2e-tc06 test-e2e-tc06-01 test-e2e-tc06-02 test-e2e-tc07 test-e2e-tc07-01 test-e2e-tc07-02 test-e2e-tc07-03 test-e2e-tc07-04 test-e2e-tc07-05 test-e2e-tc08 test-e2e-tc08-01 test-e2e-tc08-02 test-e2e-tc08-03 test-e2e-tc08-04 test-e2e-tc09 test-e2e-tc09-01 test-e2e-tc09-02 test-e2e-tc09-03 test-e2e-tc09-04 test-e2e-tc09-05 test-e2e-tc09-06 test-e2e-tc09-07 test-e2e-tc10 test-e2e-tc10-01 test-e2e-tc10-02 test-e2e-tc10-03 test-e2e-tc10-04 test-e2e-tc10-05 test-e2e-tc10-06 test-e2e-tc10-07 test-e2e-tc11 test-e2e-tc11-01 test-e2e-tc11-02 test-e2e-tc11-03 test-e2e-tc11-04 test-e2e-tc11-05 test-e2e-tc11-06 test-e2e-tc11-07 test-e2e-tc11-08 test-e2e-tc11-09 test-e2e-tc11-10 test-e2e-tc11-11 test-e2e-tc12 test-e2e-tc12-01 test-e2e-tc12-02 test-e2e-tc12-03 test-e2e-tc12-04 test-e2e-tc12-05 test-e2e-tc12-06 test-e2e-tc12-07 test-e2e-tc12-08 test-e2e-tc12-09 test-e2e-tc12-10 test-e2e-tc13 test-e2e-tc13-01 test-e2e-tc13-02 test-e2e-tc13-03 test-e2e-tc13-04 test-e2e-tc13-05 test-e2e-tc13-06 test-e2e-tc13-07 test-e2e-tc13-08 test-e2e-tc13-09 test-e2e-tc13-10 test-e2e-tc13-11 test-e2e-tc13-12 test-e2e-tc13-13 test-e2e-tc14 test-e2e-tc14-01 test-e2e-tc14-02 test-e2e-tc14-03 test-e2e-tc14-04 test-e2e-tc14-05 test-e2e-tc14-06 test-e2e-tc14-07 test-e2e-tc15 test-e2e-tc15-01 test-e2e-tc15-02 test-e2e-tc15-03 test-e2e-tc15-04 test-e2e-tc15-05 test-e2e-tc15-06 test-e2e-tc16 test-e2e-tc16-01 test-e2e-tc16-02 test-e2e-tc16-03 test-e2e-tc17 test-e2e-tc17-01 test-e2e-tc17-02 test-e2e-tc17-03 test-e2e-tc17-04 test-e2e-tc17-05 test-e2e-tc17-06 test-e2e-tc17-07 test-e2e-tc17-08 test-e2e-tc18 test-e2e-tc18-01 test-e2e-tc18-02 test-e2e-tc18-03 test-e2e-tc19 test-e2e-tc19-01 test-e2e-tc20 test-e2e-tc20-01 test-e2e-tc21 test-e2e-tc21-01 test-e2e-tc21-02 test-e2e-tc22 test-e2e-tc22-01 test-e2e-tc22-02 test-e2e-tc23 test-e2e-tc23-01 test-e2e-tc24 test-e2e-tc24-01 test-e2e-tc24-02 test-e2e-tc24-03 test-e2e-tc24-04 test-e2e-tc25 test-e2e-tc25-01 test-e2e-tc25-02 test-e2e-tc25-03 test-e2e-tc26 test-e2e-tc26-01 test-e2e-tc26-02 test-e2e-tc27 test-e2e-tc27-01 test-e2e-tc27-02 test-e2e-tc28 test-e2e-tc28-01 test-e2e-tc28-02 test-e2e-tc28-03 test-e2e-tc28-04 test-e2e-tc28-05 test-e2e-tc28-06 test-e2e-tc28-07 test-e2e-tc28-08 test-e2e-tc28-09 test-e2e-tc29 test-e2e-tc29-01 test-e2e-tc30 test-e2e-tc30-01 test-e2e-tc30-02 test-e2e-tc30-03 test-e2e-tc31 test-e2e-tc31-01 test-e2e-tc31-02 test-e2e-tc31-03 test-e2e-tc32 test-e2e-tc32-01 test-e2e-tc32-02 test-e2e-tc32-03 test-e2e-tc32-04 test-e2e-tc32-05 test-e2e-kpi-01 test-e2e-kpi-01-01 test-e2e-kpi-02 test-e2e-kpi-02-01 test-e2e-kpi-02-02 test-e2e-kpi-03 test-e2e-kpi-03-01 test-e2e-kpi-04 test-e2e-kpi-04-01 test-e2e-kpi-05 test-e2e-kpi-05-01 test-e2e-tc33 test-e2e-tc33-01 test-e2e-tc33-02 test-e2e-tc33-03 test-e2e-tc33-04 test-e2e-tc33-05 test-e2e-tc33-06 test-e2e-tc33-07 test-e2e-tc33-08 test-e2e-tc33-09 test-e2e-tc33-10 test-e2e-kpi-06 test-e2e-kpi-06-01 test-e2e-kpi-06-02 test-e2e-kpi-06-03 test-e2e-kpi-06-04 test-e2e-kpi-06-05 test-e2e-kpi-06-06 test-e2e-kpi-06-07 test-e2e-kpi-06-08 test-e2e-kpi-06-09 test-e2e-tc34 test-e2e-tc34-01 test-e2e-tc34-02 test-e2e-tc34-03 test-e2e-tc34-04 test-e2e-tc34-05 test-e2e-tc34-06 test-e2e-tc14-08 test-e2e-tc14-09 test-e2e-tc14-10 test-e2e-tc25-04 test-e2e-tc11-12 test-e2e-tc11-13 test-e2e-tc34-07 test-e2e-tc35 test-e2e-tc36 test-e2e-tc37 test-e2e-tc38 test-e2e-tc39 test-e2e-tc40 test-e2e-tc41 test-e2e-tc42 test-e2e-destructive test-e2e-non-destructive
 .PHONY: test-e2e-new-features
 .PHONY: sync-src sync-tests
-.PHONY: metrics backup restore
+.PHONY: metrics backup restore audit-deps
 .PHONY: backup-core backup-obs capacity-obs drill-core drill-obs grafana-reload init-tenzir-token rotate-secrets secrets-inventory test-collect test-contract test-coverage-critical test-e2e-a11y validate-workflows verify verify-certs
-.PHONY: clean reset
+.PHONY: clean reset fetch-gminst4ll-samples
 .PHONY: certs deps deps-test deps-lint generate-secrets generate-iocs validate-credentials
 .PHONY: lint lint-fix docs-lint e2e-lint
-.PHONY: quality mutation test-review holistic-review audit-report build-dataset e2e-lint evidence-score load-report chaos-campaign
-.PHONY: logs-service dev-reload dev-shell dev-debug docs-build docs-serve
+.PHONY: quality mutation mutation-audit test-review holistic-review audit-report build-dataset e2e-lint evidence-score load-report chaos-campaign flake-hunt
+.PHONY: logs-service dev-reload dev-shell dev-debug docs-build docs-serve docs-site-build
 .PHONY: scan-secrets test-report export-cacao export-stix verify-digests verify-digests-write
+.PHONY: e2e-preflight logs-audit
 .PHONY: check-grafana check-ui-inventory check-doc-links
 .PHONY: init-opensearch
 .PHONY: simulate simulate-malicious simulate-benign simulate-batch simulate-clean simulate-and-report
-.PHONY: init-webhook clean-shuffle clean-thehive clean-containers check-disk disk-watchdog perf-bottleneck perf-test-report
-.PHONY: flaky-report test-report test-coverage-scripts test-docker test-external test-integration-external export-playbooks build-worker build-orborus test-e2e-tc11-12 test-e2e-tc11-13 test-e2e-tc34-07 misp-update-taxonomies
+.PHONY: init-webhook clean-shuffle clean-thehive clean-containers clean-run check-disk disk-watchdog perf-bottleneck perf-test-report
+.PHONY: flaky-report test-report test-coverage-scripts test-docker test-external test-integration-external export-playbooks build-worker build-orborus build-apps test-e2e-tc11-12 test-e2e-tc11-13 test-e2e-tc34-07 misp-update-taxonomies
 
 help:
 	@echo "=========================================="
@@ -61,6 +64,7 @@ help:
 	@echo "  make clean-shuffle - Clean stale Shuffle executions (OpenSearch + workers)"
 	@echo "  make clean-containers - Prune stopped analyzer containers older than 1h"
 	@echo "  make clean-thehive - Delete old TheHive cases (prevents ES timeout)"
+	@echo "  make clean-run     - Unified E2E cleanup (Redis/Cortex/Grafana/Shuffle)"
 	@echo ""
 	@echo "[Testing]"
 	@echo "  make test-unit        - Run unit tests only (in Docker)"
@@ -134,13 +138,13 @@ install:
 	python -m pip install -e .
 
 install-dev:
-	python -m pip install -e ".[dev]"
+	python -m pip install -e ".[dev,test,quality,reports]"
 
 # Service Management
 validate-credentials:
 	@echo "Validating credential synchronization..."
 	@if not exist .env.full (echo ERROR: .env.full not found. Please create it from .env.example && exit 1)
-	@python src/soar_lab/infrastructure/validate_credentials.py
+	@set PYTHONPATH=src&& python -m soar_lab.infrastructure.validate_credentials
 
 verify-digests:
 	@echo "Verifying Docker image digests..."
@@ -184,55 +188,86 @@ up: preflight
 	@echo "==> [4/19] Verifying Docker image digests (blocking: make verify-digests)..."
 	-@python scripts/maintenance/verify_image_digests.py --env-file .env 2>nul || echo [WARN] Digest verification failed or unreachable — run 'make verify-digests' to enforce
 	@echo "==> [5/19] Creating Docker networks with compose labels (if not exist)..."
-	@docker network inspect soar_net >nul 2>&1 || docker network create --label "com.docker.compose.network=soar_net" --label "com.docker.compose.project=soar" soar_net
-	@docker network inspect logging_net >nul 2>&1 || docker network create --label "com.docker.compose.network=logging_net" --label "com.docker.compose.project=soar" logging_net
-	@docker network inspect ti_net >nul 2>&1 || docker network create --label "com.docker.compose.network=ti_net" --label "com.docker.compose.project=soar" ti_net
+	@docker network inspect soar_net >nul 2>&1 || docker network create --internal --subnet 10.100.0.0/16 --label "com.docker.compose.network=soar_net" --label "com.docker.compose.project=soar" soar_net
+	@docker network inspect logging_net >nul 2>&1 || docker network create --internal --subnet 10.102.0.0/16 --label "com.docker.compose.network=logging_net" --label "com.docker.compose.project=soar" logging_net
+	@docker network inspect ti_net >nul 2>&1 || docker network create --internal --subnet 10.101.0.0/16 --label "com.docker.compose.network=ti_net" --label "com.docker.compose.project=soar" ti_net
+	@docker network inspect publish_net >nul 2>&1 || docker network create --subnet 10.103.0.0/16 -o com.docker.network.bridge.enable_ip_masquerade=false --label "com.docker.compose.network=publish_net" --label "com.docker.compose.project=soar" publish_net
+	@docker network inspect egress_net >nul 2>&1 || docker network create --subnet 10.200.0.0/16 --label "com.docker.compose.network=egress_net" --label "com.docker.compose.project=soar" egress_net
+	@docker network inspect analyzer_net >nul 2>&1 || docker network create --subnet 10.201.0.0/16 --label "com.docker.compose.network=analyzer_net" --label "com.docker.compose.project=soar" analyzer_net
+	@docker network inspect soar_misp_internal >nul 2>&1 || docker network create --subnet 10.104.0.0/16 --label "com.docker.compose.network=misp_internal" --label "com.docker.compose.project=soar" soar_misp_internal
+	@docker network inspect soar_misp_db_net >nul 2>&1 || docker network create --internal --subnet 10.105.0.0/16 --label "com.docker.compose.network=misp_db_net" --label "com.docker.compose.project=soar" soar_misp_db_net
 	@echo "==> [6/19] Creating required directories..."
-	@powershell -NoProfile -Command "foreach ($$d in @('runtime/data/elasticsearch','runtime/data/thehive/files','runtime/data/cortex','runtime/data/shuffle/apps','runtime/data/shuffle/files','runtime/data/redis','runtime/data/misp/db','runtime/data/misp/files','runtime/data/misp/configs','runtime/data/misp/logs','runtime/data/loki','runtime/data/grafana','runtime/backups','runtime/logs','runtime/results','runtime/logs/nginx','runtime/logs/misp','runtime/data/grafana_db','runtime/data/opensearch','reports/validation/results','reports/coverage','runtime/config')) { if (!(Test-Path $$d)) { New-Item -ItemType Directory -Force -Path $$d | Out-Null } }"
-	@powershell -NoProfile -Command "if (!(Test-Path 'runtime\logs\notify.log')) { Set-Content -Path 'runtime\logs\notify.log' -Value \"[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] STEP: SOAR Lab initialized and ready`n\" -Encoding UTF8 }"
+	@powershell -NoProfile -Command "foreach ($$d in @('runtime/data/elasticsearch','runtime/data/thehive/files','runtime/data/cortex','runtime/data/shuffle/apps','runtime/data/shuffle/files','runtime/data/redis','runtime/data/misp/db','runtime/data/misp/files','runtime/data/misp/configs','runtime/data/misp/logs','runtime/data/loki','runtime/data/grafana','runtime/backups','runtime/logs','runtime/results','runtime/logs/nginx','runtime/logs/misp','runtime/data/grafana_db','runtime/data/opensearch','reports/validation/results','reports/coverage','reports/junit','reports/security','reports/mutmut','reports/architecture','runtime/config')) { if (!(Test-Path $$d)) { New-Item -ItemType Directory -Force -Path $$d | Out-Null } }"
+	@powershell -NoProfile -Command "if (!(Test-Path 'runtime\logs\notify.log')) { Set-Content -Path 'runtime\logs\notify.log' -Value \"[$$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] STEP: SOAR Lab initialized and ready`n\" -Encoding UTF8 }"
 	@echo "==> [7/19] Rendering Docker config files from templates..."
 	@python scripts/setup/render_configs.py --env-file .env
 	@echo "==> [8/19] Building and starting Docker containers..."
 	@echo "  [8a] Starting OpenSearch first (for index template setup)..."
-	-@$(DC) up -d --build opensearch 2>nul
+	-@$(DC) up -d $(if $(filter 1,$(SOAR_SKIP_BUILDS)),,--build) opensearch 2>nul
 	@powershell -NoProfile -Command "for ($$i=0; $$i -lt 30; $$i++) { $$r=docker exec soar_opensearch curl -sf http://localhost:9200/_cluster/health 2>&1; if ($$LASTEXITCODE -eq 0) { break } Start-Sleep -Seconds 5 }"
 	@echo "  [8b] Pre-creating OpenSearch index templates (before backend starts)..."
 	-@docker exec soar_opensearch python3 -c "import urllib.request,json; tpl={'index_patterns':['environments*'],'settings':{'number_of_replicas':0,'refresh_interval':'1s'},'mappings':{'dynamic_templates':[{'strings_as_keywords':{'match_mapping_type':'string','mapping':{'type':'keyword'}}}],'properties':{'Name':{'type':'keyword'},'Registered':{'type':'boolean'},'Type':{'type':'keyword'},'archived':{'type':'boolean'},'created':{'type':'long'},'edited':{'type':'long'},'default':{'type':'boolean'},'id':{'type':'keyword'},'org_id':{'type':'keyword'},'orborus_uuid':{'type':'keyword'},'running_ip':{'type':'keyword'},'run_type':{'type':'keyword'},'sensor_group':{'type':'keyword'}}}}; data=json.dumps(tpl).encode(); req=urllib.request.Request('http://localhost:9200/_template/soar_environments',data=data,method='PUT',headers={'Content-Type':'application/json'}); urllib.request.urlopen(req,timeout=15); print('environments template created')" 2>nul || echo [INFO] environments template skipped
 	-@docker exec soar_opensearch python3 -c "import urllib.request,json; tpl={'index_patterns':['workflowqueue*'],'settings':{'number_of_replicas':0,'refresh_interval':'1s'},'mappings':{'dynamic_templates':[{'strings_as_keywords':{'match_mapping_type':'string','mapping':{'type':'keyword'}}}],'properties':{'authgroup':{'type':'keyword'},'authorization':{'type':'keyword'},'created_at':{'type':'long'},'environments':{'type':'keyword'},'execution_argument':{'type':'text'},'execution_id':{'type':'keyword'},'execution_source':{'type':'keyword'},'priority':{'type':'long'},'start':{'type':'long'},'status':{'type':'keyword'},'type':{'type':'keyword'},'workflow_id':{'type':'keyword'}}}}; data=json.dumps(tpl).encode(); req=urllib.request.Request('http://localhost:9200/_template/soar_workflowqueue',data=data,method='PUT',headers={'Content-Type':'application/json'}); urllib.request.urlopen(req,timeout=15); print('workflowqueue template created')" 2>nul || echo [INFO] workflowqueue template skipped
 	-@docker exec soar_opensearch python3 -c "import urllib.request,json; tpl={'index_patterns':['notifications*'],'settings':{'number_of_replicas':0,'refresh_interval':'1s'},'mappings':{'dynamic_templates':[{'strings_as_keywords':{'match_mapping_type':'string','mapping':{'type':'keyword'}}}],'properties':{'action_name':{'type':'keyword'},'created_at':{'type':'long'},'updated_at':{'type':'long'},'execution_id':{'type':'keyword'},'node_id':{'type':'keyword'},'node_status':{'type':'keyword'},'org_id':{'type':'keyword'},'severity':{'type':'keyword'},'title':{'type':'text'},'workflow_id':{'type':'keyword'},'read':{'type':'boolean'},'ignored':{'type':'boolean'},'dismissable':{'type':'boolean'},'personal':{'type':'boolean'}}}}; data=json.dumps(tpl).encode(); req=urllib.request.Request('http://localhost:9200/_template/soar_notifications',data=data,method='PUT',headers={'Content-Type':'application/json'}); urllib.request.urlopen(req,timeout=15); print('notifications template created')" 2>nul || echo [INFO] notifications template skipped
+	@echo "  [8b2] Pre-creating workflowexecution template (epoch_second dates — must precede shuffle-backend or -000001 freezes the wrong date mapping)..."
+	-@docker exec soar_opensearch python3 -c "import urllib.request,json,ssl,base64,os; ctx=ssl.create_default_context(); ctx.check_hostname=False; ctx.verify_mode=ssl.CERT_NONE; pw=os.environ.get('OPENSEARCH_INITIAL_ADMIN_PASSWORD',''); auth='Basic '+base64.b64encode(('admin:'+pw).encode()).decode(); tpl={'index_patterns':['workflowexecution','workflowexecution-*'],'priority':250,'template':{'mappings':{'properties':{'execution_argument':{'type':'keyword','ignore_above':8192},'execution_id':{'type':'keyword','ignore_above':8192},'workflow_id':{'type':'keyword','ignore_above':8192},'status':{'type':'keyword'},'started_at':{'type':'date','format':'epoch_second'},'completed_at':{'type':'date','format':'epoch_second'}}}}}; data=json.dumps(tpl).encode(); req=urllib.request.Request('https://localhost:9200/_index_template/soar_workflowexecution_kw',data=data,method='PUT',headers={'Content-Type':'application/json','Authorization':auth}); urllib.request.urlopen(req,context=ctx,timeout=15); print('workflowexecution template created (epoch_second)')" 2>nul || echo [INFO] workflowexecution template skipped
 	@echo "  [8c] Starting remaining services..."
-	@$(MAKE) --no-print-directory -f Makefile.win build-worker
+	@$(MAKE) --no-print-directory -f Makefile.win build-worker SOAR_SKIP_BUILDS=1 2>nul || echo "[INFO] build-worker skipped (SOAR_SKIP_BUILDS)"
+	@echo "  [8c1] Pre-creating loki_data volume with uid 10001 ownership (fresh volumes are root-owned -> loki mkdir permission denied crash-loop; must precede compose up because depends_on service_healthy gates abort 'up -d' before any post-up fix can run)..."
+	-@docker volume create --label "com.docker.compose.project=soar" --label "com.docker.compose.volume=loki_data" soar_loki_data >nul 2>&1
+	-@docker run --rm -v soar_loki_data:/v alpine:latest sh -c "chown -R 10001:10001 /v" >nul 2>&1
+ifeq ($(SOAR_SKIP_BUILDS),1)
+	$(DC) up -d
+else
 	$(DC) up -d --build
+endif
+	@echo "  [8c2] Re-asserting loki_data volume ownership (idempotent)..."
+	-@docker run --rm -v soar_loki_data:/v alpine:latest sh -c "chown -R 10001:10001 /v" >nul 2>&1
 	@echo "==> [9/19] Configuring Elasticsearch index templates (replicas=0 for single-node)..."
 	@powershell -NoProfile -Command "docker exec soar_api python /app/scripts/setup/configure_es.py; if ($$LASTEXITCODE -ne 0) { exit 1 }"
+	@echo "==> [9b/19] Restoring service credentials BEFORE init — restores"
+	@echo "    candidate keys; init_thehive validates and renews anything stale."
+	-@docker exec soar_api python /app/scripts/setup/restore_credentials.py || echo [INFO] No credentials backup found or restoration failed
 	@echo "==> [10/19] Waiting for Cortex and TheHive to initialize..."
 	@powershell -NoProfile -Command "docker exec soar_api python /app/scripts/setup/reset_cortex.py; if ($$LASTEXITCODE -ne 0) { exit 1 }"
 	@powershell -NoProfile -Command "$$ok=0; for ($$i=1; $$i -le 3; $$i++) { $$reset=''; if ($$i -gt 1) { $$reset='--reset' }; Write-Host \"Attempt $$i/3...\"; docker exec soar_api python /app/scripts/setup/init_thehive.py $$reset; if ($$LASTEXITCODE -eq 0) { $$ok=1; break } Write-Host \"init_thehive failed, retrying in 15s...\"; Start-Sleep -Seconds 15 }; if ($$ok -eq 0) { exit 1 }"
+	@python scripts/setup/sync_thehive_key.py || echo "[WARN] TheHive API key sync skipped"
+	@python scripts/setup/sync_cortex_key.py || echo "[WARN] Cortex API key sync skipped"
+	@python scripts/setup/build_local_env.py
 	@echo "==> [10b/19] Patching Cortex analyzer images (stdin fix)..."
 	-@python infra/docker/images/cortex/patch_analyzers.py || echo [INFO] Analyzer patching skipped (non-fatal)
-	@echo "==> [11/19] Restoring service credentials from backup (if available)..."
-	-@docker exec soar_api python /app/scripts/setup/restore_credentials.py || echo [INFO] No credentials backup found or restoration failed
+	@echo "==> [11/19] Minting Tenzir API token (fresh stacks invalidate it; must precede init-webhook so the workflow embeds a valid X-Tenzir-Token header; api recreated to pick up the new env)..."
+	-bash scripts/setup/init_tenzir_token.sh || echo [WARN] Tenzir token mint skipped
+	-@$(DC) up -d --no-deps api 2>nul
+	-@$(DC) up -d --no-deps thehive 2>nul
 	@echo "==> [12/19] Running init_shuffle_webhook.py (installs apps + creates workflow)..."
 	-@docker cp scripts/setup/shuffle_workflow/scripts/build_metrics_json.py soar_api:/app/scripts/setup/shuffle_workflow/scripts/build_metrics_json.py 2>nul
 	-@docker cp scripts/setup/shuffle_workflow/scripts/normalize_inputs.py soar_api:/app/scripts/setup/shuffle_workflow/scripts/normalize_inputs.py 2>nul
-	-@docker cp scripts/setup/shuffle_workflow/scripts/build_case_json.py soar_api:/app/scripts/setup/shuffle_workflow/scripts/build_case_json.py 2>nul
 	-@docker cp scripts/setup/shuffle_workflow/scripts/calc_decision.py soar_api:/app/scripts/setup/shuffle_workflow/scripts/calc_decision.py 2>nul
-	-@docker cp scripts/setup/shuffle_workflow/scripts/build_hive_summary.py soar_api:/app/scripts/setup/shuffle_workflow/scripts/build_hive_summary.py 2>nul
 	-@docker cp scripts/setup/shuffle_workflow/scripts/build_es_json.py soar_api:/app/scripts/setup/shuffle_workflow/scripts/build_es_json.py 2>nul
 	-@docker cp scripts/setup/shuffle_workflow/scripts/calc_mttr.py soar_api:/app/scripts/setup/shuffle_workflow/scripts/calc_mttr.py 2>nul
 	-@docker cp scripts/maintenance/clean_shuffle_executions.py soar_api:/app/scripts/maintenance/clean_shuffle_executions.py 2>nul
 	-@docker cp scripts/maintenance/wait_for_workflows.py soar_api:/app/scripts/maintenance/wait_for_workflows.py 2>nul
 	-@docker cp src/soar_lab/simulator/simulate_alerts.py soar_api:/app/src/soar_lab/simulator/simulate_alerts.py 2>nul
 	@powershell -NoProfile -Command "$$ok=0; for ($$i=1; $$i -le 3; $$i++) { Write-Host \"Attempt $$i/3...\"; docker exec soar_api python /app/scripts/setup/init_shuffle_webhook.py; if ($$LASTEXITCODE -eq 0) { $$ok=1; break } Write-Host \"init_shuffle_webhook failed, retrying in 30s...\"; Start-Sleep -Seconds 30 }; if ($$ok -eq 0) { exit 1 }"
-	@powershell -NoProfile -Command "$$env:SHUFFLE_OPENSEARCH_URL='http://localhost:8201'; python scripts/setup/update_env_from_webhook.py; if ($$LASTEXITCODE -ne 0) { exit 1 }"
+	@powershell -NoProfile -Command "$$port='19201'; $$m=Select-String -Path .env -Pattern '^OPENSEARCH_PORT=(.+)' | Select-Object -First 1; if ($$m) { $$port=$$m.Matches[0].Groups[1].Value.Trim() }; $$env:SHUFFLE_OPENSEARCH_URL='https://localhost:' + $$port; python scripts/setup/update_env_from_webhook.py; if ($$LASTEXITCODE -ne 0) { exit 1 }"
+	@echo "==> [12a/19] Rebuilding app images with lab CA shim..."
+	@$(MAKE) --no-print-directory -f Makefile.win build-apps SOAR_SKIP_BUILDS=1 2>nul || echo "[INFO] build-apps skipped (SOAR_SKIP_BUILDS)"
+	@echo "==> [12a2/19] Resyncing shuffle-backend env with live API key (no-op if unchanged)..."
+	-@$(DC) up -d shuffle-backend 2>nul
 	@echo "==> [12b/19] Restarting API to pick up updated credentials..."
-	-$(DC) restart api
+	-@$(DC) up -d --no-deps api
 	@powershell -NoProfile -Command "for ($$i=0; $$i -lt 30; $$i++) { $$r=docker exec soar_api curl -sf http://localhost:8000/health 2>&1; if ($$LASTEXITCODE -eq 0) { break } Start-Sleep -Seconds 2 }"
 	@echo "==> [13/19] Copying webhook_info.json out of container..."
 	-@docker cp soar_api:/app/reports/validation/results/webhook_info.json reports/validation/results/webhook_info.json 2>nul
 	@echo "==> [14/19] Rewriting host-facing URLs in webhook_info.json..."
 	@python scripts/setup/rewrite_webhook_info.py
 	-@docker cp reports/validation/results/webhook_info.json soar_api:/app/reports/validation/results/webhook_info.json 2>nul
+	@echo "==> [14b/19] Applying MISP incremental DB schema updates (fresh DBs need runUpdates before the API serves; must run as www-data and before any request populates the APCu schema cache)..."
+	-@docker exec -u www-data soar_misp sh -c "php /var/www/MISP/app/Console/cake.php -working /var/www/MISP/app Admin runUpdates" || echo [WARN] MISP runUpdates failed - schema may be incomplete
+	@echo "  [14b2] Restarting MISP to flush stale schema caches (runUpdates creates tables but php-fpm workers memoize listSources/APCu — signal-based php-fpm restart is unreliable under supervisord)..."
+	-@$(DC) restart misp
+	@powershell -NoProfile -Command "$$ok=0; for ($$i=0; $$i -lt 40; $$i++) { $$h=docker inspect --format '{{.State.Health.Status}}' soar_misp 2>$$null; if ($$h -eq 'healthy') { $$ok=1; break }; Start-Sleep -Seconds 5 }; if ($$ok -eq 0) { Write-Host 'WARN: soar_misp not healthy 200s after restart' }"
 	@echo "==> [15/19] Setting up Cortex analyzers and MISP IOCs..."
 	-@docker exec soar_api python /app/scripts/setup/setup_analyzers_and_iocs.py || echo [INFO] Analyzer/IOC setup completed with warnings
 	@echo "==> [16/19] Setting up Grafana KPI dashboard..."
@@ -242,11 +277,15 @@ up: preflight
 	@echo ""
 	@echo "==> [18/19] Refreshing Grafana to load updated datasources..."
 	$(DC) up -d --no-deps --force-recreate grafana
+	@echo "  [18b/19] Refreshing Prometheus to load updated scrape/alert config (bind-mounted files don't change the container config hash -> up -d alone never recreates it)..."
+	$(DC) up -d --no-deps --force-recreate prometheus
 	@echo "==> [19/19] Waiting for OpenSearch mappings to stabilize (30s)..."
 	@powershell -NoProfile -Command "Start-Sleep -Seconds 30"
 	@echo "==> Disabling OpenSearch replicas (single-node optimization)..."
 	-@docker cp scripts/setup/disable_replicas.py soar_opensearch:/tmp/disable_replicas.py 2>nul
 	-@docker exec soar_opensearch python3 /tmp/disable_replicas.py 2>nul || echo [INFO] Replica disable skipped
+	@echo "==> [19b/19] Staging E2E test fixtures (GMinst4ll real samples — needs docker egress; best-effort)..."
+	@$(MAKE) --no-print-directory -f Makefile.win fetch-gminst4ll-samples || echo "[WARN] GMinst4ll sample staging failed — TC-33-01 will fail until 'make fetch-gminst4ll-samples' succeeds"
 	@python scripts/setup/show_access.py
 
 down:
@@ -268,20 +307,39 @@ health:
 	@python scripts/setup/health_check.py
 
 init-opensearch:
-	@python scripts/setup/init_opensearch.py
+	@docker ps | findstr soar_api >nul || (echo ERROR: api container is not running. Start services with 'make up' first && exit 1)
+	@docker exec soar_api python /app/scripts/setup/init_opensearch.py
 
 init-webhook:
 	@echo "Initializing Shuffle webhook..."
 	@docker ps | findstr soar_shuffle_backend >nul || (echo ERROR: Shuffle backend is not running. Start services with 'make up' first && exit 1)
-	docker exec soar_api python /app/scripts/setup/init_shuffle_webhook.py
+	@docker exec soar_api python /app/scripts/setup/init_shuffle_webhook.py || (docker cp soar_api:/tmp/webhook_info.json reports/validation/results/webhook_info.json 2>nul && echo [INFO recovered webhook_info.json from container /tmp)
+	@echo "==> Syncing webhook_info.json with host (bind mount may be read-only inside container)..."
+	-@docker cp soar_api:/app/reports/validation/results/webhook_info.json reports/validation/results/webhook_info.json 2>nul
+	-@docker cp soar_api:/tmp/webhook_info.json reports/validation/results/webhook_info.json 2>nul
+	@python scripts/setup/rewrite_webhook_info.py
+	-@docker cp reports/validation/results/webhook_info.json soar_api:/app/reports/validation/results/webhook_info.json 2>nul
+	@$(MAKE) --no-print-directory validate-workflows
 
 build-worker:
 	@echo "==> Building patched shuffle-worker image (SHUFFLE_WORKER_POLL_TIME support)..."
+ifeq ($(SOAR_SKIP_BUILDS),1)
+	@echo "[INFO] build-worker skipped (SOAR_SKIP_BUILDS=1 — reusing local image)"
+else
 	@docker build -t soar_shuffle-worker:2.2.1-patched -f infra/docker/images/worker/Dockerfile infra/docker
+endif
 
 build-orborus:
 	@echo "==> Building patched orborus image (swarm worker env passthrough)..."
 	@docker build -t ghcr.io/shuffle/shuffle-orborus:2.2.1-patched infra/docker/images/orborus
+
+build-apps:
+	@echo "==> Applying lab CA shim to Shuffle app images..."
+ifeq ($(SOAR_SKIP_BUILDS),1)
+	@echo "[INFO] build-apps skipped (SOAR_SKIP_BUILDS=1 — reusing local images)"
+else
+	@powershell -NoProfile -Command "$$imgs = @('frikky/shuffle:shuffle-tools_1.2.0') + (docker images --format '{{.Repository}}:{{.Tag}}' | Select-String '^frikky/shuffle:' | ForEach-Object { $$_.Line }); foreach ($$img in ($$imgs | Select-Object -Unique)) { docker pull $$img | Out-Null; docker build -f infra/docker/images/app-ca/Dockerfile --build-arg BASE_IMAGE=$$img -t $$img infra/docker | Select-Object -Last 1 }"
+endif
 
 clean-shuffle:
 	@echo "Cleaning stale Shuffle executions from OpenSearch..."
@@ -299,6 +357,12 @@ clean-containers:
 	@echo "Pruning stopped containers older than 1h (Orborus analyzer leak)..."
 	-docker container prune -f --filter "until=1h"
 	@echo "Container prune complete."
+
+clean-run:
+	@echo "Unified E2E cleanup (Redis/Cortex/Grafana/Shuffle; CLEAN_ARGS=--all adds TheHive)..."
+	@docker ps | findstr soar_api >nul || (echo ERROR: soar_api is not running. Start services with 'make up' first && exit 1)
+	docker exec soar_api python /app/scripts/maintenance/clean_run.py $(CLEAN_ARGS)
+	@echo "Run cleanup complete."
 
 perf-bottleneck:
 	@echo "Analysing workflow bottlenecks (last 40 FINISHED executions)..."
@@ -319,7 +383,7 @@ perf-test-report:
 # SIEM Simulation
 SIMULATE_N ?= 5
 SIMULATE_DELAY ?= 10
-SIEM_PYTHON ?= python3
+SIEM_PYTHON ?= python
 
 simulate:
 	@curl -sf http://localhost:8000/health >nul 2>&1 || (echo ERROR: API not available. Start services with 'make up' first && exit 1)
@@ -376,13 +440,13 @@ metrics:
 
 backup:
 	@curl -sf http://localhost:8000/health >nul 2>&1 || (echo ERROR: API not available. Start services with 'make up' first && exit 1)
-	curl -sf -X POST http://localhost:8000/backup/create -H "Content-Type: application/json" -d '{"backup_name":"manual-backup.tar.gz"}' | python3 -m json.tool
+	curl -sf -X POST http://localhost:8000/backup/create -H "Content-Type: application/json" -d '{"backup_name":"manual-backup.tar.gz"}' | python -m json.tool
 
 restore:
 	@if "$(BACKUP)"=="" (echo ERROR: BACKUP parameter required. Usage: make restore BACKUP=<backup_name> && echo Available backups: && dir runtime\backups 2>nul || echo No backups found && exit 1)
 	@if not exist runtime\backups\$(BACKUP) (echo ERROR: Backup file runtime\backups\$(BACKUP) not found && exit 1)
 	@curl -sf http://localhost:8000/health >nul 2>&1 || (echo ERROR: API not available. Start services with 'make up' first && exit 1)
-	curl -sf -X POST http://localhost:8000/backup/restore -H "Content-Type: application/json" -d '{"backup_name":"$(BACKUP)"}' | python3 -m json.tool
+	curl -sf -X POST http://localhost:8000/backup/restore -H "Content-Type: application/json" -d '{"backup_name":"$(BACKUP)"}' | python -m json.tool
 
 # Observability stack volumes (grafana/loki/tempo/prometheus/s3) -
 # tar+verify each named volume; drill restores into *_drill scratch
@@ -410,6 +474,11 @@ drill-core:
 init-tenzir-token:
 	bash scripts/setup/init_tenzir_token.sh
 
+fetch-gminst4ll-samples:
+	@echo "Staging GMinst4ll forensic samples into soar_gminst4ll_samples volume (bridge egress, sha256-verified)..."
+	@docker volume create soar_gminst4ll_samples >nul 2>&1
+	@docker run --rm --user root --network bridge -v "$(CURDIR):/src:ro" -v soar_gminst4ll_samples:/dst soar-api:latest python /src/scripts/setup/fetch_gminst4ll_samples.py --fixture /src/tests/e2e/fixtures/gminst4ll_iocs.json --dest /dst
+
 reset:
 	@echo "==> [0/12] Backing up .env.full so it survives the reset..."
 	@powershell -NoProfile -Command "if (Test-Path .env.full) { Copy-Item -Force .env.full .env.full.reset.bak }"
@@ -422,9 +491,9 @@ reset:
 	-powershell -NoProfile -Command "docker ps -aq --filter name=soar_ | ForEach-Object { docker rm -f $$_ } 2>$$null"
 	-powershell -NoProfile -Command "docker ps -aq --filter name=tenzir | ForEach-Object { docker rm -f $$_ } 2>$$null"
 	@echo "==> [4/12] Removing any leftover project Docker volumes..."
-	-powershell -NoProfile -Command "docker volume ls -q | Where-Object { $$_ -match '^soar' -or $$_ -match '^soar-lab' } | ForEach-Object { docker volume rm $$_ } 2>$$null"
+	-powershell -NoProfile -Command "docker volume ls -q | Where-Object { $$_ -match '^soar([_-]|-lab)' } | ForEach-Object { docker volume rm $$_ } 2>$$null"
 	@echo "==> [5/12] Removing any leftover project Docker networks..."
-	-powershell -NoProfile -Command "docker network ls --format '{{.Name}}' | Where-Object { $$_ -match 'soar' -or $$_ -eq 'logging_net' -or $$_ -eq 'ti_net' -or $$_ -eq 'edge_net' } | ForEach-Object { docker network rm $$_ } 2>$$null"
+	-powershell -NoProfile -Command "docker network ls --format '{{.Name}}' | Where-Object { $$_ -match '^soar' -or $$_ -eq 'logging_net' -or $$_ -eq 'ti_net' -or $$_ -eq 'edge_net' } | ForEach-Object { docker network rm $$_ } 2>$$null"
 	@echo "==> [6/12] Removing local runtime directories..."
 	-powershell -NoProfile -Command "foreach ($$p in @('runtime/data','runtime/logs','runtime/backups','runtime/results','runtime/config','runtime/temp')) { if (Test-Path $$p) { Remove-Item -Recurse -Force $$p -ErrorAction SilentlyContinue } }"
 	@echo "==> [7/12] Removing local reports directories..."
@@ -436,7 +505,7 @@ reset:
 	@echo "==> [10/12] Verifying no soar_ containers remain..."
 	@powershell -NoProfile -Command "if (docker ps -aq --filter name=soar_) { Write-Host 'ERROR: soar_ containers remain'; exit 1 }"
 	@echo "==> [11/12] Verifying no project volumes remain..."
-	@powershell -NoProfile -Command "if (docker volume ls -q | Select-String -Pattern '^soar') { Write-Host 'ERROR: project volumes remain'; exit 1 }"
+	@powershell -NoProfile -Command "if (docker volume ls -q | Select-String -Pattern '^soar([_-]|-lab)') { Write-Host 'ERROR: project volumes remain'; exit 1 }"
 	@echo "==> [12/12] Restoring .env.full backup..."
 	@powershell -NoProfile -Command "if (Test-Path .env.full.reset.bak) { Move-Item -Force .env.full.reset.bak .env.full } else { if (Test-Path .env.example) { Copy-Item -Force .env.example .env.full } }"
 	@echo "Reset complete. Run 'make up' to start fresh."
@@ -487,7 +556,7 @@ test-integration: sync-src sync-tests
 	@echo "Running integration tests inside Docker container..."
 	docker exec soar_api python3 -m pytest tests/integration -v -m "requires_docker or not requires_docker" --no-cov
 
-test-e2e: clean-shuffle clean-thehive clean-containers check-disk test-e2e-tc00 test-e2e-tc01 test-e2e-tc02 test-e2e-tc03 test-e2e-tc04 test-e2e-tc05 test-e2e-tc06 test-e2e-tc07 test-e2e-tc08 test-e2e-tc09 test-e2e-tc10 test-e2e-tc11 test-e2e-tc12 test-e2e-tc13 test-e2e-tc14 test-e2e-tc15 test-e2e-tc16 test-e2e-tc17 test-e2e-tc18 test-e2e-tc19 test-e2e-tc20 test-e2e-tc21 test-e2e-tc22 test-e2e-tc23 test-e2e-tc24 test-e2e-tc25 test-e2e-tc26 test-e2e-tc27 test-e2e-tc28 test-e2e-tc29 test-e2e-tc30 test-e2e-tc31 test-e2e-tc32 test-e2e-tc33 test-e2e-tc34 test-e2e-tc35 test-e2e-tc36 test-e2e-tc37 test-e2e-tc38 test-e2e-tc39 test-e2e-tc40 test-e2e-tc41 test-e2e-kpi-01 test-e2e-kpi-02 test-e2e-kpi-03 test-e2e-kpi-04 test-e2e-kpi-05 test-e2e-kpi-06
+test-e2e: e2e-preflight clean-shuffle clean-thehive clean-containers check-disk test-e2e-tc-00-dir test-e2e-tc-01-dir test-e2e-tc-02-dir test-e2e-tc-03-dir test-e2e-tc-04-dir test-e2e-tc-05-dir test-e2e-tc-06-dir test-e2e-tc-07-dir test-e2e-tc-08-dir test-e2e-tc-09-dir test-e2e-tc-10-dir test-e2e-tc-11-dir test-e2e-tc-12-dir test-e2e-tc-13-dir test-e2e-tc-14-dir test-e2e-tc-15-dir test-e2e-tc-16-dir test-e2e-tc-17-dir test-e2e-tc-18-dir test-e2e-tc-19-dir test-e2e-tc-20-dir test-e2e-tc20-runner test-e2e-tc-21-dir test-e2e-tc-22-dir test-e2e-tc22-runner test-e2e-tc-23-dir test-e2e-tc-24-dir test-e2e-tc-25-dir test-e2e-tc-26-dir test-e2e-tc-27-dir test-e2e-tc-28-dir test-e2e-tc28-host test-e2e-tc-29-dir test-e2e-tc-30-dir test-e2e-tc-31-dir test-e2e-tc-32-dir test-e2e-tc-33-dir test-e2e-tc-34-dir test-e2e-tc-35-dir test-e2e-tc-36-dir test-e2e-tc-37-dir test-e2e-tc-38-dir test-e2e-tc-39-dir test-e2e-tc-40-dir test-e2e-tc-41-dir test-e2e-tc-42-dir test-e2e-tc-kpi-01-dir test-e2e-tc-kpi-02-dir test-e2e-tc-kpi-03-dir test-e2e-tc-kpi-04-dir test-e2e-tc-kpi-05-dir test-e2e-tc-kpi-06-dir
 	@echo "All E2E tests completed. Generating report..."
 	@$(MAKE) --no-print-directory -f Makefile.win test-e2e-report
 	@echo "All E2E tests completed. Report at reports/e2e/e2e_report.md"
@@ -495,12 +564,69 @@ test-e2e: clean-shuffle clean-thehive clean-containers check-disk test-e2e-tc00 
 test-e2e-report: sync-src
 	@echo "Generating E2E test report (MD + JSON + charts)..."
 	@powershell -NoProfile -Command "if (!(Test-Path reports\e2e)) { New-Item -ItemType Directory -Force -Path reports\e2e }"
+	-@docker cp scripts/maintenance/backfill_node_timings.py soar_api:/app/scripts/maintenance/backfill_node_timings.py 2>nul
+	-@docker exec soar_api python3 /app/scripts/maintenance/backfill_node_timings.py --size 500 2>nul
 	-@docker cp scripts/reports/generate_e2e_report.py soar_api:/app/scripts/reports/generate_e2e_report.py 2>nul
 	-@docker cp scripts/setup/shuffle_workflow/scripts/build_metrics_json.py soar_api:/app/scripts/setup/shuffle_workflow/scripts/build_metrics_json.py 2>nul
 	-@docker cp scripts/maintenance/wait_for_workflows.py soar_api:/app/scripts/maintenance/wait_for_workflows.py 2>nul
 	-@docker exec soar_api python3 /app/scripts/reports/generate_e2e_report.py --output-dir /app/reports/e2e
 	-@docker cp soar_api:/app/reports/e2e/. reports/e2e/ 2>nul
 	@echo "E2E report generated at reports/e2e/e2e_report.md"
+
+campaign-manifest: sync-src
+	@echo "Generating E2E campaign manifest (DAT-001)..."
+	@powershell -NoProfile -Command "if (!(Test-Path reports\validation\campaigns)) { New-Item -ItemType Directory -Force -Path reports\validation\campaigns }"
+	@docker exec soar_api mkdir -p /app/contracts 2>nul
+	-@docker cp scripts/reports/generate_campaign_manifest.py soar_api:/app/scripts/reports/generate_campaign_manifest.py 2>nul
+	-@docker cp contracts/campaign_manifest.schema.json soar_api:/app/contracts/campaign_manifest.schema.json 2>nul
+	-@docker cp contracts/e2e_test_result.schema.json soar_api:/app/contracts/e2e_test_result.schema.json 2>nul
+	-@docker exec soar_api python3 /app/scripts/reports/generate_campaign_manifest.py --verify
+	-@docker cp soar_api:/app/reports/validation/campaigns/. reports/validation/campaigns/ 2>nul
+	@echo "Campaign manifest at reports/validation/campaigns/<campaign_id>/campaign_manifest.json"
+
+objectives-matrix: sync-src
+	@echo "Generating SMART objectives evidence matrix (TRA-001..006)..."
+	@powershell -NoProfile -Command "if (!(Test-Path reports\objectives)) { New-Item -ItemType Directory -Force -Path reports\objectives }"
+	@python scripts/reports/generate_objectives_matrix.py
+	@echo "Objectives matrix at docs/70-smart-objectives-evidence-matrix.md + reports/objectives/objectives_matrix.json"
+
+repro-package: sync-src
+	@echo "Building thesis reproduction package (REPOD-006)..."
+	@python scripts/reports/build_repro_package.py
+	@echo "Reproduction package at reports/repro/"
+
+kpi-analysis: sync-src
+	@echo "Running KPI experiment analysis (ÉPICA 5 / EXP)..."
+	@docker exec soar_api mkdir -p /app/reports/experiments
+	@docker exec soar_api python3 /app/scripts/reports/kpi_experiment_analysis.py $(if $(NBOOT),--n-boot $(NBOOT),) $(if $(SEED),--seed $(SEED),)
+	@powershell -NoProfile -Command "if (!(Test-Path reports\experiments)) { New-Item -ItemType Directory -Force -Path reports\experiments }"
+	-@docker cp soar_api:/app/reports/experiments/. reports/experiments/ 2>nul
+	@echo "KPI analysis at reports/experiments/kpi-analysis.{json,md}"
+
+reproduce-thesis: preflight-checks
+	@echo "============================================================"
+	@echo "  reproduce-thesis — reproducción integral del TFM (REPOD-002)"
+	@echo "  prereqs -> entorno -> datos -> servicios -> salud -> tests ->"
+	@echo "  KPI -> informes -> evidencias -> paquete"
+	@echo "============================================================"
+	@$(MAKE) --no-print-directory -f Makefile.win up
+	@$(MAKE) --no-print-directory -f Makefile.win health
+	@$(MAKE) --no-print-directory -f Makefile.win test-e2e
+	@$(MAKE) --no-print-directory -f Makefile.win metrics
+	@$(MAKE) --no-print-directory -f Makefile.win kpi-analysis
+	@$(MAKE) --no-print-directory -f Makefile.win audit-report
+	@$(MAKE) --no-print-directory -f Makefile.win evidence-score
+	@$(MAKE) --no-print-directory -f Makefile.win campaign-manifest
+	@$(MAKE) --no-print-directory -f Makefile.win objectives-matrix
+	@$(MAKE) --no-print-directory -f Makefile.win repro-package
+	@echo "reproduce-thesis complete — package at reports/repro/"
+
+preflight-checks:
+	@echo "==> [reproduce] Checking prerequisites..."
+	@docker version >nul 2>&1 || (echo ERROR: Docker daemon not reachable && exit 1)
+	@python --version >nul 2>&1 || (echo ERROR: python not found && exit 1)
+	@powershell -NoProfile -Command "if (!(Test-Path .env.full) -and !(Test-Path .env.example)) { Write-Host 'ERROR: no .env.full/.env.example'; exit 1 }"
+	@echo "==> Prerequisites OK"
 
 test-e2e-tc00: test-e2e-tc00-01 test-e2e-tc00-02 test-e2e-tc00-03 test-e2e-tc00-04
 	@echo "TC-00: All subtests completed."
@@ -1439,6 +1565,11 @@ test-e2e-tc41: sync-src sync-tests
 	docker exec soar_api python3 -m pytest "tests/e2e/TC-41/test_taxii_feed.py" -v
 	@echo "TC41: completed."
 
+test-e2e-tc42: sync-src sync-tests
+	@echo "Running TC42: IDS EVE pipeline (victim -> suricata -> loki)..."
+	docker exec soar_api python3 -m pytest "tests/e2e/TC-42/test_ids_eve_pipeline.py" -v
+	@echo "TC42: completed."
+
 test-e2e-destructive: sync-src sync-tests
 	@echo "Running destructive/resilience e2e subset (nightly gate)..."
 	docker exec soar_api python3 -m pytest tests/e2e -v -m "destructive"
@@ -1477,7 +1608,7 @@ test-integration-external test-external:
 
 test-docker: test-external
 
-test-all: sync-src sync-tests
+test-all: sync-src sync-tests audit-deps
 	@echo "Running ALL tests (unit + integration + e2e) inside Docker container..."
 	docker exec soar_api python3 -m pytest tests/ -v -m "requires_docker or not requires_docker"
 
@@ -1490,7 +1621,7 @@ test-coverage: sync-src sync-tests
 
 test-docker-runtime:
 	@echo "Running Docker runtime status tests..."
-	@set PYTHONPATH=src&& python3 -m pytest tests/integration/test_docker_runtime_status.py -v
+	@set PYTHONPATH=src&& python -m pytest tests/integration/test_docker_runtime_status.py -v
 
 # Maintenance
 deps:
@@ -1502,16 +1633,31 @@ deps-test:
 	python -m pip install -e ".[dev,test]"
 
 deps-lint:
-	@echo "Installing linter dependencies (ruff, black, isort, flake8, mypy, vulture, bandit, radon)..."
-	python -m pip install -e ".[dev]"
+	@echo "Installing linter dependencies (.[dev,quality] extra + extra tools)..."
+	python -m pip install -e ".[dev,quality]"
 	python -m pip install ruff vulture bandit radon flake8-docstrings flake8-bandit flake8-bugbear flake8-comprehensions
 	python -m pip install flake8-quotes flake8-isort flake8-mypy flake8-pytest-style pydoclint flake8-pyproject
 	python -m pip install pylint interrogate pip-audit detect-secrets xenon
+	python -m pip install semgrep fawltydeps codespell yamllint tryceratops refurb eradicate pydocstyle checkov
+	-@docker pull hadolint/hadolint:v2.12.0-debian
+	-@docker pull rhysd/actionlint:1.7.7
+	-@docker pull bridgecrew/checkov:latest
 	@echo "==> Linter dependencies installed!"
 
 generate-secrets:
 	@echo "Generating secure passwords/tokens..."
 	@python scripts/setup/generate_env.py
+
+
+e2e-preflight:
+	@echo "E2E preflight gate (OOM/zombies/cluster/auth/analyzers/disk)..."
+	@python scripts/quality/e2e_preflight.py
+	@python -c "import uuid,datetime,pathlib; p=pathlib.Path('reports/validation/results'); p.mkdir(parents=True,exist_ok=True); (p/'current_run_id.txt').write_text('e2e-'+datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8])"
+	@echo "campaign_id written to reports/validation/results/current_run_id.txt"
+
+logs-audit:
+	@echo "Triaging container logs against the known-noise catalog..."
+	@python scripts/quality/log_audit.py --since 6h
 
 scan-secrets:
 	@echo "Scanning repo, container logs and images for exposed secrets..."
@@ -1524,6 +1670,7 @@ test-report:
 check-grafana:
 	@echo "Validating Grafana provisioning..."
 	@python scripts/quality/check_grafana_provisioning.py
+	@python scripts/quality/validate_dashboards.py
 
 check-ui-inventory:
 	@echo "Validating UI inventory vs published compose ports..."
@@ -1546,7 +1693,7 @@ export-stix:
 
 generate-iocs:
 	@echo "Generating simulated IOCs..."
-	@set PYTHONPATH=src&& python3 -m soar_lab.interfaces.api.cli generate-iocs
+	@set PYTHONPATH=src&& python -m soar_lab.interfaces.api.cli generate-iocs
 
 certs:
 	@echo "Generating TLS certificates for Nginx..."
@@ -1604,6 +1751,20 @@ docs-serve:
 	-@docker rm -f soar_docs_serve >nul 2>&1
 	docker run -d --name soar_docs_serve -p 8001:8001 -v $(CURDIR)/reports/docs:/usr/share/nginx/html nginx:alpine
 
+# Docusaurus site (apps/docs-site): the image bakes apps/docs-site/docs/,
+# the categorized mirror produced by the sync scripts — run them first or
+# the build silently ships a stale tree. Legacy builder required: BuildKit
+# fails on the docker/dockerfile frontend (Docker Hub 401).
+docs-site-build:
+	@echo "Syncing docs mirror (docs + reports)..."
+	python scripts/ci/sync_docs_to_docusaurus.py
+	python scripts/ci/sync_reports_to_docusaurus.py
+	@echo "Building docs-site image..."
+	set "DOCKER_BUILDKIT=0" && $(DC) build docs-site
+	$(DC) up -d --no-deps docs-site
+	@echo "Docs site rebuilt:"
+	-@$(DC) port docs-site 8080 || echo [INFO] docs-site port not resolved
+
 docs-lint:
 	@echo "==> Running docs-lint (all doc linters + doc generation)..."
 	@echo "  1. markdownlint"
@@ -1611,13 +1772,10 @@ docs-lint:
 	@echo "  2. link-checker (lychee — offline internal links + anchors, blocking)"
 	@where lychee >nul 2>&1 && (lychee --offline --config lychee.toml docs/) || echo "  lychee not installed, skipping"
 	@echo "  3. docs_quality.py (OpenAPI diff + banned patterns + test inventory)"
-	python3 scripts/ci/docs_quality.py
+	python scripts/ci/docs_quality.py
 	@echo "  4. pytest collect-only"
-	python3 -m pytest --collect-only -q
-	@echo "  5. Generate documentation (Sphinx HTML)"
-	-@powershell -NoProfile -Command "if (!(Test-Path reports\docs)) { New-Item -ItemType Directory -Force -Path reports\docs }"
-	-@python3 -m sphinx -b html docs/ reports/docs/ 2>nul || echo "  Sphinx not available locally, trying Docker..."
-	-@docker ps | findstr soar_api >nul 2>&1 && docker exec soar_api python -m sphinx -b html docs/ reports/docs/ || echo "  Docker not running, skipping Sphinx build"
+	python -m pytest --collect-only -q
+	@echo "  5. HTML docs are built by Docusaurus — run 'make docs-site-build' (Sphinx path removed: no conf.py, no sphinx in api image)"
 	@echo "==> docs-lint complete!"
 
 # Code quality — single lint target runs ALL linters inline
@@ -1626,7 +1784,7 @@ lint:
 	@echo "=========================================================="
 	@echo "  Full lint suite (31 tools) -> reports/quality/lint-report.md"
 	@echo "=========================================================="
-	@python3 scripts/quality/run_linters.py --gate
+	@python scripts/quality/run_linters.py --gate
 	@echo ""
 	@echo "=========================================================="
 	@echo "  docs-lint - doc linters + docs generation"
@@ -1637,7 +1795,7 @@ quality:
 	@echo "==> Running quality checks (scripts/quality/)..."
 	@powershell -NoProfile -Command "if (!(Test-Path reports\quality)) { New-Item -ItemType Directory -Force -Path reports\quality }"
 	@powershell -NoProfile -Command "if (!(Test-Path reports\coverage\coverage.xml)) { Write-Host '  Coverage XML not found, generating...'; python -m pytest tests/unit tests/atomic tests/architecture --cov=src/soar_lab --cov-branch --cov-report=xml:reports/coverage/coverage.xml --cov-report=json:reports/coverage/coverage.json -q --tb=no 2>nul }"
-	@python3 scripts/quality/run_quality_checks.py --output-dir reports/quality
+	@python scripts/quality/run_quality_checks.py --output-dir reports/quality
 	@echo "==> Quality checks passed! Report at reports/quality/quality-summary.md"
 
 mutation:
@@ -1649,58 +1807,73 @@ mutation:
 	@docker exec soar_api python scripts/reports/generate_mutmut_report.py --output-dir reports/mutmut
 	@if exist reports\mutmut\mutation_report.md (echo ==> Mutation report generated: reports/mutmut/mutation_report.md) else (echo ==> Report not found. Check Docker container logs. && exit 1)
 
+mutation-audit:
+	@echo "==> Auditing mutation testing artifacts (ÉPICA 8 / MUT)..."
+	@powershell -NoProfile -Command "if (!(Test-Path reports\mutation\audit)) { New-Item -ItemType Directory -Force -Path reports\mutation\audit }"
+	@python scripts/quality/mutation_audit.py $(if $(SAMPLE),--sample $(SAMPLE),) $(if $(SEED),--seed $(SEED),)
+	@echo "==> Mutation audit: reports/mutation/audit/mutation_audit.md"
+
 test-review:
 	@echo "==> Generating test review report (7-dimension methodology)..."
 	@powershell -NoProfile -Command "if (!(Test-Path reports\test-review)) { New-Item -ItemType Directory -Force -Path reports\test-review }"
-	@python3 scripts/reports/test_review.py --output-dir reports/test-review --with-coverage
+	@python scripts/reports/test_review.py --output-dir reports/test-review --with-coverage
 	@echo "==> Test review report: reports/test-review/test_review_report.md"
 
 holistic-review:
 	@echo "==> Running Holistic Project Radar (5 layers, 15 dimensions)..."
 	@powershell -NoProfile -Command "if (!(Test-Path reports\holistic)) { New-Item -ItemType Directory -Force -Path reports\holistic }"
-	@python3 scripts/reports/holistic_review.py --output-dir reports/holistic
+	@python scripts/reports/holistic_review.py --output-dir reports/holistic
 	@echo "==> Holistic review report: reports/holistic/holistic_review_report.md"
 
 audit-report:
 	@echo "==> Refreshing live audit ficha (docs/16 AUDIT-LIVE block)..."
 	@powershell -NoProfile -Command "if (!(Test-Path reports\audit)) { New-Item -ItemType Directory -Force -Path reports\audit }"
-	@python3 scripts/reports/generate_audit_report.py
+	@python scripts/reports/generate_audit_report.py
 	@echo "==> Audit context: reports/audit/audit_context.json"
+
+audit-deps:
+	@echo "==> Host-side pip-audit (env + requirements.lock) -> reports/security/..."
+	@python scripts/quality/pip_audit_host.py
 
 e2e-lint:
 	@echo "==> E2E oracle audit (13 categories, machine-readable)..."
-	@python3 scripts/quality/e2e_oracle_audit.py --baseline tests/e2e/oracle_baseline.json
+	@python scripts/quality/e2e_oracle_audit.py --baseline tests/e2e/oracle_baseline.json
 	@echo "==> Ratchet lint gate (3 tests, --no-cov: static analysis needs no coverage)..."
 	@docker exec soar_api python3 -m pytest tests/integration/test_e2e_lint.py -v --no-cov
 	@echo "==> E2E lint gate passed"
 
 build-dataset:
 	@echo "==> Regenerating anonymized publishable dataset (deterministic, seed-anchored)..."
-	@python3 scripts/maintenance/build_dataset.py
+	@python scripts/maintenance/build_dataset.py
 	@echo "==> Verify: sha256 of datasets/soar-ransomware-alerts-v1.jsonl == MANIFEST.json jsonl_sha256"
 
 evidence-score:
 	@echo "==> Scoring E2E evidence packages (EVID-003)..."
-	@python3 scripts/quality/score_evidence.py --results reports/validation/results --out reports/validation/evidence-score.json --history reports/validation/evidence-score-history.jsonl
-	@python3 -c "import json; s=json.load(open('reports/validation/evidence-score.json'))['summary']; print('mean=%(mean_score)s verdict=%(verdict)s packages=%(packages)s' % s)"
+	@python scripts/quality/score_evidence.py --results reports/validation/results --out reports/validation/evidence-score.json --history reports/validation/evidence-score-history.jsonl
+	@python -c "import json; s=json.load(open('reports/validation/evidence-score.json'))['summary']; print('mean=%(mean_score)s verdict=%(verdict)s packages=%(packages)s' % s)"
 
 load-report:
 	@echo "==> Locust headless load profile -> reports/perf/load_report.json (PERF)"
 	@echo "    NOTE: run when the stack is idle - each admission creates a real Shuffle execution."
-	@python3 scripts/perf/run_load_report.py --host http://localhost:8000 --users 60 --spawn-rate 10 --duration 5m
+	@python scripts/perf/run_load_report.py --host http://localhost:8000 --users 60 --spawn-rate 10 --duration 5m
+
+flake-hunt:
+	@echo "==> Flaky-test hunt: RUNS=$(or $(RUNS),5) legs of '$(or $(TARGET),tests/integration/test_smoke.py -m smoke_critical)'..."
+	@echo "    NOTE: each leg is a full pytest invocation — size TARGET/RUNS to the time budget."
+	@python scripts/perf/flake_hunt.py --runs $(or $(RUNS),5) --target "$(or $(TARGET),tests/integration/test_smoke.py)" $(if $(MARKER),--marker "$(MARKER)") --out reports/perf/flake-hunt.json
 
 chaos-campaign:
 	@echo "==> Chaos campaign: multi-fault injection with recovery evidence (RES-02)"
 	@echo "    NOTE: pauses containers mid-workflow — run on idle stack, not during e2e."
-	@python3 scripts/perf/chaos_campaign.py
+	@python scripts/perf/chaos_campaign.py
 
 
 lint-fix:
 	@echo "==> Auto-fixing code with ruff, black and isort..."
-	@python3 -m ruff check --fix src/ tests/ scripts/setup/
-	@python3 -m ruff format src/ tests/ scripts/setup/
-	@python3 -m black src/ tests/
-	@python3 -m isort src/ tests/
+	@python -m ruff check --fix src/ tests/ scripts/setup/
+	@python -m ruff format src/ tests/ scripts/setup/
+	@python -m black src/ tests/
+	@python -m isort src/ tests/
 	@echo "==> Lint fix complete!"
 
 test-e2e-tc11-12: sync-src sync-tests
@@ -1710,3 +1883,220 @@ test-e2e-tc11-12: sync-src sync-tests
 test-e2e-tc11-13: sync-src sync-tests
 	@echo "Running TC-11 (13/13): test_network_correlation..."
 	docker exec soar_api python3 -m pytest "tests/e2e/TC-11/test_network_watcher_integration.py::TestNetworkWatcherIntegration::test_network_correlation" -v
+
+# === Full-directory E2E targets (make test-e2e runs every test under tests/e2e/) ===
+
+test-e2e-tc-00-dir: sync-src sync-tests
+	@echo "Running TC-00 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-00 -v
+
+test-e2e-tc-01-dir: sync-src sync-tests
+	@echo "Running TC-01 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-01 -v
+
+test-e2e-tc-02-dir: sync-src sync-tests
+	@echo "Running TC-02 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-02 -v
+
+test-e2e-tc-03-dir: sync-src sync-tests
+	@echo "Running TC-03 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-03 -v
+
+test-e2e-tc-04-dir: sync-src sync-tests
+	@echo "Running TC-04 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-04 -v
+
+test-e2e-tc-05-dir: sync-src sync-tests
+	@echo "Running TC-05 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-05 -v
+
+test-e2e-tc-06-dir: sync-src sync-tests
+	@echo "Running TC-06 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-06 -v
+
+test-e2e-tc-07-dir: sync-src sync-tests
+	@echo "Running TC-07 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-07 -v
+
+test-e2e-tc-08-dir: sync-src sync-tests
+	@echo "Running TC-08 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-08 -v
+
+test-e2e-tc-09-dir: sync-src sync-tests
+	@echo "Running TC-09 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-09 -v
+
+test-e2e-tc-10-dir: sync-src sync-tests
+	@echo "Running TC-10 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-10 -v
+
+test-e2e-tc-11-dir: sync-src sync-tests
+	@echo "Running TC-11 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-11 -v
+
+test-e2e-tc-12-dir: sync-src sync-tests
+	@echo "Running TC-12 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-12 -v
+
+test-e2e-tc-13-dir: sync-src sync-tests
+	@echo "Running TC-13 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-13 -v
+
+test-e2e-tc-14-dir: sync-src sync-tests
+	@echo "Running TC-14 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-14 -v
+
+test-e2e-tc-15-dir: sync-src sync-tests
+	@echo "Running TC-15 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-15 -v
+
+test-e2e-tc-16-dir: sync-src sync-tests
+	@echo "Running TC-16 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-16 -v
+
+test-e2e-tc-17-dir: sync-src sync-tests
+	@echo "Running TC-17 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-17 -v
+
+test-e2e-tc-18-dir: sync-src sync-tests
+	@echo "Running TC-18 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-18 -v
+
+test-e2e-tc-19-dir: sync-src sync-tests
+	@echo "Running TC-19 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-19 -v
+
+test-e2e-tc-20-dir: sync-src sync-tests
+	@echo "Running TC-20 (full dir; guard/api lifecycle cases deferred to soar_test_runner)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-20 --deselect "TC-20/test_egress_after_recreate.py::TestEgressAfterRecreate::test_egress_persists_across_api_restart" --deselect "TC-20/test_egress_after_recreate.py::TestEgressAfterRecreate::test_egress_rules_outlive_guard_container" -v
+
+test-e2e-tc-21-dir: sync-src sync-tests
+	@echo "Running TC-21 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-21 -v
+
+test-e2e-tc-22-dir: sync-src sync-tests
+	@echo "Running TC-22 (full dir; compose down/up case deferred to soar_test_runner)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-22 --deselect "TC-22/test_persistence.py::TestPersistence::test_docker_down_up" -v
+
+test-e2e-tc-23-dir: sync-src sync-tests
+	@echo "Running TC-23 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-23 -v
+
+test-e2e-tc-24-dir: sync-src sync-tests
+	@echo "Running TC-24 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-24 -v
+
+test-e2e-tc-25-dir: sync-src sync-tests
+	@echo "Running TC-25 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-25 -v
+
+test-e2e-tc-26-dir: sync-src sync-tests
+	@echo "Running TC-26 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-26 -v
+
+test-e2e-tc-27-dir: sync-src sync-tests
+	@echo "Running TC-27 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-27 -v
+
+test-e2e-tc-28-dir: sync-src sync-tests
+	@echo "Running TC-28 (container-safe files; playwright files run on host)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-28 --ignore=tests/e2e/TC-28/test_ui_a11y.py --ignore=tests/e2e/TC-28/test_ui_playwright.py --ignore=tests/e2e/TC-28/test_ui_screenshots.py -v
+
+test-e2e-tc-29-dir: sync-src sync-tests
+	@echo "Running TC-29 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-29 -v
+
+test-e2e-tc-30-dir: sync-src sync-tests
+	@echo "Running TC-30 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-30 -v
+
+test-e2e-tc-31-dir: sync-src sync-tests
+	@echo "Running TC-31 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-31 -v
+
+test-e2e-tc-32-dir: sync-src sync-tests
+	@echo "Running TC-32 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-32 -v
+
+test-e2e-tc-33-dir: sync-src sync-tests
+	@echo "Running TC-33 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-33 -v
+
+test-e2e-tc-34-dir: sync-src sync-tests
+	@echo "Running TC-34 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-34 -v
+
+test-e2e-tc-35-dir: sync-src sync-tests
+	@echo "Running TC-35 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-35 -v
+
+test-e2e-tc-36-dir: sync-src sync-tests
+	@echo "Running TC-36 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-36 -v
+
+test-e2e-tc-37-dir: sync-src sync-tests
+	@echo "Running TC-37 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-37 -v
+
+test-e2e-tc-38-dir: sync-src sync-tests
+	@echo "Running TC-38 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-38 -v
+
+test-e2e-tc-39-dir: sync-src sync-tests
+	@echo "Running TC-39 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-39 -v
+
+test-e2e-tc-40-dir: sync-src sync-tests
+	@echo "Running TC-40 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-40 -v
+
+test-e2e-tc-41-dir: sync-src sync-tests
+	@echo "Running TC-41 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-41 -v
+
+test-e2e-tc-42-dir: sync-src sync-tests
+	@echo "Running TC-42 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-42 -v
+
+test-e2e-tc-kpi-01-dir: sync-src sync-tests
+	@echo "Running TC-KPI-01 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-KPI-01 -v
+
+test-e2e-tc-kpi-02-dir: sync-src sync-tests
+	@echo "Running TC-KPI-02 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-KPI-02 -v
+
+test-e2e-tc-kpi-03-dir: sync-src sync-tests
+	@echo "Running TC-KPI-03 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-KPI-03 -v
+
+test-e2e-tc-kpi-04-dir: sync-src sync-tests
+	@echo "Running TC-KPI-04 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-KPI-04 -v
+
+test-e2e-tc-kpi-05-dir: sync-src sync-tests
+	@echo "Running TC-KPI-05 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-KPI-05 -v
+
+test-e2e-tc-kpi-06-dir: sync-src sync-tests
+	@echo "Running TC-KPI-06 (full dir)..."
+	docker exec soar_api python3 -m pytest tests/e2e/TC-KPI-06 -v
+
+test-e2e-tc20-runner: test-runner
+	@echo "Running TC-20 guard/api lifecycle cases in soar_test_runner..."
+	docker exec soar_test_runner python3 -m pytest "tests/e2e/TC-20/test_egress_after_recreate.py::TestEgressAfterRecreate::test_egress_rules_outlive_guard_container" "tests/e2e/TC-20/test_egress_after_recreate.py::TestEgressAfterRecreate::test_egress_persists_across_api_restart" -v
+
+test-e2e-tc22-runner: test-runner
+	@echo "Running TC-22 compose down/up case in soar_test_runner..."
+	docker exec soar_test_runner python3 -m pytest "tests/e2e/TC-22/test_persistence.py::TestPersistence::test_docker_down_up" -v
+
+test-e2e-tc28-host: sync-src sync-tests
+	@echo "Running TC-28 playwright/a11y files on host..."
+	python -m pytest -p no:timeout tests/e2e/TC-28/test_ui_a11y.py tests/e2e/TC-28/test_ui_playwright.py tests/e2e/TC-28/test_ui_screenshots.py -v
+
+test-runner:
+	@echo "Ensuring soar_test_runner exists (image/env/mount parity)..."
+	@python scripts/debug/mk_test_runner.py --check >nul 2>&1 || python scripts/debug/mk_test_runner.py
+
+
+.PHONY: test-e2e-tc-00-dir test-e2e-tc-01-dir test-e2e-tc-02-dir test-e2e-tc-03-dir test-e2e-tc-04-dir test-e2e-tc-05-dir test-e2e-tc-06-dir test-e2e-tc-07-dir test-e2e-tc-08-dir test-e2e-tc-09-dir test-e2e-tc-10-dir test-e2e-tc-11-dir test-e2e-tc-12-dir test-e2e-tc-13-dir test-e2e-tc-14-dir test-e2e-tc-15-dir test-e2e-tc-16-dir test-e2e-tc-17-dir test-e2e-tc-18-dir test-e2e-tc-19-dir test-e2e-tc-20-dir test-e2e-tc-21-dir test-e2e-tc-22-dir test-e2e-tc-23-dir test-e2e-tc-24-dir test-e2e-tc-25-dir test-e2e-tc-26-dir test-e2e-tc-27-dir test-e2e-tc-28-dir test-e2e-tc-29-dir test-e2e-tc-30-dir test-e2e-tc-31-dir test-e2e-tc-32-dir test-e2e-tc-33-dir test-e2e-tc-34-dir test-e2e-tc-35-dir test-e2e-tc-36-dir test-e2e-tc-37-dir test-e2e-tc-38-dir test-e2e-tc-39-dir test-e2e-tc-40-dir test-e2e-tc-41-dir test-e2e-tc-42-dir test-e2e-tc-kpi-01-dir test-e2e-tc-kpi-02-dir test-e2e-tc-kpi-03-dir test-e2e-tc-kpi-04-dir test-e2e-tc-kpi-05-dir test-e2e-tc-kpi-06-dir test-e2e-tc20-runner test-e2e-tc22-runner test-e2e-tc28-host test-runner

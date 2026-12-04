@@ -32,6 +32,9 @@ infra/docker/compose/logging/grafana-datasources.yml
 
 # Test / coverage artifacts
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
 .coverage
 coverage.xml
 htmlcov/
@@ -42,6 +45,7 @@ htmlcov/
 # Runtime data (Docker volumes, logs, backups, results) — not commited
 runtime/
 artifacts/
+audit-pack/
 *.db
 *.tar.gz
 
@@ -72,3 +76,6 @@ backups/
 *.pem
 infra/docker/config/nginx/ssl/*.key
 node_modules/
+runtime/secrets/
+apps/web-management/test-results/
+/runtime-*.log

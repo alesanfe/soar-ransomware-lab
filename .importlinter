@@ -14,6 +14,7 @@ forbidden_modules =
     soar_lab.infrastructure
     soar_lab.interfaces
     soar_lab.application
+    soar_lab.bootstrap
     soar_lab.config
     requests
     fastapi
@@ -21,13 +22,42 @@ forbidden_modules =
 ignore_imports =
 
 [importlinter:contract:application-no-infrastructure]
-name = Application must not import infrastructure or web frameworks
+name = Application must not import infrastructure, interfaces or bootstrap
 type = forbidden
 source_modules =
     soar_lab.application
 forbidden_modules =
     soar_lab.infrastructure
     soar_lab.interfaces
+    soar_lab.bootstrap
     requests
     fastapi
+ignore_imports =
+
+[importlinter:contract:infrastructure-no-application]
+name = Driven adapters must not import the use-case layer (HEX-D1)
+type = forbidden
+source_modules =
+    soar_lab.infrastructure
+forbidden_modules =
+    soar_lab.application
+    soar_lab.interfaces
+    soar_lab.bootstrap
+ignore_imports =
+
+[importlinter:contract:routes-no-adapters]
+name = Route modules consume ports only (adapters wired by bootstrap)
+type = forbidden
+source_modules =
+    soar_lab.interfaces.api.routes_analytics
+    soar_lab.interfaces.api.routes_services
+    soar_lab.interfaces.api.routes_soar
+    soar_lab.interfaces.api.routes_ops
+    soar_lab.interfaces.api.routes_ingest
+    soar_lab.interfaces.api.routes_metrics
+    soar_lab.interfaces.api.routes_taxii
+    soar_lab.interfaces.api.routes_grafana_alerts
+forbidden_modules =
+    soar_lab.infrastructure
+    soar_lab.bootstrap
 ignore_imports =
