@@ -1,5 +1,6 @@
 """Analytics Service for SOAR Lab - Centralized KPI and Metrics Management."""
 
+import os
 from datetime import UTC, datetime
 from typing import Any
 
@@ -179,13 +180,33 @@ class AnalyticsService:
             Dict mapping step names to list of timestamps
         """
         try:
-            log_content = self.file_system.read_file(log_file_path)
+            log_content = self.file_system.read_file(
+                self._to_storage_key(log_file_path)
+            )
             if log_content is None:
                 return {}
             return self.log_parser.parse(log_content)
         except Exception:
             logger.exception("Error parsing execution logs")
             raise
+
+    def _to_storage_key(self, path: str) -> str:
+        """Map an absolute path under the storage base to a relative key.
+
+        ``FilesystemStorage.read_file`` rejects absolute keys (path-traversal
+        guard); callers like ``log_reader.get_default_log_path`` hand us real
+        filesystem paths. Relativize when the path lives under the storage
+        base so the read succeeds; anything else is passed through unchanged.
+        """
+        if not os.path.isabs(path):
+            return path
+        try:
+            rel = os.path.relpath(path, self.file_system.get_base_directory())
+        except Exception:
+            return path
+        if rel == ".." or rel.startswith(f"..{os.sep}") or os.path.isabs(rel):
+            return path
+        return rel
 
     def calculate_mttr_metrics(self, log_file_path: str | None = None) -> dict[str, Any]:
         """Calculate MTTR (Mean Time To Respond) metrics from execution logs.
@@ -199,7 +220,7 @@ class AnalyticsService:
         try:
             # Use default log path from log_reader if not provided (orchestration)
             if not log_file_path:
-                if self.log_reader and hasattr(self.log_reader, "get_default_log_path"):
+                if self.log_reader is not None:
                     log_file_path = self.log_reader.get_default_log_path()
                 else:
                     raise ValueError(

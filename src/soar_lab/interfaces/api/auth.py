@@ -88,6 +88,7 @@ _SERVICE_TOKEN_SCOPES: tuple[tuple[str, str], ...] = (
     ("CACHE_SERVICE_TOKEN", "cache"),
     ("CALLBACK_SERVICE_TOKEN", "callback"),
     ("METRICS_SERVICE_TOKEN", "metrics"),
+    ("SECRETS_SERVICE_TOKEN", "secrets"),
 )
 _SERVICE_TOKEN_PREV_SCOPES: tuple[tuple[str, str], ...] = tuple(
     (f"{k}_PREV", sc) for k, sc in _SERVICE_TOKEN_SCOPES
@@ -111,6 +112,9 @@ _SCOPE_RULES: dict[str, tuple[tuple[str, str], ...]] = {
         ("POST", "/api/v1/cache/"),
     ),
     "metrics": (("GET", "/metrics"),),
+    # D4: the workflow bootstrap identity — can only READ allowlisted
+    # secrets; cannot ingest, contain, or touch any other surface.
+    "secrets": (("GET", "/api/v1/secrets/"),),
 }
 
 
@@ -136,7 +140,9 @@ def _scope_allowed(scope: str, method: str, path: str) -> bool:
     return False
 
 
-def _service_token_scope(request: Request, config_provider: Any) -> tuple[str | None, bool, str | None]:
+def _service_token_scope(
+    request: Request, config_provider: Any
+) -> tuple[str | None, bool, str | None]:
     """Resolve the X-Service-Token header to ``(scope, rotation_grace)``.
 
     ``INTERNAL_SERVICE_TOKEN`` grants the full ``internal`` scope. The
@@ -417,20 +423,22 @@ class DefaultDenyAuthMiddleware:
     dependency is still protected: security posture cannot silently
     regress when a developer forgets ``Depends(require_api_auth)``.
 
-    Public whitelist (probes, docs, auth endpoints themselves, WS —
+    Public whitelist (liveness probes and auth endpoints themselves —
     WebSockets use a separate scope and the one-time ticket gate):
-    ``/health``, ``/metrics``, ``/docs``, ``/redoc``, ``/openapi.json``,
-    ``/auth/*``, ``/static*``, ``/`` and CORS preflights.
+    ``/health``, ``/auth/*``, ``/static*``, ``/`` and CORS preflights.
+
+    P1.x hardening: ``/metrics``, ``/docs``, ``/redoc`` and
+    ``/openapi.json`` were REMOVED from the public surface — schema and
+    operational telemetry are no longer anonymous-readable (OWASP API9).
+    JWT callers need the admin role (``_ADMIN_PREFIXES``) while
+    Prometheus scrapes via the ``metrics``-scoped service token.
     """
 
     PUBLIC_PREFIXES: tuple[str, ...] = (
         "/health",
-        "/metrics",
-        "/docs",
-        "/redoc",
-        "/openapi.json",
         "/auth/",
         "/api/v1/auth/",
+        "/.well-known/",
         "/static",
         "/favicon",
     )
@@ -465,10 +473,20 @@ class DefaultDenyAuthMiddleware:
             await require_api_auth(request, credentials)
         except HTTPException as exc:
 
+            # I1.4: same RFC9457 envelope as the route-level handler —
+            # middleware auth denials are not a second error format.
+            detail = exc.detail
             response = JSONResponse(
-                {"detail": exc.detail},
+                {
+                    "type": "about:blank",
+                    "title": detail if isinstance(detail, str) else "HTTP error",
+                    "status": exc.status_code,
+                    "detail": detail,
+                    "instance": path,
+                },
                 status_code=exc.status_code,
                 headers=getattr(exc, "headers", None),
+                media_type="application/problem+json",
             )
             await response(scope, receive, send)
             return

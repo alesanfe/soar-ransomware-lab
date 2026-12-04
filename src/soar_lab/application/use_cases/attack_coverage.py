@@ -8,47 +8,27 @@ Produces two views from the stored alert corpus:
   spec v4.5) that can be imported directly into
   https://mitre-attack.github.io/attack-navigator/ to visualise which
   techniques the lab exercises and how often.
+
+HEX-F1: tag extraction and hit counting are domain rules — they live in
+``soar_lab.domain.services.attack_coverage``. This use case owns the
+boundary: pulling the corpus from the injected provider, applying the
+limit, and shaping the output (timestamps, rounding, Navigator format).
 """
 
-from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from typing import Any
 
-__all__ = ["AttackCoverageUseCase"]
+from soar_lab.domain.services.attack_coverage import (
+    accumulate_response,
+    count_coverage,
+)
 
-TECHNIQUE_KEYS = ("mitre_techniques", "techniques")
-TACTIC_KEYS = ("mitre_tactics", "tactics")
+__all__ = ["AttackCoverageUseCase"]
 
 NAVIGATOR_LAYER_VERSION = "4.5"
 NAVIGATOR_ATTACK_VERSION = "17"
 NAVIGATOR_VERSION = "5.1.0"
-
-
-def _flatten(values: Any) -> list[str]:
-    """Normalise a technique/tactic field to a flat list of strings."""
-    if not values:
-        return []
-    if isinstance(values, str):
-        return [values]
-    if isinstance(values, Iterable):
-        return [v for v in values if isinstance(v, str)]
-    return []
-
-
-def _extract_tags(alert: dict[str, Any], keys: tuple[str, ...]) -> list[str]:
-    """Pull a tag list from the alert root or its nested ``data`` payload."""
-    for key in keys:
-        found = _flatten(alert.get(key))
-        if found:
-            return found
-    data = alert.get("data")
-    if isinstance(data, dict):
-        for key in keys:
-            found = _flatten(data.get(key))
-            if found:
-                return found
-    return []
 
 
 class AttackCoverageUseCase:
@@ -85,20 +65,7 @@ class AttackCoverageUseCase:
         if limit is not None:
             alerts = alerts[: max(0, limit)]
 
-        techniques: Counter[str] = Counter()
-        tactics: Counter[str] = Counter()
-        with_techniques = 0
-
-        for alert in alerts:
-            if not isinstance(alert, dict):
-                continue
-            alert_techniques = _extract_tags(alert, TECHNIQUE_KEYS)
-            if alert_techniques:
-                with_techniques += 1
-            techniques.update(alert_techniques)
-            tactics.update(_extract_tags(alert, TACTIC_KEYS))
-
-        total = len(alerts)
+        techniques, tactics, with_techniques, total = count_coverage(alerts)
         return {
             "total_alerts": total,
             "alerts_with_techniques": with_techniques,
@@ -135,7 +102,7 @@ class AttackCoverageUseCase:
         if limit is not None:
             alerts = alerts[: max(0, limit)]
 
-        per_technique, tagged_alerts, responded_alerts = self._accumulate(
+        per_technique, tagged_alerts, responded_alerts = accumulate_response(
             alerts, {s.lower() for s in responded_statuses}
         )
 
@@ -155,31 +122,6 @@ class AttackCoverageUseCase:
             ),
             "timestamp": datetime.now(UTC).isoformat(),
         }
-
-    @staticmethod
-    def _accumulate(
-        alerts: list[dict[str, Any]], responded_set: set[str]
-    ) -> tuple[dict[str, dict[str, int]], int, int]:
-        """Count alerts/responded per technique over the corpus."""
-        per_technique: dict[str, dict[str, int]] = {}
-        responded_alerts = 0
-        tagged_alerts = 0
-        for alert in alerts:
-            if not isinstance(alert, dict):
-                continue
-            techniques = _extract_tags(alert, TECHNIQUE_KEYS)
-            if not techniques:
-                continue
-            tagged_alerts += 1
-            is_responded = str(alert.get("status") or "").lower() in responded_set
-            if is_responded:
-                responded_alerts += 1
-            for tid in techniques:
-                stats = per_technique.setdefault(tid, {"alerts": 0, "responded": 0})
-                stats["alerts"] += 1
-                if is_responded:
-                    stats["responded"] += 1
-        return per_technique, tagged_alerts, responded_alerts
 
     def navigator_layer(self, name: str = "SOAR Lab ATT&CK coverage") -> dict[str, Any]:
         """Export coverage as a MITRE ATT&CK Navigator layer document.

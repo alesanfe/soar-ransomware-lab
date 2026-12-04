@@ -49,6 +49,8 @@ class _Ticket:
     scope: str
     expires_at: float
     consumed: bool = False
+    client_ip: str = ""
+    user_agent: str = ""
 
 
 @dataclass
@@ -72,7 +74,13 @@ class WsTicketStore:
     max_pending_per_user: int = 5
     _tickets: dict[str, _Ticket] = field(default_factory=dict)
 
-    def issue(self, user: str, scope: str = LOGS_READ_SCOPE) -> str:
+    def issue(
+        self,
+        user: str,
+        scope: str = LOGS_READ_SCOPE,
+        client_ip: str = "",
+        user_agent: str = "",
+    ) -> str:
         self._prune()
         pending = sum(
             1
@@ -83,11 +91,20 @@ class WsTicketStore:
             raise TicketIssueError(user)
         token = secrets.token_urlsafe(32)
         self._tickets[token] = _Ticket(
-            user=user, scope=scope, expires_at=time.monotonic() + self.ttl
+            user=user,
+            scope=scope,
+            expires_at=time.monotonic() + self.ttl,
+            client_ip=client_ip,
+            user_agent=user_agent,
         )
         return token
 
-    def consume(self, token: str | None) -> ConsumeResult:
+    def consume(
+        self,
+        token: str | None,
+        client_ip: str = "",
+        user_agent: str = "",
+    ) -> ConsumeResult:
         """Single-use consume: returns ok only for a live, unconsumed ticket.
 
         The ticket is removed atomically via ``pop`` — a racing consumer
@@ -105,6 +122,13 @@ class WsTicketStore:
             return ConsumeResult(ok=False, reason="consumed")
         if t.expires_at <= time.monotonic():
             return ConsumeResult(ok=False, reason="expired")
+        # W1.2/W1.3: binding — a ticket issued to one client context
+        # must not be redeemable from another. Only enforced when the
+        # issue call supplied binding data (unbound tickets stay valid).
+        if t.client_ip and client_ip and t.client_ip != client_ip:
+            return ConsumeResult(ok=False, reason="bound")
+        if t.user_agent and user_agent and t.user_agent != user_agent:
+            return ConsumeResult(ok=False, reason="bound")
         t.consumed = True
         return ConsumeResult(ok=True, user=t.user)
 
@@ -166,7 +190,13 @@ class RedisWsTicketStore:
         except Exception:
             logger.debug("pending counter decr failed", exc_info=True)
 
-    def issue(self, user: str, scope: str = LOGS_READ_SCOPE) -> str:
+    def issue(
+        self,
+        user: str,
+        scope: str = LOGS_READ_SCOPE,
+        client_ip: str = "",
+        user_agent: str = "",
+    ) -> str:
         pending_key = f"{self.PENDING_PREFIX}{user}"
         pending = self._r.incr(pending_key)
         if pending == 1:
@@ -178,7 +208,9 @@ class RedisWsTicketStore:
         try:
             self._r.set(
                 f"{self.KEY_PREFIX}{token}",
-                f"{user}\n{scope}",
+                # user · scope · bound ip · bound ua — \n-delimited,
+                # same parse contract as before for legacy values.
+                f"{user}\n{scope}\n{client_ip}\n{user_agent}",
                 ex=int(self.ttl),
                 nx=True,
             )
@@ -189,7 +221,12 @@ class RedisWsTicketStore:
             raise
         return token
 
-    def consume(self, token: str | None) -> ConsumeResult:
+    def consume(
+        self,
+        token: str | None,
+        client_ip: str = "",
+        user_agent: str = "",
+    ) -> ConsumeResult:
         if not token:
             return ConsumeResult(ok=False, reason="invalid")
         try:
@@ -200,10 +237,17 @@ class RedisWsTicketStore:
         if raw is None:
             return ConsumeResult(ok=False, reason="invalid")
         text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
-        try:
-            user, _scope = text.split("\n", 1)
-        except ValueError:
+        parts = text.split("\n")
+        if len(parts) < 2:
             return ConsumeResult(ok=False, reason="invalid")
+        user = parts[0]
+        bound_ip = parts[2] if len(parts) > 2 else ""
+        bound_ua = parts[3] if len(parts) > 3 else ""
+        # W1.2/W1.3: same client-context binding as the memory store.
+        if bound_ip and client_ip and bound_ip != client_ip:
+            return ConsumeResult(ok=False, reason="bound")
+        if bound_ua and user_agent and bound_ua != user_agent:
+            return ConsumeResult(ok=False, reason="bound")
         self._decr_pending(f"{self.PENDING_PREFIX}{user}")
         return ConsumeResult(ok=True, user=user)
 

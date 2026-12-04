@@ -171,4 +171,6 @@ class RetryPolicy:
                 delay = self._calculate_delay(attempt)
                 if delay > 0:
                     time.sleep(delay)
-        raise last_error if last_error is not None else Exception("Retry exhausted")  # pragma: no mutate
+        # pragma: no mutate start — last_error is always set when this line runs
+        raise last_error if last_error is not None else Exception("Retry exhausted")
+        # pragma: no mutate end

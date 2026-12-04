@@ -20,10 +20,13 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import os
 import re
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from soar_lab.application.use_cases.alert_admission import (
@@ -32,6 +35,7 @@ from soar_lab.application.use_cases.alert_admission import (
     IdempotencyConflictError,
     QueueUnavailableError,
 )
+from soar_lab.domain.alert_generator import AlertGenerator
 from soar_lab.domain.severity import (
     DEFAULT_SEVERITY,
     SEVERITY_NAMES,
@@ -43,6 +47,26 @@ from soar_lab.security.sanitization import PayloadSanitizer
 from .auth import require_api_auth
 
 logger = logging.getLogger(__name__)
+
+# D13: verdict distribution for /metrics — rejection_rate and outcome
+# mix are scrapeable instead of buried in admission records.
+_verdict_counts: dict[str, int] = {}
+
+
+def workflow_verdict_counters() -> dict[str, int]:
+    """Return a snapshot of workflow-verdict counters by outcome."""
+    return dict(_verdict_counts)
+
+
+# Lucene query_string metacharacters — user input is escaped so ``q`` is
+# searched literally. Without this a malformed query (e.g. ``q={``) makes
+# Elasticsearch return 400, which the route surfaces as a 502.
+_LUCENE_SPECIALS = re.compile(r'([+\-=&|><!(){}\[\]^"~*?:\\/])')
+
+
+def _escape_query_string(text: str) -> str:
+    return _LUCENE_SPECIALS.sub(r"\\\1", text)
+
 
 _AUTH = Depends(require_api_auth)
 _sanitizer = PayloadSanitizer()
@@ -85,6 +109,8 @@ class AlertIngestSchema(BaseModel):
     src_ip: str | None = Field(default=None, max_length=45)
     hash: str | None = Field(default=None, max_length=128)
     domain: str | None = Field(default=None, max_length=253)
+    url: str | None = Field(default=None, max_length=2048)
+    trace_id: str | None = Field(default=None, max_length=64)
     detection_time: str | None = Field(default=None, max_length=64)
     mitre_techniques: list[str] | None = Field(default=None, max_length=64)
 
@@ -176,6 +202,21 @@ class WorkflowCallback(BaseModel):
     event_id: str | None = Field(default=None, max_length=128)
 
 
+class SimulateRequest(BaseModel):
+    """Simulator trigger — synthetic alert through the real pipeline.
+
+    Module-level, not nested: a class defined inside
+    ``register_ingest_routes`` leaves an unresolvable ForwardRef that
+    breaks ``/openapi.json`` generation AND skips request validation
+    (verified live 2026-11-15).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    alert_type: Annotated[
+        str, Field(pattern="^(malicious|benign)$")
+    ] = "malicious"
+
+
 def register_ingest_routes(
     app_instance: FastAPI,
     admission_service: Any = None,
@@ -206,16 +247,56 @@ def register_ingest_routes(
         tags=["ingest"],
         summary="Admit an alert for asynchronous processing",
     )
-    async def admit_alert(alert: AlertIngestSchema) -> dict[str, Any]:
+    async def admit_alert(
+        alert: AlertIngestSchema,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        # I1.1: the standard header drives exactly-once admission — retries
+        # with the same key deduplicate, the same key over different
+        # content conflicts (409), matching RFC draft semantics.
         try:
-            return await _service().admit(alert.to_alert_dict())
+            return await _service().admit(
+                alert.to_alert_dict(), idempotency_key=idempotency_key)
+        except IdempotencyConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except AdmissionValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except (BackpressureError, QueueUnavailableError) as exc:
+            # PERF-003/B4: saturated or unavailable queue -> explicit
+            # retryable 503; the record (when persisted) is reconcilable.
+            raise HTTPException(
+                status_code=503,
+                detail=str(exc),
+                headers={"Retry-After": "5"},
+            ) from exc
+
+    @app_instance.post(
+        "/api/v1/alerts/simulate",
+        status_code=202,
+        dependencies=[_AUTH],
+        tags=["ingest"],
+        summary="Generate a synthetic alert and admit it",
+    )
+    async def simulate_alert(req: SimulateRequest | None = None) -> dict[str, Any]:
+        """Drive one generated alert through the real admission path.
+
+        Same pipeline as ``POST /api/v1/alerts`` (schema validation,
+        idempotency, queue backpressure) — the UI's "Simulate" button and
+        ``make simulate-*`` exercise identical code, not a bypass.
+        """
+        generator = AlertGenerator()
+        raw = (
+            generator.generate_malicious()
+            if req is None or req.alert_type == "malicious"
+            else generator.generate_benign()
+        )
+        try:
+            return await _service().admit(AlertIngestSchema(**raw).to_alert_dict())
         except AdmissionValidationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except IdempotencyConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except (BackpressureError, QueueUnavailableError) as exc:
-            # PERF-003/B4: saturated or unavailable queue -> explicit
-            # retryable 503; the record (when persisted) is reconcilable.
             raise HTTPException(
                 status_code=503,
                 detail=str(exc),
@@ -232,9 +313,20 @@ def register_ingest_routes(
     _nonce_store = InMemoryNonceStore()
 
     def _nonce_backend() -> Any:
-        rc = getattr(app_instance.state, "redis_client", None)
-        if rc is not None:
+        # RedisNonceStore.claim awaits client.set(...): only a coroutine-
+        # based (redis.asyncio) client works. The sync client published as
+        # app.state.redis_client constructs fine but fails inside claim
+        # with TypeError -> NONCE_STORE_DOWN -> permanent 401 on every
+        # signed callback (live-verified before this fix).
+        import inspect
+
+        for attr in ("async_redis_client", "redis_client"):
+            rc = getattr(app_instance.state, attr, None)
+            if rc is None:
+                continue
             try:
+                if not inspect.iscoroutinefunction(getattr(rc, "set", None)):
+                    continue
                 return RedisNonceStore(rc)
             except Exception:
                 pass
@@ -288,7 +380,150 @@ def register_ingest_routes(
         )
         if record is None:
             raise HTTPException(status_code=404, detail="Unknown admission_id")
+        outcome = (body.outcome or "unknown").strip().lower() or "unknown"
+        _verdict_counts[outcome] = _verdict_counts.get(outcome, 0) + 1
         return {"admission_id": body.admission_id, "status": record.get("status")}
+
+    @app_instance.get(
+        "/api/v1/alerts/search",
+        dependencies=[_AUTH],
+        tags=["ingest"],
+        summary="Search the soar-alerts index",
+    )
+    async def alerts_search(
+        q: str | None = Query(default=None, max_length=200),
+        alert_id: str | None = Query(default=None, max_length=120),
+        status: str | None = Query(default=None, max_length=40),
+        hostname: str | None = Query(default=None, max_length=120),
+        limit: int = Query(default=50, ge=1, le=200),
+    ) -> dict[str, Any]:
+        """Ops-center alert search (EPIC-B) — declared BEFORE the
+        ``{admission_id}`` route so the literal wins over the param."""
+        es = getattr(app_instance.state, "elasticsearch_client", None)
+        if es is None:
+            raise HTTPException(status_code=503, detail="Elasticsearch is not available")
+        must: list[dict] = []
+        if alert_id:
+            must.append({"term": {"alert_id": alert_id}})
+        if status:
+            must.append({"term": {"status": status}})
+        if hostname:
+            must.append({"term": {"hostname": hostname}})
+        q = (q or "").strip()
+        if q:
+            must.append(
+                {"query_string": {"query": _escape_query_string(q), "default_field": "*"}}
+            )
+        try:
+            raw = es.search(
+                query={"bool": {"must": must or [{"match_all": {}}]}},
+                index="soar-alerts",
+                size=limit,
+                sort=[{"@timestamp": {"order": "desc", "unmapped_type": "date"}}],
+            )
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"search failed: {e}") from e
+        hits = raw.get("hits", {}).get("hits", [])
+        return {
+            "total": raw.get("hits", {}).get("total", {}),
+            "alerts": [h.get("_source", {}) | {"_id": h.get("_id")} for h in hits],
+        }
+
+    @app_instance.get(
+        "/api/v1/alerts/aggregations",
+        dependencies=[_AUTH],
+        tags=["ingest"],
+        summary="Alert aggregations for ops dashboards",
+    )
+    async def alerts_aggregations(hours: int = 24) -> dict[str, Any]:
+        """EPIC-B: terms + histogram — feeds grouping, heatmaps and the
+        time-range picker (P28). ``hours`` bounds the @timestamp window;
+        the histogram interval adapts so 15m..30d stay readable."""
+        hours = max(1, min(hours, 24 * 30))
+        es = getattr(app_instance.state, "elasticsearch_client", None)
+        if es is None:
+            raise HTTPException(status_code=503, detail="Elasticsearch is not available")
+        interval = "1m" if hours <= 1 else "5m" if hours <= 3 else "1h" if hours <= 48 else "1d"
+        try:
+            raw = es.search(
+                query={
+                    "range": {"@timestamp": {"gte": f"now-{hours}h"}},
+                },
+                index="soar-alerts",
+                size=0,
+                aggs={
+                    "by_type": {"terms": {"field": "alert_type", "size": 15}},
+                    "by_status": {"terms": {"field": "status", "size": 15}},
+                    "by_host": {"terms": {"field": "hostname", "size": 15}},
+                    "by_technique": {"terms": {"field": "mitre_techniques", "size": 15}},
+                    "per_hour": {
+                        "date_histogram": {
+                            "field": "@timestamp",
+                            "fixed_interval": interval,
+                        }
+                    },
+                },
+            )
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"aggregation failed: {e}") from e
+        aggs = raw.get("aggregations", {})
+
+        def _buckets(a: dict) -> list[dict]:
+            return [
+                {"key": b.get("key"), "count": b.get("doc_count")}
+                for b in a.get("buckets", [])
+            ]
+
+        return {
+            "by_type": _buckets(aggs.get("by_type", {})),
+            "by_status": _buckets(aggs.get("by_status", {})),
+            "by_host": _buckets(aggs.get("by_host", {})),
+            "by_technique": _buckets(aggs.get("by_technique", {})),
+            "per_hour": [
+                {"ts": b.get("key_as_string") or b.get("key"), "count": b.get("doc_count")}
+                for b in aggs.get("per_hour", {}).get("buckets", [])
+            ],
+            "hours": hours,
+            "interval": interval,
+        }
+
+    @app_instance.get(
+        "/api/v1/alerts/{alert_id}/timeline",
+        dependencies=[_AUTH],
+        tags=["ingest"],
+        summary="Per-alert processing timeline",
+    )
+    async def alert_timeline(alert_id: str) -> dict[str, Any]:
+        """EPIC-B.8: reconstruct the alert's journey — every stage the
+        pipeline recorded, in order. Built from the soar-alerts doc plus
+        whatever stage fields the workflow wrote."""
+        es = getattr(app_instance.state, "elasticsearch_client", None)
+        if es is None:
+            raise HTTPException(status_code=503, detail="Elasticsearch is not available")
+        try:
+            doc = es.search_by_alert_id(alert_id, index="soar-alerts")
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"lookup failed: {e}") from e
+        if doc is None:
+            raise HTTPException(status_code=404, detail="alert not found")
+        stages: list[dict[str, Any]] = []
+        for field_name, label in (
+            ("detection_time", "detected"),
+            ("timestamp", "received"),
+            ("@timestamp", "indexed"),
+        ):
+            ts = doc.get(field_name)
+            if ts:
+                stages.append({"stage": label, "ts": ts, "source": field_name})
+        seen = set()
+        ordered = []
+        for s in stages:
+            if s["ts"] not in seen:
+                seen.add(s["ts"])
+                ordered.append(s)
+        ordered.sort(key=lambda s: str(s["ts"]))
+        ordered.append({"stage": "status", "value": doc.get("status", "unknown")})
+        return {"alert_id": alert_id, "stages": ordered, "document": doc}
 
     @app_instance.get(
         "/api/v1/alerts/{admission_id}",
@@ -360,6 +595,78 @@ def register_ingest_routes(
         events = list(getattr(svc, "audit", None).events) if svc and svc.audit else []
         tail = min(limit, 1000)
         return {"size": len(events), "events": events[len(events) - tail :]}
+
+    @app_instance.get(
+        "/api/v1/audit/export",
+        dependencies=[_AUTH],
+        tags=["ingest"],
+        summary="O1.8: signed audit export — events + RS256 signature (admin only)",
+    )
+    async def audit_export(limit: Annotated[int, Query(ge=0, le=1000)] = 200) -> dict[str, Any]:
+        """Export the audit tail signed with the JWT RSA key — tamper-
+        evident hand-off for external review (the hash chain already
+        links events; the signature binds the export to this server)."""
+        import base64
+        import hashlib
+        import json as _json
+
+        svc = getattr(app_instance.state, "auth_service", None)
+        events = list(getattr(svc, "audit", None).events) if svc and svc.audit else []
+        tail = events[len(events) - min(limit, 1000) :]
+        canonical = _json.dumps(tail, sort_keys=True, separators=(",", ":")).encode()
+        km = getattr(svc, "_rsa_key_manager", None) if svc else None
+        km = km() if callable(km) else km
+        if km is None:
+            raise HTTPException(status_code=503, detail="signing keys unavailable")
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import padding
+
+        sig = km._key.sign(  # noqa: SLF001 — same-package key manager
+            canonical, padding.PKCS1v15(), hashes.SHA256()
+        )
+        return {
+            "events": tail,
+            "count": len(tail),
+            "sha256": hashlib.sha256(canonical).hexdigest(),
+            "signature": base64.b64encode(sig).decode(),
+            "alg": "RS256",
+            "kid": km.kid,
+            "verify": "verify signature over sha256(events) with /.well-known/jwks.json",
+        }
+
+    @app_instance.get(
+        "/api/v1/config/certs",
+        dependencies=[_AUTH],
+        tags=["ingest"],
+        summary="S1.5: lab certificate expiry monitor (admin only)",
+    )
+    async def cert_expiry() -> dict[str, Any]:
+        """Days-to-expiry per mounted cert with 30/15/7-day severity
+        buckets — the feed a Prometheus rule or dashboard consumes."""
+        from cryptography import x509
+
+        certs_dir = Path(os.environ.get("LAB_CERTS_DIR", "/app/certs"))
+        out, soonest = [], None
+        now = datetime.now(UTC)
+        for crt in sorted(certs_dir.glob("*.crt")) + sorted(certs_dir.glob("*.pem")):
+            try:
+                c = x509.load_pem_x509_certificate(crt.read_bytes())
+                days = (c.not_valid_after_utc - now).days
+                sev = (
+                    "ok" if days > 30
+                    else "warn" if days > 15
+                    else "alert" if days > 7
+                    else "critical"
+                )
+                out.append({"file": crt.name, "days_left": days, "severity": sev,
+                            "expires": c.not_valid_after_utc.isoformat(),
+                            "subject": c.subject.rfc4514_string()[:120]})
+                if soonest is None or days < soonest:
+                    soonest = days
+            except Exception as exc:  # pragma: no cover — malformed mount
+                out.append({"file": crt.name, "error": type(exc).__name__})
+        return {"certs": out, "soonest_days_left": soonest,
+                "thresholds": {"warn": 30, "alert": 15, "critical": 7}}
 
     @app_instance.get(
         "/api/v1/config",

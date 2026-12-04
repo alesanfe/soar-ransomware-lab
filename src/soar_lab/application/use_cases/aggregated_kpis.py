@@ -11,6 +11,11 @@ from typing import Any
 
 from soar_lab.common.constants import DEFAULT_KPI_SEARCH_SIZE, METRICS_INDEX
 from soar_lab.config.logging import get_logger
+from soar_lab.domain.ports.infrastructure import (
+    MetricsDocumentsReader,
+    StatisticalCalculatorInterface,
+)
+from soar_lab.domain.services.kpi_analyzer import KPIAnalyzer
 
 logger = get_logger(__name__)
 
@@ -18,11 +23,17 @@ logger = get_logger(__name__)
 class AggregatedKpisUseCase:
     """Compute aggregated KPI metrics from Elasticsearch soar-metrics index."""
 
-    def __init__(self, es_client: Any, kpi_analyzer: Any, statistical_calculator: Any) -> None:
+    def __init__(
+        self,
+        es_client: MetricsDocumentsReader,
+        kpi_analyzer: KPIAnalyzer,
+        statistical_calculator: StatisticalCalculatorInterface,
+    ) -> None:
         """Initialize with injected dependencies.
 
         Args:
-            es_client: Elasticsearch client used to fetch metrics.
+            es_client: Metrics-store reader used to fetch metrics
+                (MetricsDocumentsReader port).
             kpi_analyzer: KPI analyzer for computing KPIs by alert type and service.
             statistical_calculator: Calculator for statistical metrics like MTTR.
         """
@@ -42,7 +53,7 @@ class AggregatedKpisUseCase:
             ``by_alert_type`` and ``services``.
         """
         metrics_data = self._es.get_latest_documents(
-            size=DEFAULT_KPI_SEARCH_SIZE, index=METRICS_INDEX
+            size=DEFAULT_KPI_SEARCH_SIZE, index=METRICS_INDEX, hours=hours
         )
 
         if not metrics_data:
@@ -62,14 +73,55 @@ class AggregatedKpisUseCase:
         if mttr_values:
             mttr_stats = self._statistical_calculator.calculate_statistical_metrics(mttr_values)
 
+        # AN1.4: MTTD from soar-alerts — detection_time → received
+        # (timestamp) is the real detect latency, measured per alert.
+        mttd_values = self._extract_mttd_values(hours)
+        mttd_stats = {}
+        if mttd_values:
+            mttd_stats = self._statistical_calculator.calculate_statistical_metrics(
+                mttd_values
+            )
+
         return {
             "period_hours": hours,
             "timestamp": datetime.now(UTC).isoformat(),
             "total_alerts": len(metrics_data),
             "mttr_statistics": mttr_stats,
+            "mttd_statistics": mttd_stats,
             "by_alert_type": kpis_by_type.get("by_alert_type", {}),
             "services": service_kpis.get("services", {}),
         }
+
+    def _extract_mttd_values(self, hours: int = 24) -> list[float]:
+        """Mean-time-to-detect candidates: ``timestamp`` (received at the
+        API) minus ``detection_time`` (when the source saw it), from the
+        soar-alerts docs. Alerts without both fields are skipped —
+        missing data is excluded, never estimated."""
+        max_v = hours * 3600
+        try:
+            alerts = self._es.get_latest_documents(
+                size=DEFAULT_KPI_SEARCH_SIZE, index="soar-alerts", hours=hours
+            )
+        except Exception:
+            return []
+
+        def _parse(ts: Any) -> datetime | None:
+            if not isinstance(ts, str) or not ts.strip():
+                return None
+            with suppress(ValueError):
+                return datetime.fromisoformat(ts.strip())
+            return None
+
+        values: list[float] = []
+        for doc in alerts:
+            det = _parse(doc.get("detection_time"))
+            rec = _parse(doc.get("timestamp"))
+            if det is None or rec is None:
+                continue
+            delta = (rec - det).total_seconds()
+            if 0 < delta <= max_v:
+                values.append(delta)
+        return values
 
     @staticmethod
     def _extract_mttr_values(metrics_data: list[dict[str, Any]], hours: int = 24) -> list[float]:

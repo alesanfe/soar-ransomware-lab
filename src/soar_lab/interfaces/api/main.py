@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -14,6 +16,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
+from soar_lab.bootstrap.lifecycle import (
+    register_cleanup_task,
+    register_kpi_alert_task,
+    register_stale_exec_gc,
+    register_test_job_engine,
+    register_worker_lifecycle,
+)
 from soar_lab.common.constants import DEFAULT_API_VERSION
 from soar_lab.common.exceptions import (
     AuthError,
@@ -29,6 +38,7 @@ from soar_lab.config.logging import get_logger
 from soar_lab.config.settings import missing_required_keys
 from soar_lab.domain.ports import WebSocketManager
 from soar_lab.infrastructure.monitoring.telemetry import init_telemetry
+from soar_lab.infrastructure.user_directory import totp_provisioning_uri
 from soar_lab.infrastructure.ws_ticket_store import (
     LOGS_READ_SCOPE,
     WS_CLOSE,
@@ -37,16 +47,11 @@ from soar_lab.infrastructure.ws_ticket_store import (
     WsTicketStore,
     has_logs_read_scope,
 )
-from soar_lab.interfaces.api.lifecycle import (
-    register_cleanup_task,
-    register_kpi_alert_task,
-    register_stale_exec_gc,
-    register_worker_lifecycle,
-)
 from soar_lab.interfaces.api.middleware.rate_limit import RedisSlidingWindowStore
 
 from .auth import (
     DefaultDenyAuthMiddleware,
+    _optional_security,
     create_get_current_user,
     require_api_auth,
 )
@@ -60,10 +65,10 @@ from .middleware import (
     TraceIdMiddleware,
 )
 from .models import (
+    BackupCreateRequest,
     BackupListResponse,
     BackupRequest,
     CreateBackupResponse,
-    ErrorResponse,
     LoginRequest,
     LoginResponse,
     RestoreBackupResponse,
@@ -75,6 +80,12 @@ from .routes_analytics import register_analytics_routes
 from .routes_grafana_alerts import register_grafana_alert_routes
 from .routes_ingest import register_ingest_routes
 from .routes_metrics import register_metrics_route
+from .routes_ops import (
+    _ops_analytics_routes,
+    _ops_extra_routes,
+    _ops_grant_routes,
+    register_ops_routes,
+)
 from .routes_services import register_service_routes
 from .routes_soar import register_soar_routes
 from .routes_taxii import register_taxii_routes
@@ -100,6 +111,7 @@ def create_app(
     health_service=None,
     docker_client=None,
     redis_client=None,
+    secret_provider=None,
     cortex_client=None,
     misp_client=None,
     shuffle_client=None,
@@ -108,6 +120,10 @@ def create_app(
     websocket_manager: WebSocketManager = None,
     auth_service=None,
     admission_service=None,
+    ioc_cache=None,
+    secrets_delivery=None,
+    taxii_object_store=None,
+    use_case_factories=None,
 ) -> FastAPI:
     """Create and configure the FastAPI application with injected.
 
@@ -159,9 +175,14 @@ def create_app(
         )
 
         def _decl(code: str, desc: str) -> dict:
+            # I1.4: error responses are RFC9457 problem+json — declare both
+            # media types so contract tests accept the canonical one.
             return {
                 "description": desc,
-                "content": {"application/json": {"schema": {}}},
+                "content": {
+                    "application/problem+json": {"schema": {}},
+                    "application/json": {"schema": {}},
+                },
             }
 
         for path, path_item in spec.get("paths", {}).items():
@@ -184,6 +205,14 @@ def create_app(
                     responses.setdefault(
                         "503", _decl("503", "Service Unavailable — dependency down")
                     )
+                if path.startswith("/api/v1/auth/users") or path == "/api/v1/auth/sessions":
+                    # These sit under the public /api/v1/auth/ prefix (the
+                    # middleware skips auth there) and self-enforce a user
+                    # JWT — the service token alone gets a 401, non-admin
+                    # roles a 403, and a missing directory a 503.
+                    responses.setdefault("401", _decl("401", "Not authenticated"))
+                    responses.setdefault("403", _decl("403", "Forbidden — admin required"))
+                    responses.setdefault("503", _decl("503", "User directory unavailable"))
         app_instance.openapi_schema = spec
         return app_instance.openapi_schema
 
@@ -219,6 +248,7 @@ def create_app(
         "health_service": health_service,
         "docker_client": docker_client,
         "redis_client": redis_client,
+        "secret_provider": secret_provider,
         "cortex_client": cortex_client,
         "misp_client": misp_client,
         "shuffle_client": shuffle_client,
@@ -227,10 +257,15 @@ def create_app(
         "websocket_manager": websocket_manager,
         "auth_service": auth_service,
         "admission_service": admission_service,
+        "ioc_cache": ioc_cache,
+        "secrets_delivery": secrets_delivery,
+        "taxii_object_store": taxii_object_store,
+        "use_case_factories": use_case_factories or {},
     }.items():
         setattr(app_instance.state, name, dep)
 
     register_worker_lifecycle(app_instance, cp)
+    register_test_job_engine(app_instance, cp)
     register_cleanup_task(app_instance, cp)
     register_kpi_alert_task(app_instance, cp)
     register_stale_exec_gc(app_instance, cp)
@@ -321,17 +356,27 @@ def _build_ws_ticket_store(cp):
 def _add_middlewares(app_instance: FastAPI, cp) -> None:
     """Attach middleware in registration order (last added = outermost).
 
-    Order: SecurityHeaders -> DefaultDenyAuth -> RateLimit -> CORS, with TraceId outermost (added last).
+    Order: SecurityHeaders -> DefaultDenyAuth -> RateLimit -> CORS,
+    with TraceId outermost (added last).
     """
     # CONFIG-002: wildcard origins + credentials is a misconfiguration —
     # refuse it unless the operator explicitly accepts the risk.
     cors_origins = cp.get("CORS_ORIGINS", ["*"])
     _creds = str(cp.get("CORS_ALLOW_CREDENTIALS", "true")).lower() in ("1","true","on","yes")
-    if (cors_origins == "*" or "*" in (cors_origins if isinstance(cors_origins, list) else [cors_origins])) and _creds:
+    wildcard = cors_origins == "*" or "*" in (
+        cors_origins if isinstance(cors_origins, list) else [cors_origins]
+    )
+    if wildcard and _creds:
         if str(cp.get("CORS_ALLOW_ANY", "")).lower() in ("1","true","on","yes"):
-            logger.warning("CORS wildcard + credentials explicitly allowed (CORS_ALLOW_ANY) — lab only")
+            logger.warning(
+                "CORS wildcard + credentials explicitly allowed "
+                "(CORS_ALLOW_ANY) — lab only"
+            )
         else:
-            logger.warning("CORS: dropping allow_credentials with wildcard origins (set CORS_ORIGINS or CORS_ALLOW_ANY)")
+            logger.warning(
+                "CORS: dropping allow_credentials with wildcard origins "
+                "(set CORS_ORIGINS or CORS_ALLOW_ANY)"
+            )
             _creds = False
     app_instance.add_middleware(
         CORSMiddleware,
@@ -356,6 +401,21 @@ def _add_middlewares(app_instance: FastAPI, cp) -> None:
         rules=[
             RateLimitRule("/auth", int(cp.get("RATE_LIMIT_AUTH_PER_MINUTE", 10))),
             RateLimitRule("/api/v1/contain", int(cp.get("RATE_LIMIT_CONTAIN_PER_MINUTE", 30))),
+            # Workflow nodes resolve secrets at execution time (D4) — every
+            # guarded node fetches its credentials per run, so parallel
+            # executions legitimately exceed the global 300/min token budget.
+            RateLimitRule(
+                "/api/v1/secrets", int(cp.get("RATE_LIMIT_SECRETS_PER_MINUTE", 5000))
+            ),
+            # Grafana alertmanager receiver: internal fleet caller sharing
+            # the service-token bucket with all other API traffic — bursts
+            # exceed the global 300/min (observed: TC-35 429). Scoped to the
+            # /grafana subpath only: TC-34 pins 429 behaviour on the bare
+            # /api/v1/alerts ingest route, which must keep the global budget.
+            RateLimitRule(
+                "/api/v1/alerts/grafana",
+                int(cp.get("RATE_LIMIT_GRAFANA_ALERTS_PER_MINUTE", 2000)),
+            ),
         ],
         exempt_paths=("/", "/health", "/docs", "/redoc", "/openapi.json", "/favicon.ico"),
         enabled=_rate_limit_enabled,
@@ -424,11 +484,44 @@ def _register_exception_handlers(app_instance: FastAPI) -> None:
 
     @app_instance.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
-        """Handle HTTPExceptions with consistent error response format."""
+        """RFC9457 problem+json for every HTTP error (I1.4).
+
+        ``detail`` keeps its original value (string or structured) so
+        existing consumers/tests keep working — it's a legal extension
+        member under RFC9457.
+        """
+        title = exc.detail if isinstance(exc.detail, str) else "HTTP error"
+        content = {
+            "type": "about:blank",
+            "title": title[:160],
+            "status": exc.status_code,
+            "detail": exc.detail,
+            "instance": request.url.path,
+        }
         return JSONResponse(
             status_code=exc.status_code,
-            content={"detail": exc.detail},
+            content=content,
             headers=exc.headers,
+            media_type="application/problem+json",
+        )
+
+    @app_instance.exception_handler(RequestValidationError)
+    async def validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        """I1.4: 422s get the same problem+json envelope as every other
+        error — FastAPI's default handler would otherwise leak the
+        legacy ``{"detail": [...]}`` shape."""
+        return JSONResponse(
+            status_code=422,
+            media_type="application/problem+json",
+            content={
+                "type": "about:blank",
+                "title": "Validation error",
+                "status": 422,
+                "detail": jsonable_encoder(exc.errors()),
+                "instance": request.url.path,
+            },
         )
 
     # BL-ERR-003: domain/infra errors must not collapse into a bare 500 —
@@ -451,15 +544,32 @@ def _register_exception_handlers(app_instance: FastAPI) -> None:
         for exc_type, status_code, code in error_status:
             if isinstance(exc, exc_type):
                 resolved = exc.status_code if isinstance(exc, AuthError) else status_code
-                return ErrorResponse.create(
-                    code=code,
-                    message=(
-                        "A downstream service error occurred" if status_code >= 500 else str(exc)
-                    ),
-                    status_code=resolved,
+                message = (
+                    "A downstream service error occurred" if status_code >= 500 else str(exc)
                 )
-        return ErrorResponse.create(
-            code="internal_error", message="An internal server error occurred", status_code=500
+                return JSONResponse(
+                    status_code=resolved,
+                    media_type="application/problem+json",
+                    content={
+                        "type": "about:blank",
+                        "title": message[:160],
+                        "status": resolved,
+                        "detail": message,
+                        "code": code,
+                        "instance": request.url.path,
+                    },
+                )
+        return JSONResponse(
+            status_code=500,
+            media_type="application/problem+json",
+            content={
+                "type": "about:blank",
+                "title": "An internal server error occurred",
+                "status": 500,
+                "detail": "An internal server error occurred",
+                "code": "internal_error",
+                "instance": request.url.path,
+            },
         )
 
 
@@ -550,7 +660,9 @@ def _register_routes(app_instance: FastAPI) -> None:
 
     @app_instance.get("/health/ready")
     async def readiness(
+        request: Request,
         cp: object = Depends(get_config_provider),
+        credentials: HTTPAuthorizationCredentials | None = Depends(_optional_security),
     ) -> dict:
         """BL-ARCH-003/004: readiness probe — check real dependencies.
 
@@ -559,6 +671,10 @@ def _register_routes(app_instance: FastAPI) -> None:
         when any dependency is unavailable, so orchestrators stop
         routing traffic instead of discovering the outage as failed
         requests.
+
+        P1.4: the per-check detail map is internal — orchestrators only
+        need the 200/503 contract, so anonymous callers get a minimal
+        payload and the component breakdown requires authentication.
         """
         checks: dict[str, dict[str, Any]] = {}
 
@@ -610,8 +726,34 @@ def _register_routes(app_instance: FastAPI) -> None:
         payload = {
             "status": "ready" if ready else "not_ready",
             "timestamp": datetime.now(UTC).isoformat(),
-            "checks": checks,
         }
+        # P1.4: component detail only for authenticated principals —
+        # resolve service-token or JWT without tripping the audit path
+        # (probes are unauthenticated by design; a deny event per probe
+        # would drown the audit trail).
+        authed = False
+        try:
+            from soar_lab.interfaces.api.auth import (
+                _auth_required,
+                _jwt_principal,
+                _service_token_scope,
+            )
+
+            if cp is None or not _auth_required(cp):
+                # Lab mode (API_REQUIRE_AUTH=off): no auth surface to
+                # gate against — detail is harmless there and the chaos
+                # tests assert on it.
+                authed = True
+            else:
+                scope, _, _ = _service_token_scope(request, cp)
+                authed = scope is not None or (
+                    credentials is not None
+                    and _jwt_principal(request, credentials) is not None
+                )
+        except Exception:
+            authed = False
+        if authed:
+            payload["checks"] = checks
         if not ready:
             raise HTTPException(status_code=503, detail=payload)
         return payload
@@ -621,14 +763,193 @@ def _register_routes(app_instance: FastAPI) -> None:
         request: LoginRequest,
         auth: object = Depends(get_auth_service),
     ) -> LoginResponse:
-        """Login endpoint - returns JWT token."""
+        """Login endpoint — JWT when password (+MFA when required) pass."""
         try:
-            if auth.verify_credentials(request.username, request.password):
-                token = auth.create_jwt_token(request.username)
-                return LoginResponse(token=token, message="Login successful")
-            raise HTTPException(status_code=401, detail="Invalid credentials")
+            if not auth.verify_credentials(request.username, request.password):
+                raise HTTPException(status_code=401, detail="Invalid credentials")
+            # A1.3: second factor when policy requires it for this
+            # user/role — 200 + mfa_required lets the UI ask for the code.
+            rec = auth.user_record(request.username)
+            role = (rec or {}).get("role") or "admin"
+            mfa_on = bool((rec or {}).get("mfa_enabled"))
+            if mfa_on or auth.mfa_required_for(request.username, role):
+                if not mfa_on:
+                    # Policy requires MFA but the user never enrolled —
+                    # fail closed with a clear reason rather than skipping.
+                    raise HTTPException(
+                        status_code=403, detail="MFA enrollment required for this role")
+                directory = auth._user_directory()
+                ok = directory is not None and directory.mfa_verify(
+                    request.username, request.totp or "")
+                if not ok:
+                    raise HTTPException(status_code=401, detail="MFA code required or invalid")
+            token = auth.create_jwt_token(request.username)
+            return LoginResponse(token=token, message="Login successful")
+        except HTTPException:
+            raise
         except AuthError as e:
             raise HTTPException(status_code=401, detail=str(e)) from e
+
+    @app_instance.post("/auth/logout")
+    async def logout(
+        credentials: HTTPAuthorizationCredentials = Depends(security),
+        auth: object = Depends(get_auth_service),
+    ) -> dict:
+        """A1.5: revoke the caller's token immediately (jti denylist)."""
+        get_current_user = app_instance.state.get_current_user
+        try:
+            principal = get_current_user(credentials)
+        except Exception as e:
+            raise HTTPException(status_code=401, detail="invalid token") from e
+        revoked = auth.revoke_token(credentials.credentials, by=principal.get("user", ""))
+        return {"revoked": revoked}
+
+    @app_instance.get("/.well-known/jwks.json")
+    async def jwks(auth: object = Depends(get_auth_service)) -> dict:
+        """A1.4: public JWKS — verifiers fetch the RSA public key here."""
+        keys = auth._rsa_key_manager()
+        if keys is None:
+            raise HTTPException(status_code=404, detail="RS256 not enabled")
+        return keys.jwks()
+
+    @app_instance.post("/auth/mfa/enroll")
+    async def mfa_enroll(
+        credentials: HTTPAuthorizationCredentials = Depends(security),
+        auth: object = Depends(get_auth_service),
+    ) -> dict:
+        """A1.3: enroll TOTP — returns the secret + recovery codes ONCE."""
+        get_current_user = app_instance.state.get_current_user
+        try:
+            principal = get_current_user(credentials)
+        except Exception as e:
+            raise HTTPException(status_code=401, detail="invalid token") from e
+        directory = auth._user_directory()
+        if directory is None:
+            raise HTTPException(status_code=503, detail="directory unavailable")
+        username = str(principal.get("user") or "")
+        secret, codes = directory.mfa_enroll(username)
+        return {
+            "secret": secret,
+            "otpauth_url": totp_provisioning_uri(secret, username),
+            "recovery_codes": codes,
+        }
+
+    @app_instance.post("/auth/mfa/disable")
+    async def mfa_disable(
+        request: Request,
+        credentials: HTTPAuthorizationCredentials = Depends(security),
+        auth: object = Depends(get_auth_service),
+    ) -> dict:
+        """A1.3: disable MFA for the caller — requires a valid TOTP."""
+        get_current_user = app_instance.state.get_current_user
+        try:
+            principal = get_current_user(credentials)
+        except Exception as e:
+            raise HTTPException(status_code=401, detail="invalid token") from e
+        body = (
+            await request.json()
+            if request.headers.get("content-type", "").startswith("application/json")
+            else {}
+        )
+        directory = auth._user_directory()
+        username = str(principal.get("user") or "")
+        if directory is None or not directory.mfa_verify(username, str(body.get("totp") or "")):
+            raise HTTPException(status_code=401, detail="valid TOTP required to disable MFA")
+        directory.mfa_disable(username)
+        return {"mfa_enabled": False}
+
+    @app_instance.get("/api/v1/auth/users")
+    async def list_users(
+        credentials: HTTPAuthorizationCredentials = Depends(security),
+        auth: object = Depends(get_auth_service),
+    ) -> dict:
+        """A1.1: user directory listing — admin only (self-enforced:
+        /api/v1/auth/ is a public prefix so the middleware skips auth)."""
+        get_current_user = app_instance.state.get_current_user
+        try:
+            principal = get_current_user(credentials)
+        except Exception as e:
+            raise HTTPException(status_code=401, detail="invalid token") from e
+        if principal.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="admin required")
+        directory = auth._user_directory()
+        if directory is None:
+            raise HTTPException(status_code=503, detail="directory unavailable")
+        return {"users": directory.list_users()}
+
+    @app_instance.post("/api/v1/auth/users")
+    async def create_user(
+        request: Request,
+        credentials: HTTPAuthorizationCredentials = Depends(security),
+        auth: object = Depends(get_auth_service),
+    ) -> dict:
+        """A1.1: create a directory user (admin only)."""
+        get_current_user = app_instance.state.get_current_user
+        try:
+            principal = get_current_user(credentials)
+        except Exception as e:
+            raise HTTPException(status_code=401, detail="invalid token") from e
+        if principal.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="admin required")
+        body = await request.json()
+        directory = auth._user_directory()
+        if directory is None:
+            raise HTTPException(status_code=503, detail="directory unavailable")
+        try:
+            rec = directory.create_user(
+                str(body.get("username") or ""),
+                str(body.get("password") or ""),
+                str(body.get("role") or "viewer"),
+                actor=str(principal.get("user") or "admin"),
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        auth.audit.record("user_created", principal=principal.get("user"), target=rec["username"])
+        return {"user": rec}
+
+    @app_instance.post("/api/v1/auth/users/{username}/status")
+    async def set_user_status(
+        username: str,
+        request: Request,
+        credentials: HTTPAuthorizationCredentials = Depends(security),
+        auth: object = Depends(get_auth_service),
+    ) -> dict:
+        """A1.1: enable/disable/lock a user (admin only)."""
+        get_current_user = app_instance.state.get_current_user
+        try:
+            principal = get_current_user(credentials)
+        except Exception as e:
+            raise HTTPException(status_code=401, detail="invalid token") from e
+        if principal.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="admin required")
+        body = await request.json()
+        directory = auth._user_directory()
+        if directory is None or not directory.set_status(
+            username, str(body.get("status") or ""), actor=str(principal.get("user") or "")
+        ):
+            raise HTTPException(status_code=400, detail="invalid status or unknown user")
+        auth.audit.record("user_status", principal=principal.get("user"),
+                          target=username, status=body.get("status"))
+        return {"username": username, "status": body.get("status")}
+
+    @app_instance.get("/api/v1/auth/sessions")
+    async def list_sessions(
+        credentials: HTTPAuthorizationCredentials = Depends(security),
+        username: str = "",
+        auth: object = Depends(get_auth_service),
+    ) -> dict:
+        """A1.6: active session jtis — admin sees anyone's; others only theirs."""
+        get_current_user = app_instance.state.get_current_user
+        try:
+            principal = get_current_user(credentials)
+        except Exception as e:
+            raise HTTPException(status_code=401, detail="invalid token") from e
+        if principal.get("role") != "admin" and username != principal.get("user"):
+            raise HTTPException(status_code=403, detail="admin required for other users")
+        directory = auth._user_directory()
+        if directory is None:
+            raise HTTPException(status_code=503, detail="directory unavailable")
+        return {"username": username, "sessions": directory.sessions(username)}
 
     @app_instance.post("/auth/verify", response_model=VerifyAuthResponse)
     async def verify_auth(
@@ -650,7 +971,7 @@ def _register_routes(app_instance: FastAPI) -> None:
         response_model=CreateBackupResponse,
     )
     async def create_backup(
-        request: BackupRequest,
+        request: BackupCreateRequest | None = None,
         backup: object = Depends(get_backup_service),
     ) -> CreateBackupResponse:
         """Create a backup."""
@@ -659,7 +980,7 @@ def _register_routes(app_instance: FastAPI) -> None:
             return CreateBackupResponse(
                 backup_name=result.get("filename")
                 or result.get("backup_name")
-                or result.get("name", request.backup_name),
+                or result.get("name", request.backup_name if request else None),
                 status=result.get("status", "success"),
                 message=result.get("message", "Backup created successfully"),
             )
@@ -704,6 +1025,39 @@ def _register_routes(app_instance: FastAPI) -> None:
             raise HTTPException(status_code=500, detail="Failed to restore backup") from e
 
     @app_instance.post(
+        "/backup/validate",
+        dependencies=[Depends(require_api_auth)],
+    )
+    async def validate_backup(
+        request: BackupRequest,
+        backup: object = Depends(get_backup_service),
+    ) -> dict[str, Any]:
+        """O1.7: dry-run restore validation — tar -tzf + sha256 sidecar,
+        without touching the live tree."""
+        try:
+            return backup.validate(request.backup_name)
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=404, detail="Backup not found") from e
+        except Exception as e:
+            logger.exception("Error validating backup")
+            raise HTTPException(status_code=500, detail="Failed to validate backup") from e
+
+    @app_instance.post(
+        "/backup/retention",
+        dependencies=[Depends(require_api_auth)],
+    )
+    async def apply_backup_retention(
+        keep: int = 7,
+        backup: object = Depends(get_backup_service),
+    ) -> dict[str, Any]:
+        """O1.6-lite: count-based retention — delete stale archives."""
+        try:
+            return backup.apply_retention(keep=keep)
+        except Exception as e:
+            logger.exception("Error applying backup retention")
+            raise HTTPException(status_code=500, detail="Failed to apply retention") from e
+
+    @app_instance.post(
         "/tests/run",
         dependencies=[Depends(require_api_auth)],
         response_model=RunResults,
@@ -738,6 +1092,7 @@ def _register_routes(app_instance: FastAPI) -> None:
 
     @app_instance.post("/auth/ws-ticket")
     async def issue_ws_ticket(
+        request: Request,
         user_info: dict = Depends(require_api_auth),
     ) -> dict[str, object]:
         """Issue a single-use, 30 s ticket for ``/ws/logs`` (WEB-AUTH-001).
@@ -750,8 +1105,18 @@ def _register_routes(app_instance: FastAPI) -> None:
         if not has_logs_read_scope(user_info):
             raise HTTPException(status_code=403, detail="logs:read scope required")
         store = _ws_ticket_store(app_instance)
+        # W1.2/W1.3: bind the ticket to the issuing client's IP + UA —
+        # a leaked ticket is useless from a different client context.
+        client_ip = request.client.host if request.client else ""
+        user_agent = request.headers.get("user-agent", "")[:256]
         try:
-            ticket = await run_in_threadpool(store.issue, user=str(identity), scope=LOGS_READ_SCOPE)
+            ticket = await run_in_threadpool(
+                store.issue,
+                user=str(identity),
+                scope=LOGS_READ_SCOPE,
+                client_ip=client_ip,
+                user_agent=user_agent,
+            )
         except TicketIssueError:
             raise HTTPException(
                 status_code=429,
@@ -787,7 +1152,16 @@ def _register_routes(app_instance: FastAPI) -> None:
 
         user = "anonymous"
         if auth_on:
-            result = await run_in_threadpool(store.consume, websocket.query_params.get("ticket"))
+            # W1.2/W1.3: the ticket is only redeemable from the same
+            # client context (IP + UA) that requested it.
+            ws_ip = websocket.client.host if websocket.client else ""
+            ws_ua = websocket.headers.get("user-agent", "")[:256]
+            result = await run_in_threadpool(
+                store.consume,
+                websocket.query_params.get("ticket"),
+                client_ip=ws_ip,
+                user_agent=ws_ua,
+            )
             if not result.ok:
                 code = (
                     WS_CLOSE["expired"]
@@ -843,6 +1217,10 @@ def _register_routes(app_instance: FastAPI) -> None:
     register_taxii_routes(app_instance)
     register_metrics_route(app_instance)
     register_grafana_alert_routes(app_instance)
+    register_ops_routes(app_instance)
+    _ops_extra_routes(app_instance)
+    _ops_analytics_routes(app_instance)
+    _ops_grant_routes(app_instance)
 
 
 def _filter_docs_portal(html: str, ui_enabled: bool) -> str:

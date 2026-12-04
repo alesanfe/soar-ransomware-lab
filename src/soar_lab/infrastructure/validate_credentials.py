@@ -315,4 +315,5 @@ def validate_credentials() -> bool:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     sys.exit(0 if validate_credentials() else 1)

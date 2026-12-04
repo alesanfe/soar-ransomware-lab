@@ -6,6 +6,7 @@ so every experiment run leaves a post-incident artifact without manual
 report assembly.
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -19,9 +20,9 @@ class IncidentReportUseCase:
 
     def __init__(
         self,
-        alert_provider: Any,
-        cases_provider: Any | None = None,
-        test_results_provider: Any | None = None,
+        alert_provider: Callable[[str], dict[str, Any] | None],
+        cases_provider: Callable[[], list[dict[str, Any]] | None] | None = None,
+        test_results_provider: Callable[[int], list[dict[str, Any]] | None] | None = None,
     ) -> None:
         """Create the use case.
 

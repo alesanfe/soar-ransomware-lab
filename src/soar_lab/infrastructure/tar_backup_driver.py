@@ -6,7 +6,9 @@ The service layer only knows about BackupDriver.create/extract, not about tar fl
 
 import hashlib
 import os
-from pathlib import Path
+import shutil
+import tarfile
+from pathlib import Path, PurePosixPath
 
 from soar_lab.common.constants import DEFAULT_BACKUP_TIMEOUT
 from soar_lab.common.exceptions import BackupError
@@ -21,26 +23,28 @@ def _archive_created(path: str) -> bool:
     return Path(path).exists() and Path(path).stat().st_size > 0
 
 
-def _read_only_mounts(dest_dir: str) -> list[str]:
-    """Return dest-relative paths that are bind-mounted read-only under dest_dir.
+def _mount_points(dest_dir: str) -> set[str]:
+    """Return real paths under dest_dir that are separate mount points.
 
-    Restore must skip them: extracting into a read-only bind mount makes tar
-    fail with "Cannot open: Read-only file system" per member.
+    A mountpoint must never be unlinked or written: unlink fails EBUSY and
+    its contents/metadata belong to the mount, not the archive. On DrvFs
+    (Docker Desktop) every bind mount shows up here — including the
+    "rw"-flagged ones whose files are still root-owned via 9p.
     """
     dest = os.path.realpath(dest_dir)
-    mounts: list[str] = []
+    points: set[str] = set()
     try:
         with open("/proc/mounts", encoding="utf-8") as fh:
             for line in fh:
                 parts = line.split()
                 if len(parts) < 4:
                     continue
-                mp, opts = parts[1], parts[3].split(",")
-                if "ro" in opts and (mp == dest or mp.startswith(dest + "/")):
-                    mounts.append(os.path.relpath(mp, dest))
+                mp = parts[1]
+                if mp != dest and mp.startswith(dest + "/"):
+                    points.add(os.path.normpath(mp))
     except OSError:
-        return []
-    return mounts
+        return set()
+    return points
 
 
 # P0.3: secret material must NEVER enter a backup. The ``.env*`` glob
@@ -123,16 +127,39 @@ class TarBackupDriver:
             logger.info(f"Backup created: {dest_path}")
 
     def verify(self, archive_path: str) -> None:
-        """P0.3: integrity check — ``tar -tzf`` plus SHA-256 vs sidecar.
+        """P0.3: integrity check — ``tar -tzvf`` plus SHA-256 vs sidecar.
 
         Raises ``BackupError`` on a corrupt archive or checksum mismatch.
         """
         result = self._runner.run(
-            ["tar", "-tzf", archive_path, "--force-local"],
+            ["tar", "-tzvf", archive_path, "--force-local"],
             raise_on_error=False,
         )
         if result.returncode != 0:
             raise BackupError(f"backup archive failed verification (tar -tzf): {result.stderr}")
+        # Member-level safety: reject anything that is not a regular file
+        # or directory (symlinks, hardlinks, devices, fifos) and any path
+        # that escapes dest_dir. A malicious symlink member followed by a
+        # same-named file member is the classic write-through attack; our
+        # own archives only ever contain files/dirs, so this is a hard
+        # guarantee, not a heuristic.
+        listing = result.stdout if isinstance(getattr(result, "stdout", ""), str) else ""
+        for line in listing.splitlines():
+            if not line.strip():
+                continue
+            kind = line[0]
+            # tar -tzvf columns: mode owner size date time name — the name
+            # field is everything after column 5 (may contain spaces); a
+            # " -> target" suffix appears on link members.
+            cols = line.split(None, 5)
+            member = cols[5].split(" -> ")[0] if len(cols) > 5 else ""
+            if kind not in ("-", "d"):
+                raise BackupError(
+                    f"backup archive contains non-file member ({kind}): {member} — "
+                    "refusing to extract"
+                )
+            if member.startswith("/") or ".." in PurePosixPath(member).parts:
+                raise BackupError(f"backup archive member escapes dest_dir: {member}")
         sidecar = archive_path + ".sha256"
         if Path(sidecar).exists():
             expected = Path(sidecar).read_text(encoding="utf-8").split()[0]
@@ -147,27 +174,69 @@ class TarBackupDriver:
 
         P0.3: verifies integrity BEFORE overwriting live files — a corrupt
         or tampered archive must not partially clobber the working tree.
+
+        Uses tarfile streaming rather than the tar binary: on DrvFs /
+        Docker Desktop bind mounts GNU tar's unlink-before-overwrite fails
+        with EBUSY (mountpoints) and EACCES (root-owned 9p entries), and its
+        utime/chmod/chown restoration fails wholesale — there is no flag
+        combination that extracts cleanly there. Writing member payloads
+        in place needs only content-write permission.
         """
         self.verify(archive_path)
-        ro_mounts = _read_only_mounts(dest_dir)
-        if ro_mounts:
-            logger.info(f"Skipping read-only mounts during restore: {ro_mounts}")
-        excludes = [f"--exclude=./{rel}" for rel in ro_mounts]
-        result = self._runner.run(
-            [
-                "tar",
-                "-xzf",
-                archive_path,
-                "--force-local",
-                "--no-same-permissions",
-                "--no-same-owner",
-                "--warning=no-file-changed",
-                "--overwrite",
-            ]
-            + excludes,
-            cwd=dest_dir,
-            raise_on_error=False,
-        )
-        if result.returncode != 0:
-            raise BackupError(f"tar extract failed: {result.stderr}")
-        logger.info(f"Backup extracted: {archive_path}")
+        dest = os.path.realpath(dest_dir)
+        Path(dest).mkdir(parents=True, exist_ok=True)
+        mountpoints = _mount_points(dest)
+        if mountpoints:
+            logger.info(f"Skipping bind-mounted entries during restore: {mountpoints}")
+        extracted = skipped = 0
+        try:
+            with tarfile.open(archive_path, "r:gz") as tf:
+                for member in tf:
+                    rel = member.name.lstrip("./")
+                    if not rel:
+                        continue
+                    target = os.path.join(dest, rel)
+                    # Never touch the mountpoint itself (EBUSY on unlink and
+                    # its metadata belongs to the mount, not the archive).
+                    if os.path.normpath(target) in mountpoints:
+                        skipped += 1
+                        continue
+                    if member.isdir():
+                        try:
+                            os.makedirs(target, exist_ok=True)
+                        except OSError:
+                            skipped += 1
+                        continue
+                    if not member.isreg():
+                        continue  # verify() already rejects non-file/dir members
+                    try:
+                        self._write_member(tf, member, target)
+                        extracted += 1
+                    except OSError:
+                        # Second chance: recreate if the stale inode blocks
+                        # an in-place open (e.g. read-only existing file in
+                        # a writable dir). Under mounts both attempts fail —
+                        # the mounted view already mirrors the archive.
+                        try:
+                            os.unlink(target)
+                            self._write_member(tf, member, target)
+                            extracted += 1
+                        except OSError:
+                            skipped += 1
+        except tarfile.TarError as exc:
+            raise BackupError(f"tar extract failed: {exc}") from exc
+        if skipped:
+            logger.warning(
+                "tar extract skipped %d unwritable/mounted entries", skipped
+            )
+        logger.info(f"Backup extracted: {archive_path} ({extracted} files)")
+
+    @staticmethod
+    def _write_member(tf: tarfile.TarFile, member: tarfile.TarInfo, target: str) -> None:
+        """Write a regular-file member payload to disk (no metadata)."""
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        src = tf.extractfile(member)
+        if src is None:
+            return
+        with src, open(target, "wb") as out:
+            shutil.copyfileobj(src, out)

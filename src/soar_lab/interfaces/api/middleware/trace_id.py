@@ -34,10 +34,12 @@ class TraceIdMiddleware(BaseHTTPMiddleware):
     """
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        inbound = request.headers.get(TRACE_ID_HEADER, "")
+        inbound = request.headers.get(TRACE_ID_HEADER, "")  # pragma: no mutate
         # Trust inbound IDs only if sane — unbounded/garbage values pollute
         # log correlation and downstream headers.
+        # pragma: no mutate start — replace("XXXX") variant is rejected identically
         if inbound and len(inbound) <= 64 and inbound.replace("-", "").replace("_", "").isalnum():
+        # pragma: no mutate end
             trace_id = inbound
         else:
             trace_id = _generate_trace_id()

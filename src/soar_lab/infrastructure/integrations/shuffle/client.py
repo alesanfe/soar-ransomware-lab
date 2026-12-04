@@ -79,13 +79,15 @@ class ShuffleClient(BaseHTTPClient):
         self._keepalive_thread: threading.Thread | None = None
         self._session.headers["Connection"] = "close"
 
-        self._webhook_session = requests.Session()
-        self._webhook_session.verify = verify_ssl
-        _webhook_adapter = _HTTPAdapter(
-            pool_connections=DEFAULT_SHUFFLE_POOL_SIZE, pool_maxsize=DEFAULT_SHUFFLE_POOL_SIZE
-        )
-        self._webhook_session.mount("http://", _webhook_adapter)
-        self._webhook_session.mount("https://", _webhook_adapter)
+        # Webhook posts run concurrently (test bursts, API threadpool) — a
+        # single shared requests.Session is not safe for concurrent use and
+        # produced transient "[Errno 61] No data available" failures under
+        # 10-way bursts (TC-04 test_concurrent_alerts). Each thread gets its
+        # own session/pool; _webhook_post_hook lets callers (e.g. the e2e
+        # evidence recorder) decorate every per-thread session.
+        self._webhook_local = threading.local()
+        self._webhook_verify = verify_ssl
+        self._webhook_post_hook: Any = None
         self._keepalive_stop = threading.Event()
         # Skip eager network init in test/CI contexts to avoid NameResolution errors.
 
@@ -95,6 +97,24 @@ class ShuffleClient(BaseHTTPClient):
             self._warm_cache()
         else:
             self._keepalive_thread = None
+
+    @property
+    def _webhook_session(self) -> requests.Session:
+        """Per-thread webhook session (created lazily on first use)."""
+        s = getattr(self._webhook_local, "session", None)
+        if s is None:
+            s = requests.Session()
+            s.verify = self._webhook_verify
+            adapter = _HTTPAdapter(
+                pool_connections=DEFAULT_SHUFFLE_POOL_SIZE,
+                pool_maxsize=DEFAULT_SHUFFLE_POOL_SIZE,
+            )
+            s.mount("http://", adapter)
+            s.mount("https://", adapter)
+            if self._webhook_post_hook is not None:
+                self._webhook_post_hook(s)
+            self._webhook_local.session = s
+        return s
 
     def close(self) -> None:
         """Stop the keepalive thread and release resources.
@@ -111,7 +131,9 @@ class ShuffleClient(BaseHTTPClient):
         with suppress(Exception):
             self._session.close()
         with suppress(Exception):
-            self._webhook_session.close()
+            s = getattr(self._webhook_local, "session", None)
+            if s is not None:
+                s.close()
 
     def __del__(self) -> None:
         """Best-effort cleanup of the keepalive thread on garbage.

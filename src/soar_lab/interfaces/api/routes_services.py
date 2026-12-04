@@ -4,7 +4,7 @@ import os
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 
 from soar_lab.application.use_cases.containment_approval import (
     STATUS_PENDING,
@@ -12,12 +12,15 @@ from soar_lab.application.use_cases.containment_approval import (
 )
 from soar_lab.config.logging import get_logger
 
-from .auth import require_api_auth
+from .auth import _principal_name, require_api_auth
 from .models import (
+    CacheLockRequest,
+    CacheLockResponse,
     ContainmentRequest,
     ContainmentResponse,
     IocCacheRequest,
     IocCacheResponse,
+    SecretResponse,
 )
 from .route_helpers import DEFAULT_API_VERSION
 
@@ -61,12 +64,62 @@ def register_service_routes(app_instance: FastAPI) -> None:
             logger.exception("Error getting services status")
             raise HTTPException(status_code=500, detail="Failed to get services status") from e
 
+    @app_instance.get(
+        "/config/service-links",
+        dependencies=[Depends(require_api_auth)],
+    )
+    async def get_service_links() -> dict[str, dict[str, str]]:
+        """Return external UI links for the management dashboard.
+
+        WEB-LINKS-001: the dashboard previously hardcoded ``localhost:PORT``
+        URLs that silently rotted whenever ``.env`` port assignments moved
+        (Shuffle 8081→8079, Grafana 8084, MISP 8083, docs 8086 — all stale).
+        Ports now flow from the same env vars compose binds with, and the
+        frontend composes ``scheme://<page-host>:<port><path>`` so the links
+        also work for operators not browsing from localhost.
+        """
+        https_port = os.environ.get("HTTPS_PORT", "443")
+        return {
+            "thehive": {"scheme": "https", "port": https_port, "path": "/thehive/"},
+            "cortex": {"scheme": "https", "port": https_port, "path": "/cortex/"},
+            "shuffle-frontend": {
+                "scheme": "http",
+                "port": os.environ.get("SHUFFLE_UI_PORT", "8081"),
+                "path": "/",
+            },
+            "shuffle-backend": {
+                "scheme": "https",
+                "port": https_port,
+                "path": "/shuffle-api/",
+            },
+            "api": {"scheme": "https", "port": https_port, "path": "/api/"},
+            "grafana": {
+                "scheme": "https",
+                "port": os.environ.get("GRAFANA_TLS_PORT", "8444"),
+                "path": "/",
+            },
+            "misp": {
+                "scheme": "https",
+                "port": os.environ.get("MISP_HOST_PORT", "8083"),
+                "path": "/",
+            },
+            "docs-site": {
+                "scheme": "http",
+                "port": os.environ.get("DOCS_PORT", "8086"),
+                "path": "/",
+            },
+            "nginx": {"scheme": "https", "port": https_port, "path": "/nginx-health"},
+        }
+
     @app_instance.post(
         "/api/v1/contain",
         dependencies=[Depends(require_api_auth)],
         response_model=ContainmentResponse,
     )
-    def contain_endpoint(request: ContainmentRequest) -> Any:
+    def contain_endpoint(
+        request: ContainmentRequest,
+        principal: dict = Depends(require_api_auth),
+    ) -> Any:
         """Simulated containment endpoint for the SOAR workflow.
 
         Records a containment action without executing real firewall or endpoint
@@ -95,7 +148,7 @@ def register_service_routes(app_instance: FastAPI) -> None:
             )
 
             if _approvals_required(app_instance) and not _approval_granted(app_instance, request):
-                return _park_for_approval(request, app_instance)
+                return _park_for_approval(request, app_instance, principal)
 
             return _execute_containment(request, app_instance)
         except HTTPException:
@@ -125,17 +178,72 @@ def register_service_routes(app_instance: FastAPI) -> None:
             IocCacheResponse: Whether the cache operation succeeded along with
             the key and a status message.
         """
-        redis_client = app_instance.state.redis_client
-        if redis_client is None:
+        ioc_cache = getattr(app_instance.state, "ioc_cache", None)
+        if ioc_cache is None or not ioc_cache.available:
             return IocCacheResponse(
                 success=False, key=request.key, message="Redis client not available"
             )
-        try:
-            redis_client.set(request.key, request.value, ex=request.ttl_seconds)
-            return IocCacheResponse(success=True, key=request.key, message="cached")
-        except Exception as e:
-            logger.warning("Error caching IoC %s: %s", request.key, e)
-            return IocCacheResponse(success=False, key=request.key, message=str(e))
+        ok, message = ioc_cache.store(request.key, request.value, request.ttl_seconds)
+        return IocCacheResponse(success=ok, key=request.key, message=message)
+
+    @app_instance.get(
+        "/api/v1/secrets/{name}",
+        dependencies=[Depends(require_api_auth)],
+        response_model=SecretResponse,
+    )
+    def secret_endpoint(name: str) -> Any:
+        """D4: allowlisted secret delivery for workflow nodes.
+
+        The workflow JSON carries only the ``secrets``-scoped bootstrap
+        token; every real credential (TheHive/MISP/ES/HMAC keys) is
+        resolved at execution time through this endpoint, so rotating a
+        key no longer requires regenerating the workflow and the
+        OpenSearch workflow document stops being a credential store.
+        """
+        use_case = getattr(app_instance.state, "secrets_delivery", None)
+        if use_case is None or not use_case.available:
+            raise HTTPException(status_code=503, detail="secret provider not available")
+        value = use_case.get(name)
+        if value is None:
+            # 404 for unknown AND unset — no existence oracle.
+            raise HTTPException(status_code=404, detail="unknown secret")
+        return SecretResponse(name=name, value=value)
+
+    @app_instance.post(
+        "/api/v1/cache/lock",
+        dependencies=[Depends(require_api_auth)],
+        response_model=CacheLockResponse,
+    )
+    def cache_lock_endpoint(request: CacheLockRequest) -> Any:
+        """Acquire a distributed lock (SET NX EX) — D28.
+
+        Lets the Shuffle workflow serialize check-then-create sequences
+        (TheHive case dedup) across concurrent executions: the owner that
+        wins ``SET NX`` does query+create; losers wait/re-check instead of
+        racing into duplicate cases.
+        """
+        ioc_cache = getattr(app_instance.state, "ioc_cache", None)
+        if ioc_cache is None or not ioc_cache.available:
+            return CacheLockResponse(
+                acquired=False, key=request.key, message="Redis client not available"
+            )
+        ok, message = ioc_cache.acquire_lock(request.key, request.token, request.ttl_seconds)
+        return CacheLockResponse(acquired=ok, key=request.key, message=message)
+
+    @app_instance.post(
+        "/api/v1/cache/lock/release",
+        dependencies=[Depends(require_api_auth)],
+        response_model=CacheLockResponse,
+    )
+    def cache_lock_release_endpoint(request: CacheLockRequest) -> Any:
+        """Release a lock via compare-and-delete — only the token owner wins."""
+        ioc_cache = getattr(app_instance.state, "ioc_cache", None)
+        if ioc_cache is None or not ioc_cache.available:
+            return CacheLockResponse(
+                acquired=False, key=request.key, message="Redis client not available"
+            )
+        ok, message = ioc_cache.release_lock(request.key, request.token)
+        return CacheLockResponse(acquired=ok, key=request.key, message=message)
 
     @app_instance.get(
         "/api/v1/contain/approvals",
@@ -149,6 +257,7 @@ def register_service_routes(app_instance: FastAPI) -> None:
                 {
                     "approval_id": r["approval_id"],
                     "created_at": r["created_at"],
+                    "requested_by": r.get("requested_by"),
                     "request": r["request"],
                 }
                 for r in store.pending()
@@ -160,52 +269,127 @@ def register_service_routes(app_instance: FastAPI) -> None:
         dependencies=[Depends(require_api_auth)],
         response_model=ContainmentResponse,
     )
-    def approve_containment(approval_id: str, decided_by: str | None = None) -> Any:
-        """Approve a parked containment and execute it (F4).
+    def approve_containment(
+        approval_id: str,
+        reason: str = Query(min_length=4),
+        principal: dict = Depends(require_api_auth),
+    ) -> Any:
+        """Approve a parked containment and execute it (F4/C1).
 
         The recorded request is executed exactly as if the workflow had
         resubmitted it — the approval gap is the measurable human MTTR.
+
+        C1 hardening: ``decided_by`` comes from the authenticated
+        principal (the old free-form query param let callers forge
+        attribution), ``reason`` is mandatory (C1.7), the requester
+        cannot self-approve (C1.1 segregation of duties), and an
+        already-decided ticket returns 409 instead of re-deciding
+        (C1.4 exactly-once).
         """
-        record = _approval_store(app_instance).decide(
-            approval_id, approve=True, decided_by=decided_by
+        store = _approval_store(app_instance)
+        decided_by = _principal_name(principal)
+        record = _precheck_decision(store, approval_id, decided_by, principal)
+        record = store.decide(
+            approval_id, approve=True, decided_by=decided_by, reason=reason
         )
-        if record is None:
-            raise HTTPException(
-                status_code=404,
-                detail="approval not found or no longer pending",
-            )
+        if record is None:  # pragma: no cover — precheck guards this
+            raise HTTPException(status_code=404, detail="approval not found")
         logger.info(
-            "[CONTAINMENT:APPROVED] approval=%s by=%s",
+            "[CONTAINMENT:APPROVED] approval=%s by=%s reason=%s",
             approval_id,
-            decided_by or "unknown",
+            decided_by,
+            reason,
         )
         request = ContainmentRequest(**record["request"])
         result = _execute_containment(request, app_instance)
         # The analyst-driven execution spends the ticket — a resubmit of
         # the same request with this approval_id must not run it twice.
-        _approval_store(app_instance).consume(approval_id, record["request"])
+        store.consume(approval_id, record["request"])
         return result
 
     @app_instance.post(
         "/api/v1/contain/{approval_id}/reject",
         dependencies=[Depends(require_api_auth)],
     )
-    def reject_containment(approval_id: str, decided_by: str | None = None) -> Any:
-        """Reject a parked containment (F4)."""
-        record = _approval_store(app_instance).decide(
-            approval_id, approve=False, decided_by=decided_by
+    def reject_containment(
+        approval_id: str,
+        reason: str = Query(min_length=4),
+        principal: dict = Depends(require_api_auth),
+    ) -> Any:
+        """Reject a parked containment (F4/C1 — same hardening as approve)."""
+        store = _approval_store(app_instance)
+        decided_by = _principal_name(principal)
+        record = _precheck_decision(store, approval_id, decided_by, principal)
+        record = store.decide(
+            approval_id, approve=False, decided_by=decided_by, reason=reason
         )
-        if record is None:
-            raise HTTPException(
-                status_code=404,
-                detail="approval not found or no longer pending",
-            )
+        if record is None:  # pragma: no cover — precheck guards this
+            raise HTTPException(status_code=404, detail="approval not found")
         logger.info(
-            "[CONTAINMENT:REJECTED] approval=%s by=%s",
+            "[CONTAINMENT:REJECTED] approval=%s by=%s reason=%s",
             approval_id,
-            decided_by or "unknown",
+            decided_by,
+            reason,
         )
         return {"approval_id": approval_id, "status": record["status"]}
+
+
+def _precheck_decision(
+    store: ContainmentApprovalStore,
+    approval_id: str,
+    decided_by: str,
+    principal: dict[str, Any],
+) -> dict[str, Any]:
+    """Shared guards for approve/reject before the decision is recorded.
+
+    Enforces: known id (404), still-pending (409 on decided/expired —
+    exactly-once, C1.4), four-eyes when the request was parked by a
+    human principal (C1.1), and the optional approver-role floor
+    ``SOAR_CONTAIN_APPROVER_ROLE`` (C1.2).
+    """
+    record = store.get(approval_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="approval not found")
+    if record["status"] != STATUS_PENDING:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "already_decided",
+                "status": record["status"],
+                "decided_by": record.get("decided_by"),
+                "decision_reason": record.get("decision_reason"),
+            },
+        )
+    # C1.1: a human requester may not approve their own request. Service
+    # tokens are machine principals — workflow-parked requests are
+    # decidable by any authorized analyst. The check needs *identified*
+    # humans on both sides: when API_REQUIRE_AUTH is off every call
+    # shares the `unauthenticated-allowed` placeholder — same unnamed
+    # context, not provably the same human (auth-off is lab-only anyway).
+    _UNNAMED = {None, "", "?", "unauthenticated-allowed"}
+    if (
+        record.get("requested_by_kind") == "user"
+        and record.get("requested_by") == decided_by
+        and record.get("requested_by") not in _UNNAMED
+        and decided_by not in _UNNAMED
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="segregation of duties: requester cannot approve their own containment",
+        )
+    # C1.2: optional approver-role floor — e.g. SOAR_CONTAIN_APPROVER_ROLE=admin
+    # requires an admin decision even when the request came from a machine
+    # token. Service-token callers bypass (machine accounts have no role).
+    required = str(os.environ.get("SOAR_CONTAIN_APPROVER_ROLE", "")).strip().lower()
+    if required and not principal.get("service"):
+        role = str(principal.get("role") or "readonly")
+        order = {"readonly": 0, "viewer": 1, "analyst": 2, "operator": 3, "admin": 4}
+        if order.get(role, 0) < order.get(required, 99):
+            raise HTTPException(
+                status_code=403,
+                detail=f"approver role '{required}' required (caller: {role})",
+            )
+    return record
 
 
 def _execute_containment(request: ContainmentRequest, app_instance: FastAPI) -> ContainmentResponse:
@@ -262,11 +446,26 @@ def _approval_granted(app_instance: FastAPI, request: ContainmentRequest) -> boo
     return record is not None
 
 
-def _park_for_approval(request: ContainmentRequest, app_instance: FastAPI) -> ContainmentResponse:
-    """Record the request as pending and return a 202-style response."""
+def _park_for_approval(
+    request: ContainmentRequest,
+    app_instance: FastAPI,
+    principal: dict[str, Any] | None = None,
+) -> ContainmentResponse:
+    """Record the request as pending and return a 202-style response.
+
+    The parking principal (human JWT user or machine service token) is
+    stored on the record so approve/reject can enforce segregation of
+    duties (C1.1).
+    """
     store = _approval_store(app_instance)
+    requested_by = _principal_name(principal) if principal else None
+    kind = ("service" if principal.get("service") else "user") if principal else None
     try:
-        record = store.create(request.model_dump())
+        record = store.create(
+            request.model_dump(),
+            requested_by=requested_by,
+            requested_by_kind=kind,
+        )
     except RuntimeError as e:
         raise HTTPException(status_code=429, detail=str(e)) from e
     logger.info(

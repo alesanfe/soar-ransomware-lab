@@ -17,7 +17,9 @@ from typing import Any
 
 __all__ = ["ContainmentApprovalStore"]
 
-DEFAULT_APPROVAL_TTL_S = 3600
+# C1.5: approval window is 30 minutes — a parked containment is urgent by
+# definition; stale requests expire instead of lingering for an hour.
+DEFAULT_APPROVAL_TTL_S = 1800
 MAX_PENDING_APPROVALS = 500
 
 STATUS_PENDING = "pending_approval"
@@ -47,8 +49,19 @@ class ContainmentApprovalStore:
         self._ttl = ttl_seconds
         self._records: dict[str, dict[str, Any]] = {}
 
-    def create(self, request_data: dict[str, Any]) -> dict[str, Any]:
-        """Record a pending approval; returns the stored record."""
+    def create(
+        self,
+        request_data: dict[str, Any],
+        *,
+        requested_by: str | None = None,
+        requested_by_kind: str | None = None,
+    ) -> dict[str, Any]:
+        """Record a pending approval; returns the stored record.
+
+        ``requested_by``/``requested_by_kind`` capture the authenticated
+        principal that parked the request so the approve path can enforce
+        segregation of duties (C1.1: requester != approver).
+        """
         self._evict_expired()
         if len(self.pending()) >= MAX_PENDING_APPROVALS:
             raise RuntimeError("containment approval backlog is full")
@@ -59,6 +72,9 @@ class ContainmentApprovalStore:
             "created_at": time.time(),
             "decided_at": None,
             "decided_by": None,
+            "decision_reason": None,
+            "requested_by": requested_by,
+            "requested_by_kind": requested_by_kind,
             "request": request_data,
         }
         self._records[approval_id] = record
@@ -74,12 +90,19 @@ class ContainmentApprovalStore:
         return record
 
     def decide(
-        self, approval_id: str, *, approve: bool, decided_by: str | None = None
+        self,
+        approval_id: str,
+        *,
+        approve: bool,
+        decided_by: str | None = None,
+        reason: str | None = None,
     ) -> dict[str, Any] | None:
         """Approve or reject a pending record.
 
         Returns the updated record, or ``None`` when the id is unknown
-        or the approval is no longer pending (expired/decided).
+        or the approval is no longer pending (expired/decided). The
+        mandatory ``reason`` (C1.7) is stored with the decision for the
+        audit trail.
         """
         record = self.get(approval_id)
         if record is None or record["status"] != STATUS_PENDING:
@@ -87,6 +110,7 @@ class ContainmentApprovalStore:
         record["status"] = STATUS_APPROVED if approve else STATUS_REJECTED
         record["decided_at"] = time.time()
         record["decided_by"] = decided_by
+        record["decision_reason"] = reason
         return record
 
     def consume(self, approval_id: str, request_data: dict[str, Any]) -> dict[str, Any] | None:

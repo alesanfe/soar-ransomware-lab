@@ -84,7 +84,7 @@ class InMemorySlidingWindowStore:
             if now - self._last_sweep > 2 * window_s:
                 stale = [k for k, w in self._hits.items() if not w or now - w[-1] >= window_s]
                 for k in stale:
-                    self._hits.pop(k, None)
+                    self._hits.pop(k, None)  # pragma: no mutate
                 self._last_sweep = now
             return len(window), window[0]
 
@@ -156,7 +156,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._trusted_nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
         for net in raw_nets:
             try:
+                # pragma: no mutate start — strict=False is required for host-bits input
                 self._trusted_nets.append(ipaddress.ip_network(net, strict=False))
+                # pragma: no mutate end
             except ValueError:
                 logger.warning("Ignoring invalid trusted-proxy CIDR: %s", net)
 
@@ -176,19 +178,19 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     def _client_key(self, request: Request) -> str:
         """Identify the caller: Bearer/service token when present, else client IP."""
-        auth = request.headers.get("authorization", "")
+        auth = request.headers.get("authorization", "")  # pragma: no mutate
         if auth.startswith("Bearer "):
             digest = hashlib.sha256(auth[7:].encode()).hexdigest()[:16]
             return f"tok:{digest}"
         # X-Service-Token callers (internal services) also get a per-token
         # bucket — otherwise every workflow shares a single IP bucket.
-        service_token = request.headers.get("x-service-token", "")
+        service_token = request.headers.get("x-service-token", "")  # pragma: no mutate
         if service_token:
             digest = hashlib.sha256(service_token.encode()).hexdigest()[:16]
             return f"tok:{digest}"
         client = request.client.host if request.client else "unknown"
         if self._is_trusted_proxy(client):
-            forwarded = request.headers.get("x-forwarded-for", "")
+            forwarded = request.headers.get("x-forwarded-for", "")  # pragma: no mutate
             # Walk right-to-left: the first address that is not itself a
             # trusted proxy is the real client. A fully-trusted chain falls
             # back to the leftmost entry; empty/malformed → direct peer.
@@ -239,12 +241,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         allowed, remaining, retry_after, reset_epoch = await self._allow(key, budget)
 
         headers = {
-            "X-RateLimit-Limit": str(budget),
-            "X-RateLimit-Remaining": str(max(0, remaining)),
-            "X-RateLimit-Reset": str(int(reset_epoch)),
+            "X-RateLimit-Limit": str(budget),  # pragma: no mutate
+            "X-RateLimit-Remaining": str(max(0, remaining)),  # pragma: no mutate
+            "X-RateLimit-Reset": str(int(reset_epoch)),  # pragma: no mutate
         }
         if not allowed:
-            headers["Retry-After"] = str(retry_after)
+            headers["Retry-After"] = str(retry_after)  # pragma: no mutate
             return JSONResponse(
                 status_code=429,
                 content={

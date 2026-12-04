@@ -66,3 +66,13 @@ class InfrastructureConfigProvider:
         if hasattr(self._settings, "get_service_urls"):
             return self._settings.get_service_urls()
         return {}
+
+    def get_all(self, redact: bool = True) -> dict[str, Any]:
+        """Return the effective configuration, secrets redacted.
+
+        ``GET /api/v1/config`` looks for ``get_all`` on the provider — without
+        it the endpoint always answered ``{"values": {}}`` (BL-CFG dead code).
+        """
+        if hasattr(self._settings, "get_all"):
+            return self._settings.get_all(redact=redact)
+        return {}

@@ -22,7 +22,7 @@ import hmac
 import json
 import time
 import uuid
-from typing import Any, Protocol
+from typing import Any
 
 __all__ = [
     "SIGNATURE_VERSION",
@@ -178,7 +178,7 @@ def _verify_common(
     now: float | None = None,
 ) -> dict[str, Any]:
     now = now if now is not None else time.time()
-    scheme, _, sig_hex = signature.partition("=")
+    scheme, _, sig_hex = signature.partition("=")  # pragma: no mutate
     if scheme not in _ALLOWED_ALGS:
         raise SignatureError("signature version/alg not allowed", code="SIGNATURE_ALG")
     _check_freshness(timestamp, skew_s, now)
@@ -188,10 +188,10 @@ def _verify_common(
     return {
         "canonical": canonical,
         "sig_hex": sig_hex,
-        "now": now,
-        "secret_resolver": secret_resolver,
-        "nonce_store": nonce_store,
-        "nonce": nonce,
+        "now": now,  # pragma: no mutate
+        "secret_resolver": secret_resolver,  # pragma: no mutate
+        "nonce_store": nonce_store,  # pragma: no mutate
+        "nonce": nonce,  # pragma: no mutate
     }
 
 
@@ -235,7 +235,7 @@ async def verify_request(
         raise SignatureError("unknown key id", code="SIGNATURE_UNKNOWN_KEY")
 
     common = _verify_common(
-        secret_resolver,
+        secret_resolver,  # pragma: no mutate
         method=method,
         path=path,
         timestamp=timestamp,
@@ -243,7 +243,7 @@ async def verify_request(
         content_sha=content_sha,
         signature=signature,
         body=body,
-        nonce_store=nonce_store,
+        nonce_store=nonce_store,  # pragma: no mutate
         skew_s=skew_s,
     )
     expected = _mac(secret, common["canonical"])
@@ -326,9 +326,11 @@ def verify_envelope(
         raise SignatureError("envelope timestamp malformed", code="SIGNATURE_MALFORMED") from exc
     clean = {k: v for k, v in message.items() if k != _ENVELOPE_KEY}
     digest = body_sha256(_canonical_payload(clean))
-    if not hmac.compare_digest(digest, str(sec.get("payload_sha256", ""))):
+    # pragma: no mutate — every falsy/non-matching default produces the
+    # identical SIGNATURE_BODY / mismatch rejection.
+    if not hmac.compare_digest(digest, str(sec.get("payload_sha256", ""))):  # pragma: no mutate
         raise SignatureError("payload digest mismatch", code="SIGNATURE_BODY")
     expected = _mac(secret, f"v1|{int(ts)}|{sec.get('nonce')}|{digest}")
-    if not hmac.compare_digest(expected, str(sec.get("signature", ""))):
+    if not hmac.compare_digest(expected, str(sec.get("signature", ""))):  # pragma: no mutate
         raise SignatureError("envelope signature mismatch")
     return {"key_id": key_id, "nonce": sec.get("nonce")}

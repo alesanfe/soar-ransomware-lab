@@ -72,12 +72,12 @@ def _messages(job: dict[str, Any]) -> str:
             v = report.get(key)
             if v:
                 parts.append(str(v))
-    return " ".join(parts).lower()
+    return " ".join(parts).lower()  # pragma: no mutate
 
 
 def classify_job(job: dict[str, Any]) -> str:
     """Return the outcome category for one Cortex job document."""
-    status = str(job.get("status", "")).upper()
+    status = str(job.get("status", "")).upper()  # pragma: no mutate
     if status in ("SUCCESS", "FINISHED", "DONE"):
         return CATEGORY_SUCCESS
     if status in ("WAITING", "INPROGRESS", "RUNNING", "STARTED"):

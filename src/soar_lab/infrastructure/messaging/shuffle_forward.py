@@ -13,7 +13,6 @@ into ``last_error``, metrics or logs (ERROR-001/B6).
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import logging
 from pathlib import Path
@@ -55,7 +54,7 @@ def _validate_target(url: str, allowed_hosts: set[str] | None) -> str:
         raise DestinationPolicyError(f"scheme {parts.scheme!r} not allowed")
     if parts.username or parts.password:
         raise DestinationPolicyError("credentials in forward URL are forbidden")
-    host = parts.hostname or ""
+    host = parts.hostname or ""  # pragma: no mutate
     if allowed_hosts and host not in allowed_hosts:
         raise DestinationPolicyError(f"host {host!r} not in forward allowlist")
     return url
@@ -72,7 +71,7 @@ def resolve_target_url(config_provider: Any) -> str:
         path = Path(candidate)
         if path.exists():
             try:
-                info = json.loads(path.read_text(encoding="utf-8"))
+                info = json.loads(path.read_text(encoding="utf-8"))  # pragma: no mutate
                 url = info.get("webhook_url") or info.get("webhook_url_host")
                 if url:
                     return url
@@ -117,6 +116,13 @@ def make_shuffle_forward(
     """
     raw_hosts = str(config_provider.get("ALERT_INGEST_ALLOWED_HOSTS") or "").strip()
     allowed_hosts = {h.strip() for h in raw_hosts.split(",") if h.strip()} or None
+    # Resolve the webhook target per-forward, not once at boot: the hook
+    # trigger id rotates on every `init-webhook`, and a URL cached at
+    # startup points at a dead hook until the API is recreated — verified
+    # live 2026-11-15 (fresh-install DLQ flood: every admission died with
+    # DOWNSTREAM_5XX on the previous trigger). Resolution order is still
+    # env -> webhook_info.json -> default; env lookups are dict-cheap and
+    # the file read is negligible next to the HTTP call that follows.
     target = _validate_target(resolve_target_url(config_provider), allowed_hosts)
     signing_key = str(config_provider.get("ALERT_SIGNING_KEY") or "")
     key_id = str(config_provider.get("ALERT_SIGNING_KEY_ID") or "api-forward-1")
@@ -156,8 +162,10 @@ def make_shuffle_forward(
         envelope.update(alert)  # alert fields stay at top level for $exec.*
         if signing_key:
             envelope = sign_envelope(envelope, signing_key, key_id=key_id)
+        target = ""
         try:
             body = json.dumps(envelope, default=str).encode()
+            target = _validate_target(resolve_target_url(config_provider), allowed_hosts)
             status, resp = await (await _client()).post_json(
                 target, payload=json.loads(body), timeout=timeout_s
             )

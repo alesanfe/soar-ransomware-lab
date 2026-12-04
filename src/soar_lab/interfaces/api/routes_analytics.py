@@ -4,99 +4,36 @@ import json
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-import requests
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import PlainTextResponse
 from requests.exceptions import RequestException
 
-from soar_lab.application.use_cases.aggregated_kpis import AggregatedKpisUseCase
 from soar_lab.application.use_cases.attack_coverage import AttackCoverageUseCase
 from soar_lab.application.use_cases.experiment_compare import ExperimentCompareUseCase
 from soar_lab.application.use_cases.incident_report import IncidentReportUseCase
-from soar_lab.application.use_cases.node_timing_extractor import NodeTimingExtractor
-from soar_lab.application.use_cases.node_timings import NodeTimingsUseCase
 from soar_lab.application.use_cases.sigma_eval import SigmaEvalUseCase
 from soar_lab.application.use_cases.slo import evaluate_slos
 from soar_lab.application.use_cases.stix_export import StixExportUseCase
-from soar_lab.common.constants import DEFAULT_OPENSEARCH_URL
 from soar_lab.config.logging import get_logger
-from soar_lab.config.settings import create_settings
-from soar_lab.domain.services.kpi_analyzer import KPIAnalyzer
-from soar_lab.domain.statistical_calculator import StatisticalCalculator
-from soar_lab.infrastructure.config_provider import InfrastructureConfigProvider
-from soar_lab.infrastructure.integrations.elasticsearch.client import ElasticsearchClient
 
 from .models import Metrics
 from .route_helpers import MOCK_METRICS_CPU, MOCK_METRICS_DISK, MOCK_METRICS_MEMORY
 
-__all__ = [
-    "create_aggregated_kpis_use_case",
-    "create_node_timings_use_case",
-    "register_analytics_routes",
-]
+__all__ = ["register_analytics_routes"]
 
 logger = get_logger(__name__)
 
 
-def create_aggregated_kpis_use_case() -> AggregatedKpisUseCase:
-    """Factory that wires real infrastructure adapters to the use case.
-
-    This factory belongs in the interfaces layer (not application)
-    because it imports concrete infrastructure adapters. The use case
-    class itself remains decoupled and receives dependencies via
-    constructor injection.
-    """
-    settings = create_settings()
-    config_provider = InfrastructureConfigProvider(settings)
-    es = ElasticsearchClient(
-        base_url=config_provider.get("elasticsearch_url"), config_provider=config_provider
-    )
-    statistical_calculator = StatisticalCalculator()
-    kpi_analyzer = KPIAnalyzer(statistical_calculator)
-
-    return AggregatedKpisUseCase(
-        es_client=es,
-        kpi_analyzer=kpi_analyzer,
-        statistical_calculator=statistical_calculator,
-    )
-
-
-def create_node_timings_use_case() -> NodeTimingsUseCase:
-    """Factory that wires real infrastructure adapters to the use case.
-
-    This factory belongs in the interfaces layer (not application)
-    because it imports concrete infrastructure adapters. The use case
-    class itself remains decoupled and receives dependencies via
-    constructor injection.
-    """
-    settings = create_settings()
-    config_provider = InfrastructureConfigProvider(settings)
-
-    extractor = NodeTimingExtractor(
-        opensearch_url=config_provider.get(
-            "SHUFFLE_OPENSEARCH_URL",
-            config_provider.get("OPENSEARCH_URL", DEFAULT_OPENSEARCH_URL),
-        ),
-        opensearch_user=config_provider.get(
-            "SHUFFLE_OPENSEARCH_USERNAME",
-            config_provider.get("OPENSEARCH_USERNAME", "admin"),
-        ),
-        opensearch_pass=config_provider.get(
-            "SHUFFLE_OPENSEARCH_PASSWORD",
-            config_provider.get("OPENSEARCH_PASSWORD", ""),
-        ),
-        elasticsearch_url=config_provider.get("elasticsearch_url"),
-        elasticsearch_user=config_provider.get("elasticsearch_user", "elastic"),
-        elasticsearch_pass=config_provider.get("elasticsearch_password", ""),
-        http_post=requests.post,
-    )
-
-    es = ElasticsearchClient(
-        base_url=config_provider.get("elasticsearch_url"),
-        config_provider=config_provider,
-    )
-
-    return NodeTimingsUseCase(es_client=es, node_timing_extractor=extractor)
+def _use_case(app_instance: FastAPI, name: str) -> Any:
+    """Resolve a request-scoped use case from the composition-wired
+    factory registry (HEX-A2 — routes consume ports, never adapters)."""
+    factories = getattr(app_instance.state, "use_case_factories", None) or {}
+    factory = factories.get(name)
+    if factory is None:
+        raise HTTPException(
+            status_code=503, detail=f"use case '{name}' not wired"
+        ) from None
+    return factory()
 
 
 def register_analytics_routes(app_instance: FastAPI, get_analytics_service: Any) -> None:
@@ -216,8 +153,10 @@ def _register_aggregated_kpis_route(app_instance: FastAPI) -> None:
             failures.
         """
         try:
-            use_case = create_aggregated_kpis_use_case()
+            use_case = _use_case(app_instance, "aggregated_kpis")
             return use_case.execute(hours=hours)
+        except HTTPException:
+            raise
         except RequestException as e:
             logger.warning("Metrics store unreachable: %s", e)
             raise HTTPException(status_code=503, detail="Metrics store unavailable") from e
@@ -239,9 +178,11 @@ def _register_aggregated_kpis_route(app_instance: FastAPI) -> None:
             evaluation fails.
         """
         try:
-            use_case = create_aggregated_kpis_use_case()
+            use_case = _use_case(app_instance, "aggregated_kpis")
             payload = use_case.execute(hours=hours)
             return evaluate_slos(payload)
+        except HTTPException:
+            raise
         except RequestException as e:
             logger.warning("Metrics store unreachable: %s", e)
             raise HTTPException(status_code=503, detail="Metrics store unavailable") from e
@@ -279,7 +220,7 @@ def _register_node_timings_route(app_instance: FastAPI) -> None:
             500 when retrieving node timings fails.
         """
         try:
-            use_case = create_node_timings_use_case()
+            use_case = _use_case(app_instance, "node_timings")
 
             if execution_id:
                 timings = use_case.get_execution(execution_id, alert_id)

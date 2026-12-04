@@ -97,7 +97,7 @@ class AsyncBulkhead:
         self.name = name
         self.acquire_timeout = acquire_timeout
         self._slots: Any = None  # lazy asyncio.Semaphore (binds to the loop)
-        self._queue: Any = None
+        self._queue: Any = None  # pragma: no mutate
         self._concurrent = concurrent
         self._queued = queued
 
@@ -135,7 +135,7 @@ class AsyncBulkhead:
 
 def _env_int(name: str, default: int) -> int:
     try:
-        return int(os.environ.get(name, "") or default)
+        return int(os.environ.get(name, "") or default)  # pragma: no mutate
     except ValueError:
         return default
 

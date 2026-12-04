@@ -31,7 +31,12 @@ from soar_lab.common.constants import (
     DEFAULT_SHUFFLE_WORKFLOW_EXECUTIONS_LIMIT,
     HEADER_AUTHORIZATION,
 )
-from soar_lab.common.exceptions import IntegrationError
+from soar_lab.common.exceptions import (
+    IntegrationAuthError,
+    IntegrationAuthorizationError,
+    IntegrationError,
+    IntegrationPayloadError,
+)
 from soar_lab.common.runtime import repo_root, resolve_secret
 from soar_lab.config.logging import get_logger
 from soar_lab.infrastructure.integrations.shuffle.shuffle_es_helpers import (
@@ -47,6 +52,14 @@ if TYPE_CHECKING:  # pragma: no cover - import only for type checkers
     from soar_lab.infrastructure.integrations.shuffle.client import ShuffleClient
 
 logger = get_logger(__name__)
+
+# Typed failures that must never be retried — a 401/403/4xx is a hard
+# rejection, not a transient condition (WORKER-004-style discrimination).
+_NON_RETRYABLE = (
+    IntegrationAuthError,
+    IntegrationAuthorizationError,
+    IntegrationPayloadError,
+)
 
 
 def load_password() -> str:
@@ -308,25 +321,28 @@ def api_workflow_executions(
     Raises:
         IntegrationError: When the API request ultimately fails.
     """
-    url = client._url(
+    # BL-HTTP-007: every attempt goes through ``client.get`` — circuit
+    # breaker, bulkhead, trace headers and typed error translation all
+    # apply. Previously this loop called ``client._session.get`` raw,
+    # bypassing all of them AND retrying hard 4xx failures pointlessly.
+    path = (
         f"/api/v1/workflows/{workflow_id}/executions"
         f"?limit={DEFAULT_SHUFFLE_WORKFLOW_EXECUTIONS_LIMIT}"
     )
     last_exc: Exception | None = None
     for attempt in range(retries + 1):
         try:
-            resp = client._session.get(url, timeout=client.timeout)
-            resp.raise_for_status()
-            result = resp.json() if resp.content else []
+            result = client.get(path)
             return result if isinstance(result, list) else []
-        except requests.RequestException as exc:
-            if attempt < retries:
-                time.sleep(retry_delay)
-                last_exc = exc
-                continue
-            raise IntegrationError(client.__class__.__name__, str(exc)) from exc
-    if last_exc:
-        raise IntegrationError(client.__class__.__name__, str(last_exc)) from last_exc
+        except _NON_RETRYABLE:
+            raise
+        except IntegrationError as exc:
+            last_exc = exc
+            if attempt >= retries:
+                raise
+            time.sleep(retry_delay)
+    if last_exc is not None:
+        raise last_exc
     return []
 
 

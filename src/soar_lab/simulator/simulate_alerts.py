@@ -11,6 +11,7 @@ import os
 import random
 import sys
 import time
+import uuid
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -532,14 +533,70 @@ def generate_malicious_alert(alert_id: int) -> dict:
     return alert
 
 
+def _env_file_value(key: str) -> str:
+    """Resolve an env-style key from .env files when the process env lacks it.
+
+    The simulator runs as a bare CLI (no compose env); inside the container
+    only ``/app/.env.container`` exists, on the host ``.env``/``.env.full``.
+    """
+    value = os.environ.get(key)
+    if value:
+        return value
+    repo_root = Path(__file__).resolve().parents[3]
+    candidates = [
+        Path("/app/.env.container"),
+        repo_root / ".env.full",
+        repo_root / ".env.container",
+        repo_root / ".env",
+    ]
+    for path in candidates:
+        if not path.exists():
+            continue
+        with suppress(OSError):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, _, v = line.partition("=")
+                    if k.strip() == key:
+                        return v.strip()
+    return ""
+
+
+def _signed_envelope(alert: dict) -> dict:
+    """CONTRACT-003 + HMAC-002 envelope — same shape as the API forwarder.
+
+    Since D16 removed the workflow's unsigned mode, an unsigned body is
+    rejected at ``normalize_inputs`` before any field is read. With no
+    configured key the alert is sent as-is and rejected (fail-closed —
+    mirrors the forwarder's behaviour so the failure mode is identical).
+    """
+    key = _env_file_value("ALERT_SIGNING_KEY")
+    if not key:
+        return alert
+    from soar_lab.security.webhook_signing import sign_envelope
+
+    envelope = {
+        "schema_version": "1.0",
+        "event_id": str(alert.get("alert_id") or ""),
+        "delivery_id": uuid.uuid4().hex,
+        "attempt": 1,
+        "idempotency_key": alert.get("idempotency_key") or alert.get("alert_id"),
+    }
+    envelope.update(alert)
+    return sign_envelope(
+        envelope, key, key_id=_env_file_value("ALERT_SIGNING_KEY_ID") or "api-forward-1"
+    )
+
+
 def send_alert(alert: dict, webhook_url: str, max_retries: int = 3) -> tuple[bool, int]:
     """Envía alerta al webhook de Shuffle con reintentos y backoff."""
     last_status = 0
+    body = _signed_envelope(alert)
     for attempt in range(max_retries):
         try:
             resp = requests.post(
                 webhook_url,
-                json=alert,
+                json=body,
                 headers={HEADER_CONTENT_TYPE: CONTENT_TYPE_JSON},
                 timeout=DEFAULT_WEBHOOK_TIMEOUT,
             )

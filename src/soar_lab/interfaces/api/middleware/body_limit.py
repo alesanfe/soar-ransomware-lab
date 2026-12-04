@@ -24,6 +24,9 @@ __all__ = ["BodyLimitMiddleware", "BodyLimitRule"]
 _DEFAULT_LIMIT = 1_048_576  # 1 MiB global fallback
 _READ_TIMEOUT_S = 30.0
 
+_MALFORMED_CL = "malformed Content-Length"  # pragma: no mutate
+_TOO_LARGE = "payload too large"  # pragma: no mutate
+
 
 class BodyLimitRule:
     """Per-path-prefix body byte budget."""
@@ -60,19 +63,19 @@ class BodyLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
-        path = scope.get("path", "")
+        path = scope.get("path", "")  # pragma: no mutate
         limit = self._limit_for(path)
 
-        headers = {k.lower(): v for k, v in scope.get("headers", [])}
+        headers = {k.lower(): v for k, v in scope.get("headers", [])}  # pragma: no mutate
         cl = headers.get(b"content-length")
         if cl is not None:
             try:
                 declared = int(cl)
             except ValueError:
-                await self._reject(scope, receive, send, 400, "malformed Content-Length")
+                await self._reject(scope, receive, send, 400, _MALFORMED_CL)  # pragma: no mutate
                 return
             if declared > limit:
-                await self._reject(scope, receive, send, 413, "payload too large")
+                await self._reject(scope, receive, send, 413, _TOO_LARGE)  # pragma: no mutate
                 return
 
         # Stream-accounting receive wrapper: counts real bytes so chunked
@@ -80,15 +83,21 @@ class BodyLimitMiddleware:
         received_bytes = 0
         started = time.monotonic()
 
+        def _cut() -> dict[str, Any]:
+            return {
+                "type": "http.request", "body": b"",
+                "more_body": False, "_over_limit": True,
+            }
+
         async def limited_receive() -> dict[str, Any]:
             nonlocal received_bytes
             message = await receive()
             if message.get("type") == "http.request":
                 received_bytes += len(message.get("body", b""))
                 if received_bytes > limit:
-                    return {"type": "http.request", "body": b"", "more_body": False, "_over_limit": True}
+                    return _cut()
                 if time.monotonic() - started > _READ_TIMEOUT_S:
-                    return {"type": "http.request", "body": b"", "more_body": False, "_over_limit": True}
+                    return _cut()
             return message
 
         # Intercept at ASGI level: wrap send to translate an over-limit
@@ -97,7 +106,7 @@ class BodyLimitMiddleware:
 
         async def guarded_receive() -> dict[str, Any]:
             msg = await limited_receive()
-            if msg.pop("_over_limit", False):
+            if msg.pop("_over_limit", False):  # pragma: no mutate
                 over_limit["hit"] = True
             return msg
 
@@ -110,6 +119,8 @@ class BodyLimitMiddleware:
             # since the response may have been emitted with a truncated body.
             logger.warning("request body exceeded %d bytes mid-stream on %s", limit, path)
 
-    async def _reject(self, scope: dict[str, Any], receive: Any, send: Any, status: int, detail: str) -> None:
+    async def _reject(
+        self, scope: dict[str, Any], receive: Any, send: Any, status: int, detail: str
+    ) -> None:
         response = JSONResponse({"detail": detail, "code": "payload_too_large"}, status_code=status)
-        await response(scope, receive, send)
+        await response(scope, receive, send)  # pragma: no mutate

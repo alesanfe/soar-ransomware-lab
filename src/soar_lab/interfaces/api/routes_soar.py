@@ -21,9 +21,6 @@ from soar_lab.common.constants import (
 )
 from soar_lab.config.logging import get_logger
 from soar_lab.domain.services.cortex_job_classifier import summarize_jobs
-from soar_lab.infrastructure.integrations.shuffle.execution_index import (
-    ShuffleExecutionIndex,
-)
 
 __all__ = ["register_soar_routes"]
 
@@ -45,7 +42,16 @@ def _decision_explainer(app_instance: FastAPI) -> Any:
                 status_code=503,
                 detail="Decision explainer unavailable (SHUFFLE_OPENSEARCH_URL unset)",
             ) from None
-        explainer = DecisionExplainer(ShuffleExecutionIndex(str(os_url)))
+        # HEX-A2: the execution-index adapter class is wired by the
+        # composition root — this module only consumes the interface.
+        factories = getattr(app_instance.state, "use_case_factories", None) or {}
+        index_cls = factories.get("execution_index")
+        if index_cls is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Decision explainer unavailable (execution index not wired)",
+            ) from None
+        explainer = DecisionExplainer(index_cls(str(os_url)))
         app_instance.state.decision_explainer = explainer
     return explainer
 
@@ -63,9 +69,18 @@ def _make_client_getter(app_instance: FastAPI, attr: str, label: str) -> Callabl
 
 
 def _service_error(service: str, operation: str, exc: BaseException) -> HTTPException:
-    """Log and build a 502 HTTPException for a failing integration client."""
+    """Log and build a 502 HTTPException for a failing integration client.
+
+    The exception text is logged server-side only — forwarding ``str(exc)``
+    to the client would leak internal hostnames, URLs and connection
+    details (CWE-209 / OWASP API8).
+    """
     logger.exception("%s %s error", service, operation)
-    return HTTPException(status_code=502, detail=f"{service} error: {exc}")
+    return HTTPException(
+        status_code=502, detail=f"{service} {operation} failed")
+
+
+
 
 
 def _register_thehive_routes(app_instance: FastAPI, get_thehive_client: Callable[[], Any]) -> None:

@@ -52,9 +52,7 @@ DEFAULT_STALE_MINUTES = 30
 _MAX_STALE_PER_PASS = 500
 MAX_CONFIRM_ATTEMPTS = 5
 
-TERMINAL_BACKEND_STATES = frozenset(
-    {"FINISHED", "ABORTED", "FAILED", "STOPPED", "SKIPPED"}
-)
+TERMINAL_BACKEND_STATES = frozenset({"FINISHED", "ABORTED", "FAILED", "STOPPED", "SKIPPED"})
 
 
 @dataclass
@@ -102,13 +100,17 @@ class StaleExecutionGC:
         self._api_key = api_key
         self._stale_s = stale_minutes * 60
         self._http = http if http is not None else requests
-        self._os_auth = os_auth if os_auth is not None else (
-            os.environ.get(
-                "SHUFFLE_OPENSEARCH_USERNAME", os.environ.get("OPENSEARCH_USERNAME", "admin")
-            ),
-            os.environ.get(
-                "SHUFFLE_OPENSEARCH_PASSWORD", os.environ.get("OPENSEARCH_PASSWORD", "")
-            ),
+        self._os_auth = (
+            os_auth
+            if os_auth is not None
+            else (
+                os.environ.get(
+                    "SHUFFLE_OPENSEARCH_USERNAME", os.environ.get("OPENSEARCH_USERNAME", "admin")
+                ),
+                os.environ.get(
+                    "SHUFFLE_OPENSEARCH_PASSWORD", os.environ.get("OPENSEARCH_PASSWORD", "")
+                ),
+            )
         )
         self._verify = verify if verify is not None else ca_verify()
         self.metrics = GCMetrics()
@@ -117,8 +119,9 @@ class StaleExecutionGC:
     # Discovery
     # ------------------------------------------------------------------
 
-    def _search(self, status: str, *, older_than: float | None = None,
-                now: float | None = None) -> list[dict[str, Any]]:
+    def _search(
+        self, status: str, *, older_than: float | None = None, now: float | None = None
+    ) -> list[dict[str, Any]]:
         """Return docs with ``status == status`` (optionally older
         than a unix-epoch cutoff). Missing index/transport errors → []."""
         must: list[dict[str, Any]] = [
@@ -139,8 +142,14 @@ class StaleExecutionGC:
             must.append({"range": {"started_at": {"lt": int(ts)}}})
         body = {
             "size": _MAX_STALE_PER_PASS,
-            "_source": ["execution_id", "workflow_id", "workflow",
-                        "started_at", "status", "confirm_attempts"],
+            "_source": [
+                "execution_id",
+                "workflow_id",
+                "workflow",
+                "started_at",
+                "status",
+                "confirm_attempts",
+            ],
             "query": {"bool": {"must": must}},
         }
         try:
@@ -167,14 +176,15 @@ class StaleExecutionGC:
         out = []
         for h in hits:
             src = h.get("_source") or {}
-            out.append({
-                "doc_id": h.get("_id"),
-                "execution_id": src.get("execution_id"),
-                "workflow_id": src.get("workflow_id")
-                or (src.get("workflow") or {}).get("id"),
-                "started_at": src.get("started_at"),
-                "confirm_attempts": int(src.get("confirm_attempts") or 0),
-            })
+            out.append(
+                {
+                    "doc_id": h.get("_id"),
+                    "execution_id": src.get("execution_id"),
+                    "workflow_id": src.get("workflow_id") or (src.get("workflow") or {}).get("id"),
+                    "started_at": src.get("started_at"),
+                    "confirm_attempts": int(src.get("confirm_attempts") or 0),
+                }
+            )
         return out
 
     def find_stale(self, *, now: float | None = None) -> list[dict[str, Any]]:
@@ -194,8 +204,9 @@ class StaleExecutionGC:
     # Conditional transitions (late-result reconciliation)
     # ------------------------------------------------------------------
 
-    def _transition(self, doc_id: str, expected: str, to_state: str,
-                    extra: dict[str, Any] | None = None) -> bool:
+    def _transition(
+        self, doc_id: str, expected: str, to_state: str, extra: dict[str, Any] | None = None
+    ) -> bool:
         """Advance ``doc_id`` to ``to_state`` iff status still == expected.
 
         Scripted conditional update: a doc that moved on externally (e.g.
@@ -265,8 +276,8 @@ class StaleExecutionGC:
             return False
         url = (
             f"{self._backend_url}/api/v1/workflows/{wf}/executions/{eid}"
-            if wf else
-            f"{self._backend_url}/api/v1/executions/{eid}"
+            if wf
+            else f"{self._backend_url}/api/v1/executions/{eid}"
         )
         try:
             r = self._http.get(
@@ -296,20 +307,40 @@ class StaleExecutionGC:
         Returns ``{stale, timed_out, cancelling, aborted, api_failed}``.
         """
         ref = now if now is not None else time.time()
-        self.metrics.oldest_executing_seconds = round(
-            self.oldest_executing_age(now=ref), 3
-        )
+        self.metrics.oldest_executing_seconds = round(self.oldest_executing_age(now=ref), 3)
 
         stale = self.find_stale(now=ref)
         self.metrics.stuck_total += len(stale)
 
+        timed_out, cancelling, aborted, api_failed = self._timeout_pass(stale, ref)
+        aborted += self._confirm_pass(ref)
+
+        summary = {
+            "stale": len(stale),
+            "timed_out": timed_out,
+            "cancelling": cancelling,
+            "aborted": aborted,
+            "api_failed": api_failed,
+        }
+        self.metrics.last_pass = summary
+        if stale or aborted:
+            logger.info("Stale-exec GC pass: %s", summary)
+        return summary
+
+    def _timeout_pass(self, stale: list[dict[str, Any]], ref: float) -> tuple[int, int, int, int]:
+        """EXECUTING → TIMED_OUT, then ask the backend to abort each doc.
+
+        Returns ``(timed_out, cancelling, aborted, api_failed)``.
+        """
         timed_out = cancelling = aborted = api_failed = 0
         for entry in stale:
             doc_id = entry.get("doc_id")
             if not doc_id:
                 continue
             if not self._transition(
-                doc_id, "EXECUTING", "TIMED_OUT",
+                doc_id,
+                "EXECUTING",
+                "TIMED_OUT",
                 {"timed_out_at": int(ref)},
             ):
                 continue  # moved on externally — reconciled, skip
@@ -324,21 +355,28 @@ class StaleExecutionGC:
             if res == "gone":
                 # Backend already forgot it — terminal, no CANCELLING wait.
                 if self._transition(
-                    doc_id, "TIMED_OUT", "ABORTED",
+                    doc_id,
+                    "TIMED_OUT",
+                    "ABORTED",
                     {"cancel_requested_at": int(ref), "aborted_at": int(ref)},
                 ):
                     aborted += 1
                     self.metrics.bump("ABORTED")
                 continue
             if self._transition(
-                doc_id, "TIMED_OUT", "CANCELLING",
+                doc_id,
+                "TIMED_OUT",
+                "CANCELLING",
                 {"cancel_requested_at": int(ref), "confirm_attempts": 0},
             ):
                 cancelling += 1
                 self.metrics.bump("CANCELLING")
                 entry["confirm_attempts"] = 0
+        return timed_out, cancelling, aborted, api_failed
 
-        # Confirm phase: CANCELLING docs (new + carried over) → ABORTED.
+    def _confirm_pass(self, ref: float) -> int:
+        """Confirm phase: CANCELLING docs (new + carried over) → ABORTED."""
+        aborted = 0
         for entry in self._search("CANCELLING", now=ref):
             doc_id = entry.get("doc_id")
             if not doc_id:
@@ -348,25 +386,18 @@ class StaleExecutionGC:
             forced = not done and attempts >= MAX_CONFIRM_ATTEMPTS
             if done or forced:
                 if self._transition(
-                    doc_id, "CANCELLING", "ABORTED",
+                    doc_id,
+                    "CANCELLING",
+                    "ABORTED",
                     {"aborted_at": int(ref), "forced": bool(forced)},
                 ):
                     aborted += 1
                     self.metrics.bump("ABORTED")
             else:
                 self._transition(
-                    doc_id, "CANCELLING", "CANCELLING",
+                    doc_id,
+                    "CANCELLING",
+                    "CANCELLING",
                     {"confirm_attempts": attempts},
                 )
-
-        summary = {
-            "stale": len(stale),
-            "timed_out": timed_out,
-            "cancelling": cancelling,
-            "aborted": aborted,
-            "api_failed": api_failed,
-        }
-        self.metrics.last_pass = summary
-        if stale or aborted:
-            logger.info("Stale-exec GC pass: %s", summary)
-        return summary
+        return aborted

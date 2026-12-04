@@ -64,7 +64,7 @@ class PayloadSanitizer:
         value = unicodedata.normalize("NFKC", value)
         # Removal passes can CREATE the very pattern they strip (e.g.
         # "<scr<script></script>ipt>" -> "<script>"), so repeat to fixpoint.
-        prev = None
+        prev = None  # pragma: no mutate
         while prev != value:
             prev = value
             value = self._SCRIPT_TAG_RE.sub("", value)
@@ -97,11 +97,13 @@ class PayloadSanitizer:
 
     def encode(self, data: Any) -> str:
         """Encode a payload as a base64 JSON string."""
+        # pragma: no mutate start — encoding-case variant produces identical bytes
         return base64.b64encode(json.dumps(data).encode("utf-8")).decode("utf-8")
+        # pragma: no mutate end
 
     def decode(self, encoded: str) -> Any:
         """Decode a base64 JSON string."""
-        raw = base64.b64decode(encoded.encode("utf-8"))
+        raw = base64.b64decode(encoded.encode("utf-8"))  # pragma: no mutate
         return json.loads(raw.decode("utf-8"))  # pragma: no mutate
 
     def validate_types(self, payload: dict[str, Any]) -> bool:

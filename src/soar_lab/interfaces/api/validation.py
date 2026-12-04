@@ -1,93 +1,42 @@
-"""Request payload validation helpers for the SOAR API."""
+"""Response contract validation helpers — full JSON Schema (Draft 7).
+
+Delegates to the reference ``jsonschema`` implementation: every keyword
+(``type``, ``required``, ``properties``, ``items``, ``enum``, ``pattern``,
+``minLength``, ``minimum``, ``oneOf``, ``$ref``...) is enforced. The
+previous hand-rolled subset silently ignored keywords it did not know —
+a contract could declare ``minLength: 1`` and still accept empty strings.
+"""
 
 from typing import Any
 
-# Map JSON schema type names to Python type-check predicates.
-# ``integer`` and ``number`` explicitly exclude bool (which is a subclass of int).
-_TYPE_CHECKERS: dict[str, Any] = {
-    "array": lambda d: isinstance(d, list),
-    "object": lambda d: isinstance(d, dict),
-    "string": lambda d: isinstance(d, str),
-    "integer": lambda d: isinstance(d, int) and not isinstance(d, bool),
-    "number": lambda d: isinstance(d, (int, float)) and not isinstance(d, bool),
-    "boolean": lambda d: isinstance(d, bool),
-    "null": lambda d: d is None,
-}
+import jsonschema
+from jsonschema import Draft7Validator
 
-
-def _type_matches(data: Any, schema_type: Any) -> bool:
-    """Check if data matches a JSON schema type declaration."""
-    if schema_type is None:
-        return True
-    if isinstance(schema_type, list):
-        return any(_type_matches(data, t) for t in schema_type)
-    checker = _TYPE_CHECKERS.get(schema_type)
-    return checker(data) if checker else True
-
-
-def _validate_object(data: dict, schema: dict) -> list[str]:
-    """Validate object properties against schema."""
-    errors: list[str] = []
-    properties = schema.get("properties", {})
-    required = schema.get("required", [])
-    additional = schema.get("additionalProperties", True)
-
-    for key in required:
-        if key not in data:
-            errors.append(f"Missing required property: {key}")
-
-    for key, prop_schema in properties.items():
-        if key in data:
-            valid, prop_errors = validate_response_schema(data[key], prop_schema)
-            if not valid:
-                errors.extend(f"{key}: {e}" for e in prop_errors)
-
-    if additional is False:
-        for key in data:
-            if key not in properties:
-                errors.append(f"Unexpected property: {key}")
-    return errors
-
-
-def _validate_array(data: list, schema: dict) -> list[str]:
-    """Validate array items against schema."""
-    errors: list[str] = []
-    items_schema = schema.get("items")
-    if items_schema:
-        for index, item in enumerate(data):
-            valid, item_errors = validate_response_schema(item, items_schema)
-            if not valid:
-                errors.extend(f"[{index}]: {e}" for e in item_errors)
-    return errors
+__all__ = ["validate_response_schema"]
 
 
 def validate_response_schema(data: Any, schema: Any) -> tuple[bool, list[str]]:
-    """Validate data against a simple JSON schema.
+    """Validate *data* against a JSON Schema *schema*.
 
     Args:
         data: Data to validate (any type).
-        schema: JSON schema dict with ``type``, ``properties``, ``required``.
+        schema: JSON Schema dict (Draft 7 semantics).
 
     Returns:
         tuple: ``(True, [])`` if valid, ``(False, [errors])`` if invalid.
+        Errors are formatted ``<json_path>: <message>`` — ``$`` denotes
+        the document root.
+
+    A missing, non-dict or structurally invalid schema cannot judge the
+    data and is treated as valid (same leniency as the previous subset
+    implementation — a broken contract must not turn a check into an
+    arbitrary rejection).
     """
     if not schema or not isinstance(schema, dict):
         return True, []
-
-    errors: list[str] = []
-
-    schema_type = schema.get("type")
-    if schema_type is not None and not _type_matches(data, schema_type):
-        errors.append(f"Expected type {schema_type}, got {type(data).__name__}")
-        return False, errors
-
-    enum_values = schema.get("enum")
-    if enum_values is not None and data not in enum_values:
-        errors.append(f"Value {data!r} not in enum {enum_values}")
-
-    if isinstance(data, dict):
-        errors.extend(_validate_object(data, schema))
-    elif isinstance(data, list):
-        errors.extend(_validate_array(data, schema))
-
+    try:
+        Draft7Validator.check_schema(schema)
+    except jsonschema.SchemaError:
+        return True, []
+    errors = [f"{e.json_path}: {e.message}" for e in Draft7Validator(schema).iter_errors(data)]
     return not errors, errors

@@ -358,12 +358,16 @@ class ElasticsearchClient(BaseHTTPClient):
         self,
         size: int = 10,
         index: str | None = None,
+        hours: float | None = None,
     ) -> list[dict[str, Any]]:
         """Return the most recently indexed documents.
 
         Args:
             size: Number of documents to return.
             index: Target index (defaults to self.index).
+            hours: Optional lookback window — only documents whose
+                ``@timestamp`` falls inside the last ``hours`` hours are
+                returned. ``None`` disables the time filter.
 
         Returns:
             List of ``_source`` dicts from the most recent hits.
@@ -371,9 +375,15 @@ class ElasticsearchClient(BaseHTTPClient):
         # P0.3: "latest" must actually sort — match_all query order is
         # insertion order of segments, NOT recency. ``unmapped_type``
         # keeps the query working on indices lacking the field.
+        query = None
+        if hours is not None:
+            # Date-math evaluated server-side on ES's own clock — the same
+            # clock that stamped @timestamp at index time; no API<->ES skew.
+            query = {"range": {"@timestamp": {"gte": f"now-{int(hours * 3600)}s"}}}
         result = self.search(
             size=size,
             index=index,
+            query=query,
             sort=[{"@timestamp": {"order": "desc", "unmapped_type": "date"}}],
         )
         return [h.get("_source", {}) for h in result.get("hits", {}).get("hits", [])]

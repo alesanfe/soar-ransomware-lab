@@ -6,24 +6,25 @@ The domain depends only on these abstract interfaces, not on concrete
 implementations like filesystem, Docker, or subprocess.
 """
 
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any, Protocol
 
 __all__ = [
-    "ChecksumService",
+    "AdmissionStore",
     "StorageProvider",
     "BackupStorageProvider",
     "BackupDriver",
+    "EventQueue",
     "TestRunner",
     "LogReader",
     "ConfigProvider",
+    "SecretProvider",
     "SubprocessRunner",
     "LogParser",
     "KPIFormatter",
     "StatisticalCalculatorInterface",
     "SystemMetricsInterface",
-    "CacheInterface",
-    "PathProviderInterface",
     "TestResultParserInterface",
     "FileSystemInterface",
     "HealthCheckInterface",
@@ -31,43 +32,31 @@ __all__ = [
     "SyncHTTPClient",
     "WebSocketManager",
     "TokenProviderInterface",
+    "UserDirectoryStore",
+    "SigningKeyProvider",
+    "GrantStore",
+    "PasswordVerifier",
+    "KeyValueCache",
+    "JobStore",
+    "SpawnedProcess",
+    "ProcessSpawner",
+    "NodeTimingProcessor",
+    "MetricsSearchClient",
+    "TaxiiObjectStore",
+    "MetricsDocumentsReader",
 ]
 
 
-class ChecksumService(Protocol):
-    """Service for computing file checksums."""
-
-    def compute(self, file_path: str) -> str:
-        """Compute SHA-256 checksum of a file."""
-        ...
-
-
 class StorageProvider(Protocol):
-    """Storage provider for file operations.
+    """Filesystem + backup-directory facade (HEX-D1 segregated).
 
-    This abstraction allows redirecting file I/O to memory during tests,
-    making the core logic independent of the filesystem.
+    The contract is exactly what its consumer (``backup_service``)
+    requires; the byte-keyed KV operations (``write``/``read``/``exists``/
+    ``list_keys``/``delete``) were removed from the port — they remain on
+    the concrete adapters (``InMemoryStorage``, ``FileSystemStorage``)
+    where tests exercise them directly. A port declares what consumers
+    need, never the adapter's full surface.
     """
-
-    def write(self, key: str, data: bytes) -> None:
-        """Write data to a key."""
-        ...
-
-    def read(self, key: str) -> bytes:
-        """Read data from a key."""
-        ...
-
-    def exists(self, key: str) -> bool:
-        """Check if a key exists."""
-        ...
-
-    def list_keys(self, prefix: str = "") -> list[str]:
-        """List all keys with a prefix."""
-        ...
-
-    def delete(self, key: str) -> None:
-        """Delete a key."""
-        ...
 
     def join_path(self, *parts: str) -> str:
         """Join path parts in an OS-agnostic way."""
@@ -165,6 +154,10 @@ class TestRunner(Protocol):
         """Run a test suite and return results."""
         ...
 
+    async def run_suite_async(self, suite: str, coverage: bool = True) -> dict[str, Any]:
+        """Async preferred path — use cases await this when available."""
+        ...
+
     def get_coverage(self) -> dict[str, float]:
         """Get current test coverage."""
         ...
@@ -186,6 +179,10 @@ class LogReader(Protocol):
         """Get default log file path."""
         ...
 
+    def stream_logs(self) -> AsyncIterator[dict[str, Any]]:
+        """Yield live ``{timestamp, level, message}`` entries for /ws/logs."""
+        ...
+
 
 class ConfigProvider(Protocol):
     """Provider for configuration values.
@@ -201,6 +198,32 @@ class ConfigProvider(Protocol):
 
     def get_service_urls(self) -> dict[str, str]:
         """Get service URLs."""
+        ...
+
+
+class SecretProvider(Protocol):
+    """Provider for secret material (S1.1).
+
+    Fail-closed by contract: ``get_secret`` raises when the secret is
+    unavailable rather than returning ``None``/empty — a missing API
+    key must surface as an error, not silently disable a control.
+
+    The port never exposes values in bulk: ``secret_names`` returns
+    identifiers only so dashboards/audits can list *which* secrets are
+    configured without leaking material.
+    """
+
+    def get_secret(self, name: str) -> str:
+        """Return the secret value or raise ``KeyError`` — never empty."""
+        ...
+
+    def secret_names(self) -> list[str]:
+        """Names of configured secrets — never their values."""
+        ...
+
+    @property
+    def backend(self) -> str:
+        """Honest backend identifier (e.g. ``local-env-file``, ``vault``)."""
         ...
 
 
@@ -268,30 +291,6 @@ class SystemMetricsInterface(Protocol):
         ...
 
 
-class CacheInterface(Protocol):
-    """Interface for caching operations."""
-
-    def setex(self, key: str, time: int, value: str) -> None:
-        """Set key with expiration."""
-        ...
-
-    def get(self, key: str) -> str:
-        """Get key value."""
-        ...
-
-
-class PathProviderInterface(Protocol):
-    """Interface for path operations."""
-
-    def get_tests_path(self) -> str:
-        """Get tests path."""
-        ...
-
-    def get_category_test_path(self, category: str) -> str:
-        """Get category test path."""
-        ...
-
-
 class TestResultParserInterface(Protocol):
     """Interface for parsing test results from runner output."""
 
@@ -313,6 +312,10 @@ class FileSystemInterface(Protocol):
 
     def read_file(self, path: str) -> str:
         """Read file content."""
+        ...
+
+    def get_base_directory(self) -> str:
+        """Get the storage base directory (for path→key relativization)."""
         ...
 
 
@@ -391,6 +394,7 @@ class TokenProviderInterface(Protocol):
         expiration_minutes: int,
         algorithm: str,
         extra_claims: dict[str, Any] | None = None,
+        headers: dict[str, Any] | None = None,
     ) -> str:
         """Create a token for the given username."""
         ...
@@ -486,5 +490,226 @@ class AdmissionStore(Protocol):
 
         Compensation: without this, the key would point to a phantom
         admission forever. Only unbinds if still bound to ``admission_id``.
+        """
+        ...
+
+
+class UserDirectoryStore(Protocol):
+    """Persistent user account store (A1.x auth directory).
+
+    Business-named port hiding the Redis backing — the application layer
+    asks for accounts/sessions/MFA state, never for Redis commands.
+    """
+
+    def get(self, username: str) -> dict[str, Any] | None:
+        """Return the account record or ``None``."""
+        ...
+
+    def list_users(self) -> list[dict[str, Any]]:
+        """Return all account records."""
+        ...
+
+    def verify(self, username: str, password: str) -> dict[str, Any] | None:
+        """Verify credentials; returns the record on success."""
+        ...
+
+    def touch_login(self, username: str) -> None:
+        """Record a successful login timestamp."""
+        ...
+
+    def session_track(
+        self, username: str, jti: str, ttl_seconds: int, max_sessions: int = 5
+    ) -> None:
+        """Bind an issued token id to the account session (evict beyond cap)."""
+        ...
+
+    def session_revoke(self, username: str, jti: str, ttl_seconds: int) -> None:
+        """Revoke a token id before natural expiry (logout)."""
+        ...
+
+    def is_revoked(self, jti: str) -> bool:
+        """True when ``jti`` sits on the denylist."""
+        ...
+
+    def mfa_enroll(self, username: str) -> tuple[str, list[str]]:
+        """Enroll TOTP; returns (secret, recovery codes)."""
+        ...
+
+    def mfa_verify(self, username: str, code: str) -> bool:
+        """Verify a TOTP code or recovery code."""
+        ...
+
+    def mfa_disable(self, username: str) -> None:
+        """Remove MFA enrollment."""
+        ...
+
+
+class SigningKeyProvider(Protocol):
+    """Asymmetric JWT signing material (RS256 + JWKS)."""
+
+    @property
+    def key(self) -> Any:
+        """The loaded private key object (None when unavailable)."""
+        ...
+
+    @property
+    def kid(self) -> str:
+        """Key id advertised in JWT headers / JWKS."""
+        ...
+
+    def signing_key_pem(self) -> bytes:
+        """PEM private key for signing."""
+        ...
+
+    def verifying_key_pem(self) -> bytes:
+        """PEM public key for verification."""
+        ...
+
+    def jwks(self) -> dict[str, Any]:
+        """JWKS document for ``/.well-known/jwks.json``."""
+        ...
+
+
+class GrantStore(Protocol):
+    """Live (non-expired) temporary permission grants (TEMP-PERSIST-001)."""
+
+    def live(self, subject: str, environment: str | None = None) -> list[dict[str, Any]]:
+        """Return live grant records for ``subject``."""
+        ...
+
+
+class PasswordVerifier(Protocol):
+    """Password-hash verification primitive (PBKDF2)."""
+
+    def verify(self, password: str, encoded_hash: str) -> bool:
+        """Constant-time check of ``password`` against a stored hash."""
+        ...
+
+
+class KeyValueCache(Protocol):
+    """Business-named ephemeral KV cache (IoC cache, rate buckets…)."""
+
+    def set(self, key: str, value: str, ttl_seconds: int | None = None) -> bool:
+        """Store ``value`` under ``key`` with optional TTL."""
+        ...
+
+    def set_if_absent(self, key: str, value: str, ttl_seconds: int) -> bool:
+        """Atomic ``SET key value NX EX ttl`` — distributed-lock primitive.
+
+        Returns True only when the key did NOT exist (lock acquired).
+        """
+        ...
+
+    def delete_if_owner(self, key: str, value: str) -> bool:
+        """Delete ``key`` only when its current value equals ``value``
+        (compare-and-delete) — safe lock release that cannot drop a lock
+        re-acquired by another owner after TTL expiry."""
+        ...
+
+
+class JobStore(Protocol):
+    """Persistence for the async test-job engine (JOBS-001).
+
+    The adapter owns the storage layout (Redis hash + order list + TTL);
+    the use case only asks for job records back and forwards.
+    """
+
+    async def load_all(self) -> list[dict[str, Any]]:
+        """Return every persisted job record as plain dicts."""
+        ...
+
+    async def save(self, job_id: str, payload: str) -> None:
+        """Persist ``payload`` under ``job_id`` and record ordering."""
+        ...
+
+
+class SpawnedProcess(Protocol):
+    """A running child process with piped stdout (async)."""
+
+    stdout: Any
+    returncode: int | None
+
+    def kill(self) -> None:
+        """Terminate the process (SIGKILL semantics)."""
+        ...
+
+
+class ProcessSpawner(Protocol):
+    """Async subprocess spawner for the test-job engine.
+
+    Distinct from the synchronous ``SubprocessRunner`` port: the job
+    engine needs a live process handle to pump stdout incrementally,
+    kill on cancel/timeout and read the exit code afterwards.
+    """
+
+    async def spawn(self, cmd: list[str], cwd: str) -> SpawnedProcess:
+        """Start ``cmd`` in ``cwd`` with stdout/stderr merged to a pipe."""
+        ...
+
+
+class NodeTimingProcessor(Protocol):
+    """Processes one workflow execution into a node-timing record.
+
+    Fetch (OpenSearch) + extract (domain rules) + index (Elasticsearch)
+    is owned by the adapter; the use case only sees the single
+    orchestration entry point.
+    """
+
+    def process_execution(
+        self, execution_id: str, alert_id: str = ""
+    ) -> dict[str, Any] | None:
+        """Return the extracted timings for ``execution_id``, or None."""
+        ...
+
+
+class MetricsSearchClient(Protocol):
+    """Read-only search over the metrics store (soar-metrics index)."""
+
+    def search(self, query: dict[str, Any], index: str, size: int) -> dict[str, Any]:
+        """Run ``query`` against ``index`` and return the ES-style hits body."""
+        ...
+
+
+class TaxiiObjectStore(Protocol):
+    """Sync store backing the TAXII-lite writable collection (INT-01).
+
+    The adapter owns the key layout; the use case speaks in collection
+    and status terms.
+    """
+
+    def list_objects(self, collection_id: str) -> list[str]:
+        """All stored payloads for ``collection_id``, in add order."""
+        ...
+
+    def append_object(self, collection_id: str, payload: str) -> None:
+        """Append ``payload`` to ``collection_id``."""
+        ...
+
+    def set_status(self, status_id: str, payload: str, ttl_seconds: int) -> None:
+        """Persist a TAXII status resource with a TTL."""
+        ...
+
+    def get_status(self, status_id: str) -> str | None:
+        """Return the stored status payload decoded to str, or None."""
+        ...
+
+
+class MetricsDocumentsReader(Protocol):
+    """Read the most recent documents from a metrics store."""
+
+    def get_latest_documents(
+        self,
+        size: int = 10,
+        index: str | None = None,
+        hours: float | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return up to ``size`` newest documents from ``index``.
+
+        Args:
+            size: Maximum documents to return.
+            index: Target index override.
+            hours: When given, only documents with ``@timestamp`` inside
+                the last ``hours`` hours are returned. ``None`` means no
+                time filter (callers must not pretend a window exists).
         """
         ...

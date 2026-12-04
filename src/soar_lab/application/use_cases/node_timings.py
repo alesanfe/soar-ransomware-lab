@@ -11,6 +11,7 @@ from typing import Any
 
 from soar_lab.common.constants import DEFAULT_ANALYTICS_SEARCH_SIZE, METRICS_INDEX
 from soar_lab.config.logging import get_logger
+from soar_lab.domain.ports.infrastructure import MetricsSearchClient, NodeTimingProcessor
 
 logger = get_logger(__name__)
 
@@ -18,12 +19,18 @@ logger = get_logger(__name__)
 class NodeTimingsUseCase:
     """Retrieve per-node timing breakdowns for workflow executions."""
 
-    def __init__(self, es_client: Any, node_timing_extractor: Any) -> None:
+    def __init__(
+        self,
+        es_client: MetricsSearchClient,
+        node_timing_extractor: NodeTimingProcessor,
+    ) -> None:
         """Initialize with injected dependencies.
 
         Args:
-            es_client: Elasticsearch client used for aggregated searches.
-            node_timing_extractor: Extracts timings for a single execution.
+            es_client: Metrics-store search client used for aggregated
+                searches (MetricsSearchClient port).
+            node_timing_extractor: Extracts timings for a single
+                execution (NodeTimingProcessor port).
         """
         self._es = es_client
         self._extractor = node_timing_extractor

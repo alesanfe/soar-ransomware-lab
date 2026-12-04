@@ -9,6 +9,7 @@ from contextlib import suppress
 from typing import Any
 
 from soar_lab.common.constants import DEFAULT_THEHIVE_TIMEOUT
+from soar_lab.common.exceptions import IntegrationError
 from soar_lab.config.logging import get_logger
 from soar_lab.infrastructure.integrations.base_client import BaseHTTPClient
 
@@ -140,7 +141,12 @@ class TheHiveClient(BaseHTTPClient):
             Exception: If the underlying HTTP request fails.
         """
         logger.info("Updating case %s", case_id)
-        return self.patch(f"/api/v1/case/{case_id}", data=kwargs)
+        result = self.patch(f"/api/v1/case/{case_id}", data=kwargs)
+        if result:
+            return self._alias(dict(result))
+        # TheHive 5 answers PATCH with 204 No Content — the caller still
+        # expects the updated entity, so re-read it after the write.
+        return self.get_case(case_id)
 
     def delete_case(self, case_id: str) -> dict[str, Any]:
         """Delete a case by ID.
@@ -190,7 +196,10 @@ class TheHiveClient(BaseHTTPClient):
         if isinstance(result, dict) and "success" in result:
             if result["success"]:
                 return self._alias(dict(result["success"][0]))
-            raise RuntimeError(f"TheHive observable creation failed: {result.get('failure', [])}")
+            raise IntegrationError(
+                "thehive",
+                f"observable creation failed: {result.get('failure', [])}",
+            )
         return self._alias(dict(result))
 
     def create_observable(
@@ -254,16 +263,22 @@ class TheHiveClient(BaseHTTPClient):
             ):
                 if plain not in entity and underscored in entity:
                     entity[plain] = entity[underscored]
-            cf = entity.get("customFields")
-            if isinstance(cf, list):
-                # TH5 returns customFields as [{name, type, <value-key>, ...}]
-                # entries; TH3 consumers read {name: {<value-key>: value}}.
-                entity["customFields"] = {
-                    item["name"]: {k: v for k, v in item.items() if k != "name"}
-                    for item in cf
-                    if isinstance(item, dict) and "name" in item
-                }
+            if "customFields" in entity:
+                entity["customFields"] = TheHiveClient._alias_custom_fields(entity["customFields"])
         return entity
+
+    @staticmethod
+    def _alias_custom_fields(cf: Any) -> Any:
+        """Normalize TH5 customFields to the TH3 dict shape when present."""
+        if isinstance(cf, list):
+            # TH5 returns customFields as [{name, type, <value-key>, ...}]
+            # entries; TH3 consumers read {name: {<value-key>: value}}.
+            return {
+                item["name"]: {k: v for k, v in item.items() if k != "name"}
+                for item in cf
+                if isinstance(item, dict) and "name" in item
+            }
+        return cf
 
     def _alias_list(self, entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Apply :meth:`_alias` to every entity in a result list."""
@@ -316,10 +331,12 @@ class TheHiveClient(BaseHTTPClient):
                 fields.append({_ALIASES.get(spec, spec): "asc"})
         return fields or [{"number": "desc"}]
 
+    _SEARCH_PAGE = 500
+
     def search_cases(
         self,
         query: dict | None = None,
-        range_: str = "0-1000",
+        range_: str = "0-10000",
         sort: list | str | None = None,
     ) -> list[dict[str, Any]]:
         """Search cases using TheHive's list/search endpoint.
@@ -329,7 +346,9 @@ class TheHiveClient(BaseHTTPClient):
                 ``{"_name": "filter", "_eq": {"_field": "status",
                 "_value": "Indeterminate"}}`` or a plain ``{field: value}``
                 equality dict.
-            range_: Pagination range, e.g. "0-1000", "0-50".
+            range_: Pagination range, e.g. "0-10000", "0-50". The full span
+                is fetched in internal chunks, so ``len(result)`` reflects
+                the real case count instead of truncating at one page.
             sort: Optional sort spec, e.g. ["-createdAt"] for newest first.
 
         Returns:
@@ -339,15 +358,23 @@ class TheHiveClient(BaseHTTPClient):
         ops: list[dict[str, Any]] = [{"_name": "listCase"}]
         if query:
             ops.append({"_name": "filter", **query})
-        ops.extend(
-            (
-                {"_name": "sort", "_fields": self._sort_fields(sort)},
-                {"_name": "page", "from": from_, "to": to},
+        sort_op = {"_name": "sort", "_fields": self._sort_fields(sort)}
+        cases: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        cursor = from_
+        while cursor < to:
+            page_to = min(cursor + self._SEARCH_PAGE, to)
+            chunk = self._query(
+                ops + [sort_op, {"_name": "page", "from": cursor, "to": page_to}]
             )
-        )
-        result = self._query(ops)
+            new = [c for c in chunk if c.get("_id") not in seen]
+            seen.update(c.get("_id") for c in new)
+            cases.extend(new)
+            if len(chunk) < page_to - cursor:
+                break
+            cursor += len(chunk)
         # Filter soft-deleted cases (see list_cases for rationale)
-        return self._alias_list([c for c in result if c.get("status") != "Deleted"])
+        return self._alias_list([c for c in cases if c.get("status") != "Deleted"])
 
     def get_case_observables(self, case_id: str) -> list[dict[str, Any]]:
         """Return observables attached to a TheHive case.

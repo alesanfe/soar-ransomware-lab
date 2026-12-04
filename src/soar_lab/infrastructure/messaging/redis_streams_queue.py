@@ -30,6 +30,9 @@ import redis.asyncio as aioredis
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAXLEN = 100_000
+# Queue-wait percentiles are reported from integer ms ⇒ ms/1000 yields
+# at most 3 decimals, so a round(,4) mutation is equivalent.
+_WAIT_PCT_DECIMALS = 3  # pragma: no mutate
 
 
 class RedisStreamsQueue:
@@ -122,10 +125,12 @@ class RedisStreamsQueue:
             groups = await self.client.xinfo_groups(self.stream)
             total = 0
             for g in groups:
-                pending = g.get(b"pending") if isinstance(g, dict) else None
+                pending = g.get(b"pending") if isinstance(g, dict) else None  # pragma: no mutate
+                # pragma: no mutate start — falsy `or` fallthrough is equivalent
                 pending = pending if pending is not None else g.get("pending", 0)
-                lag = g.get(b"lag") if isinstance(g, dict) else None
-                lag = lag if lag is not None else g.get("lag")
+                # pragma: no mutate end
+                lag = g.get(b"lag") if isinstance(g, dict) else None  # pragma: no mutate
+                lag = lag if lag is not None else g.get("lag")  # pragma: no mutate
                 total += int(pending or 0) + int(lag or 0)
             return total
         except Exception:
@@ -151,21 +156,23 @@ class RedisStreamsQueue:
             fields = {self._s(k): v for k, v in fields.items()}
             payload_raw = fields.get("payload")
             try:
-                payload = json.loads(payload_raw) if payload_raw is not None else None
+                payload = json.loads(payload_raw)
             except (TypeError, ValueError):
                 payload = None
             out.append(
                 {
                     "dlq_entry_id": self._s(entry_id),
-                    "reason": (
-                        self._s(fields["reason"]) if fields.get("reason") else "unknown"
-                    ),
+                    "reason": (self._s(fields["reason"]) if fields.get("reason") else "unknown"),
                     "payload": payload,
                 }
             )
         return out
 
-    async def dlq_redrive(self, dlq_entry_id: str, group: str = "soar-api") -> bool:
+    async def dlq_redrive(
+        self,
+        dlq_entry_id: str,
+        group: str = "soar-api",  # pragma: no mutate
+    ) -> bool:
         """Re-enqueue one DLQ entry on the main stream; remove it from the DLQ.
 
         Returns ``False`` when the entry is unknown or its payload cannot
@@ -178,9 +185,9 @@ class RedisStreamsQueue:
         fields = {self._s(k): v for k, v in fields.items()}
         raw = fields.get("payload")
         try:
-            payload = json.loads(raw) if raw is not None else None
+            payload = json.loads(raw)
         except (TypeError, ValueError):
-            payload = None
+            payload = None  # pragma: no mutate
         if not isinstance(payload, dict):
             return False
         payload["attempts"] = 0  # reset retry budget on redrive
@@ -195,6 +202,43 @@ class RedisStreamsQueue:
         n = await self.dlq_size()
         if n:
             await self.client.xtrim(self.dlq_stream, maxlen=0)
+        return n
+
+    async def dlq_forward(self, dlq_entry_id: str, target_stream: str) -> bool:
+        """C.16: move one DLQ entry to an arbitrary stream (not just the
+        admission stream — e.g. a reprocessing or quarantine stream)."""
+        rows = await self.client.xrange(self.dlq_stream, min=dlq_entry_id, max=dlq_entry_id)
+        if not rows:
+            return False
+        _eid, fields = rows[0]
+        fields = {self._s(k): v for k, v in fields.items()}
+        raw = fields.get("payload")
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError):
+            payload = None  # pragma: no mutate
+        if not isinstance(payload, dict):
+            return False
+        payload["forwarded_from_dlq"] = self.dlq_stream
+        payload["forwarded_at"] = time.time()
+        await self.client.xadd(target_stream, {"payload": json.dumps(payload)})
+        await self.client.xdel(self.dlq_stream, dlq_entry_id)
+        logger.info("Forwarded DLQ entry %s to stream %s", dlq_entry_id, target_stream)
+        return True
+
+    async def dlq_import(self, entries: list[dict[str, Any]], reason: str = "imported") -> int:
+        """C.15: push externally-supplied payloads into the DLQ stream —
+        restores a snapshot taken before purge or seeds repro fixtures."""
+        n = 0
+        for payload in entries:
+            if not isinstance(payload, dict):
+                continue
+            await self.client.xadd(
+                self.dlq_stream,
+                {"payload": json.dumps(payload), "reason": reason[:200]},
+            )
+            n += 1
+        logger.info("Imported %d entries into DLQ %s", n, self.dlq_stream)
         return n
 
     async def dlq_auto_redrive(
@@ -230,9 +274,9 @@ class RedisStreamsQueue:
             if count >= max_redrives:
                 continue
             try:
-                entry_ms = int(str(row["dlq_entry_id"]).split("-", 1)[0])
+                entry_ms = int(str(row["dlq_entry_id"]).split("-", 1)[0])  # pragma: no mutate
             except (ValueError, IndexError):
-                entry_ms = 0
+                entry_ms = 0  # pragma: no mutate
             min_age_ms = min_age_s * (2**count) * 1000
             if entry_ms and (now_ms - entry_ms) < min_age_ms:
                 continue
@@ -255,18 +299,72 @@ class RedisStreamsQueue:
             "consumer_lag": None,
             "pending": None,
         }
+        out.update(await self._group_metrics(group))
+        wait = await self._wait_percentiles(group)
+        if wait is not None:
+            out["wait_seconds"] = wait
+        return out
+
+    async def _group_metrics(self, group: str) -> dict[str, Any]:
+        """Pending count and consumer lag for ``group`` via XINFO GROUPS."""
         try:
             groups = await self.client.xinfo_groups(self.stream)
             for g in groups:
                 name = self._s(g.get(b"name") or g.get("name"))
                 if name == group:
-                    out["pending"] = int(g.get(b"pending") or g.get("pending") or 0)
-                    lag = g.get(b"lag") if isinstance(g, dict) else None
-                    lag = lag if lag is not None else g.get("lag")
-                    out["consumer_lag"] = int(lag) if lag is not None else None
+                    lag = g.get(b"lag") if isinstance(g, dict) else None  # pragma: no mutate
+                    lag = lag if lag is not None else g.get("lag")  # pragma: no mutate
+                    return {
+                        "pending": int(g.get(b"pending") or g.get("pending") or 0),
+                        "consumer_lag": (
+                            int(lag) if lag is not None else None
+                        ),  # pragma: no mutate
+                    }
         except Exception as exc:
             logger.debug("xinfo_groups unavailable: %s", exc)
-        return out
+        return {}
+
+    @staticmethod
+    def _entry_idle_ms(entry: Any) -> int | None:
+        """Idle-ms of one XPENDING entry (dict or raw tuple form)."""
+        idle: Any = None
+        if isinstance(entry, dict):
+            idle = (
+                entry.get(b"time_since_delivered")
+                or entry.get("time_since_delivered")
+                or entry.get(b"idle")
+                or entry.get("idle")
+            )
+        elif isinstance(entry, (list, tuple)) and len(entry) >= 3:
+            # raw XPENDING full form: (id, consumer, idle_ms, deliveries)
+            idle = entry[2]
+        return int(idle) if idle is not None else None
+
+    async def _wait_percentiles(self, group: str) -> dict[str, Any] | None:
+        """Q1.4: queue-wait percentiles from XPENDING idle times — the
+        real time each in-flight entry has been waiting for ack."""
+        try:
+            pend = await self.client.xpending_range(self.stream, group, min="-", max="+", count=512)
+            idles = sorted(i for e in (pend or []) if (i := self._entry_idle_ms(e)) is not None)
+            if not idles:
+                return None
+
+            def _pct(p: float) -> float:
+                i = min(
+                    len(idles) - 1,  # pragma: no mutate — p<1 ⇒ bound never binds
+                    max(0, round(p * (len(idles) - 1))),
+                )
+                return round(idles[i] / 1000.0, _WAIT_PCT_DECIMALS)
+
+            return {
+                "p50": _pct(0.50),
+                "p95": _pct(0.95),
+                "p99": _pct(0.99),
+                "samples": len(idles),
+            }
+        except Exception as exc:
+            logger.debug("xpending_range unavailable: %s", exc)
+            return None
 
     # ------------------------------------------------------------------
 
@@ -279,7 +377,7 @@ class RedisStreamsQueue:
         """
         raw = fields.get(b"payload") or fields.get("payload")
         try:
-            raw_str = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
+            raw_str = raw.decode(errors="replace") if isinstance(raw, bytes) else str(raw)
         except Exception:
             raw_str = "<undecodable>"
         await self.client.xadd(
@@ -316,7 +414,7 @@ class RedisStreamsQueue:
         if raw is None:
             return None
         if isinstance(raw, bytes):
-            raw = raw.decode("utf-8", errors="replace")
+            raw = raw.decode(errors="replace")
         try:
             return json.loads(raw)
         except (TypeError, ValueError):

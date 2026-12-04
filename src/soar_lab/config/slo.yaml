@@ -21,3 +21,13 @@ slos:
     metric: total_alerts
     comparator: gte
     target: 1
+  - name: mttd_p50_seconds
+    description: Median detection latency (detection_time -> API receipt).
+    metric: mttd_statistics.p50
+    comparator: lte
+    target: 300
+  - name: mttd_p95_seconds
+    description: Tail detection latency bounded.
+    metric: mttd_statistics.p95
+    comparator: lte
+    target: 900

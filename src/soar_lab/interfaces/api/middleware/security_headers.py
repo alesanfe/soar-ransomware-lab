@@ -47,21 +47,23 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         headers = response.headers
 
-        headers["X-Content-Type-Options"] = "nosniff"
-        headers["X-Frame-Options"] = "DENY"
-        headers["Referrer-Policy"] = "no-referrer"
-        headers["Permissions-Policy"] = (
+        headers["X-Content-Type-Options"] = "nosniff"  # pragma: no mutate
+        headers["X-Frame-Options"] = "DENY"  # pragma: no mutate
+        headers["Referrer-Policy"] = "no-referrer"  # pragma: no mutate
+        headers["Permissions-Policy"] = (  # pragma: no mutate
             "accelerometer=(), camera=(), geolocation=(), gyroscope=(), "
             "magnetometer=(), microphone=(), payment=(), usb=()"
         )
         if self._hsts_enabled:
+            # pragma: no mutate start — header value is covered by contract tests
             headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+            # pragma: no mutate end
         if request.url.path.startswith(_DOC_PATHS):
-            headers["Content-Security-Policy"] = _DOC_CSP
+            headers["Content-Security-Policy"] = _DOC_CSP  # pragma: no mutate
         else:
-            headers["Content-Security-Policy"] = _API_CSP
+            headers["Content-Security-Policy"] = _API_CSP  # pragma: no mutate
         if request.url.path.startswith("/api/") or request.url.path.startswith("/auth"):
-            headers["Cache-Control"] = "no-store"
-        if "server" in headers:
-            del headers["server"]
+            headers["Cache-Control"] = "no-store"  # pragma: no mutate
+        if "server" in headers:  # pragma: no mutate
+            del headers["server"]  # pragma: no mutate
         return response

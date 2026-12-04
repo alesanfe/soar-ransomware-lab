@@ -319,11 +319,16 @@ class CortexClient(BaseHTTPClient):
     def health_check(self) -> bool:
         """Check if Cortex is reachable.
 
+        ``GET /`` serves an HTML page which fails ``get()``'s JSON parse —
+        using it made the check permanently False even with Cortex healthy.
+        ``/api/status`` returns a JSON versions map, so it exercises the same
+        request path as real calls.
+
         Returns:
             bool: True if Cortex is reachable, False otherwise.
         """
         try:
-            self.get("/")
+            self.get("/api/status")
             return True
         except Exception as exc:
             logger.debug("Cortex health check failed: %s", exc)

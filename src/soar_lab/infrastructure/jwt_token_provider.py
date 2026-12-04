@@ -31,6 +31,7 @@ class JWTTokenProvider:
         expiration_minutes: int,
         algorithm: str,
         extra_claims: dict[str, Any] | None = None,
+        headers: dict[str, Any] | None = None,
     ) -> str:
         """Create a JWT token for the given username.
 
@@ -57,7 +58,7 @@ class JWTTokenProvider:
             for claim, value in (extra_claims or {}).items():
                 if claim not in ("sub", "iat", "exp", "scope"):
                     payload[claim] = value
-            token = jwt.encode(payload, secret, algorithm=algorithm)
+            token = jwt.encode(payload, secret, algorithm=algorithm, headers=headers)
             return token
         except Exception as e:
             logger.exception("Error creating JWT token")
@@ -87,6 +88,7 @@ class JWTTokenProvider:
                 "method": "jwt",
                 "exp": payload.get("exp"),
                 "role": payload.get("role"),
+                "jti": payload.get("jti"),
             }
         except InvalidTokenError as e:
             logger.warning(f"JWT verification failed: {e}")

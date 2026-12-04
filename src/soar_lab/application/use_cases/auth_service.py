@@ -16,19 +16,20 @@ from soar_lab.auth.models import Permission, Role
 from soar_lab.common.constants import JWT_ALGORITHM_DEFAULT
 from soar_lab.common.exceptions import AuthError
 from soar_lab.config.logging import get_logger
-from soar_lab.domain.ports import ConfigProvider, TokenProviderInterface
+
+# HEX-F1: PermissionGrant is a domain entity now (domain/grants.py) —
+# re-exported here for callers/tests importing it from the use case.
+from soar_lab.domain.grants import PermissionGrant, live_grants  # noqa: F401
+from soar_lab.domain.ports import (
+    ConfigProvider,
+    GrantStore,
+    PasswordVerifier,
+    SigningKeyProvider,
+    TokenProviderInterface,
+    UserDirectoryStore,
+)
 
 logger = get_logger(__name__)
-
-
-@dataclass
-class PermissionGrant:
-    """Time-boxed permission grant (SEC-002)."""
-
-    permission: Any
-    granted_at: float
-    expires_at: float
-    granted_by: str = ""
 
 
 @dataclass
@@ -113,12 +114,28 @@ class AuthService:
         self,
         config_provider: ConfigProvider | None = ...,
         token_provider: TokenProviderInterface | None = ...,
+        user_directory: UserDirectoryStore | None = None,
+        signing_keys: SigningKeyProvider | None = None,
+        grant_store: GrantStore | None = None,
+        password_verifier: PasswordVerifier | None = None,
     ) -> None:
         """Initialize the authentication service.
 
         Args:
             config_provider: Configuration provider for auth settings.
             token_provider: Token provider for JWT operations.
+            user_directory: ``UserDirectoryStore`` adapter (None → account
+                features degrade gracefully, login falls back to env).
+            signing_keys: ``SigningKeyProvider`` adapter (None → RS256
+                paths report unavailable; HS256 keeps working).
+            grant_store: ``GrantStore`` adapter (None → live grants
+                inert, role gate still applies).
+            password_verifier: ``PasswordVerifier`` adapter for the
+                hashed-env login path.
+
+        HEX-A1: every optional dependency is injected, never lazily
+        constructed inside the service — the application layer must not
+        know Redis, the filesystem, or the key manager.
         """
         if config_provider is None:
             raise ValueError("config_provider is required")
@@ -141,6 +158,41 @@ class AuthService:
         self.config_provider = config_provider
         self.token_provider = token_provider
         self.audit = _AuthAudit()
+        self.user_directory = user_directory
+        self.signing_keys = signing_keys
+        self._grant_store = grant_store
+        self._password_verifier = password_verifier
+
+    # ------------------------------------------------------------------
+    # A1.x: user directory, asymmetric keys, revocation — all injected.
+    # ``_user_directory()`` is kept as a thin alias for the legacy
+    # callers in main.py; new code should read ``service.user_directory``.
+    # ------------------------------------------------------------------
+
+    def _user_directory(self):
+        """Injected user directory adapter; None when Redis is down."""
+        return self.user_directory
+
+    def _rsa_key_manager(self):
+        """Injected signing-key provider; None unless RS256 is configured
+        AND the composition root supplied the adapter."""
+        if self.signing_keys is not None:
+            return self.signing_keys
+        return None
+
+    def user_record(self, username: str) -> dict[str, Any] | None:
+        """Directory record for the login flow (role/mfa/last_login)."""
+        directory = self._user_directory()
+        return directory.get(username) if directory else None
+
+    def mfa_required_for(self, username: str, role: str) -> bool:
+        """A1.3: MFA gate — env flag plus privileged-role default."""
+        required = str(self.config_provider.get("WEB_UI_MFA_REQUIRED", "")).lower()
+        if required in ("1", "true", "on", "yes"):
+            return True
+        if required in ("privileged", "roles"):
+            return role in (Role.ADMIN.value, Role.OPERATOR.value)
+        return False
 
     def _get_auth_secret(self) -> str:
         """Get authentication secret from ConfigProvider."""
@@ -175,24 +227,33 @@ class AuthService:
         """
         return getattr(user, "role", None) == Role.ADMIN
 
-    def has_permission(self, user: Any, permission: Any) -> bool:
+    def has_permission(
+        self, user: Any, permission: Any, environment: str | None = None
+    ) -> bool:
         """Return True if the user has the requested permission.
 
         Considers permanent permissions plus non-expired temporary grants
-        (SEC-002). Expired grants are pruned and never authorize.
+        (SEC-002). Expired or environment-mismatched grants never
+        authorize (RBAC-ENV-001).
         """
         if self._is_admin(user):
             return True
         user_perms = set(getattr(user, "permissions", []))
         if Permission.ALL in user_perms or permission in user_perms:
             return True
-        # Temporary grants (SEC-002)
+        # Temporary grants (SEC-002) — environment-scoped (RBAC-ENV-001).
+        # HEX-F1: expiry pruning and env scoping are domain rules on
+        # PermissionGrant — the use case only applies them.
         now = time.time()
         grants = getattr(user, "temp_permissions", []) or []
-        live = [g for g in grants if g.expires_at > now]
+        live = live_grants(grants, now)
         if len(live) != len(grants):  # prune expired
             user.temp_permissions = live
-        return any(g.permission in (permission, Permission.ALL) for g in live)
+        return any(
+            g.permission in (permission, Permission.ALL)
+            and g.covers_environment(environment)
+            for g in live
+        )
 
     def check_permission(self, user: Any, permission: Any) -> None:
         """Raise PermissionError if the user does not have the permission."""
@@ -296,23 +357,81 @@ class AuthService:
         "/api/v1/audit",
         "/api/v1/config",
         "/api/admin",
+        "/api/v1/auth/grants",
+        # P1.1/P1.3: schema docs and telemetry exposition are admin-only for
+        # JWT callers; service tokens keep their narrow scopes (metrics).
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+        "/metrics",
     )
+    # JOBS-RBAC-001: enqueue/cancel/retry are admin (same bar as
+    # /tests/run) but job list/status/output/trends are read-only
+    # observability — those follow the normal GET rule, not the admin bar.
     _OPERATOR_PREFIXES = ("/api/v1/contain", "/api/v1/queue")
     _ANALYST_POST_PREFIXES = ("/api/v1/alerts", "/api/v1/cache/ioc")
+    # Frontend telemetry is observability for the caller's own browser —
+    # any authenticated role may POST it (viewer included), or the UX
+    # signal silently dies for the least-privileged users.
+    _ANY_AUTH_PREFIXES = ("/frontend/telemetry",)
+
+    def _grant_store_or_none(self) -> Any:
+        """Injected grant store (TEMP-PERSIST-001); None keeps grants inert
+        while the role gate still applies."""
+        return self._grant_store
+
+    def _environment(self) -> str:
+        return str(self.config_provider.get("DEPLOY_ENV") or "lab")
+
+    def _hydrate_grants(self, user: Any) -> None:
+        """Load persisted live grants onto the request-scoped user so
+        has_permission/can_access_endpoint honour them."""
+        store = self._grant_store
+        if store is None:
+            return
+        try:
+            env = self._environment()
+            recs = store.live(getattr(user, "id", "") or getattr(user, "username", ""))
+            grants = [
+                PermissionGrant(
+                    permission=(Permission.ALL if r["permission"] == "all"
+                                else r["permission"]),
+                    granted_at=r["granted_at"], expires_at=r["expires_at"],
+                    granted_by=r.get("granted_by", ""),
+                    environment=r.get("environment"),
+                )
+                for r in recs
+                if r.get("environment") in (None, env)
+            ]
+            if grants:
+                user.temp_permissions = list(
+                    getattr(user, "temp_permissions", []) or []
+                ) + grants
+        except Exception:
+            logger.debug("grant hydration failed", exc_info=True)
 
     def can_access_endpoint(self, user: Any, path: str, method: str) -> bool:
         """Return True if the user may access the given endpoint/method."""
         method = method.upper()
         role = getattr(user, "role", None)
+        self._hydrate_grants(user)
 
-        if role == Role.ADMIN:
+        if role == Role.ADMIN or self._has_elevating_grant(user):
             return True
 
         if path.startswith(self._ADMIN_PREFIXES):
             return False
 
+        if method != "GET" and path.startswith(
+            ("/api/v1/tests/jobs", "/api/v1/tests/trends", "/api/v1/services")
+        ):
+            return False
+
         if path.startswith(("/auth/", "/api/v1/auth/")):
             # Session bootstrap (ws-ticket, verify) — any authenticated role.
+            return True
+
+        if path.startswith(self._ANY_AUTH_PREFIXES):
             return True
 
         if path.startswith(self._OPERATOR_PREFIXES):
@@ -330,66 +449,210 @@ class AuthService:
             if path.startswith(self._ANALYST_POST_PREFIXES):
                 return True
 
-        if method == "POST" and self.has_permission(user, Permission.CREATE_CASES):
-            return True
-        return False
+        return method == "POST" and self.has_permission(user, Permission.CREATE_CASES)
+
+    def _has_elevating_grant(self, user: Any) -> bool:
+        """TEMP-PERSIST-001: a live permission=all grant elevates for its TTL."""
+        env = self._environment()
+        return any(
+            g.permission == Permission.ALL
+            and (g.environment is None or g.environment == env)
+            for g in getattr(user, "temp_permissions", []) or []
+            if g.expires_at > time.time()
+        )
 
     def verify_credentials(self, username: str, password: str) -> bool:
-        """Verify username and password against ConfigProvider.
+        """Verify credentials — user directory first, env break-glass last.
 
-        In production, use a proper authentication system with password
-        hashing.
+        A1.1/A1.2: directory records hold PBKDF2-SHA256 hashes (NIST
+        800-132). The plaintext env pair survives only as the documented
+        break-glass path — when the directory is up and seeded, env
+        credentials no longer authenticate (except the seeded account
+        itself, which the directory now owns with a real hash).
         """
-        env_username = self.config_provider.get("web_ui_user") or ""
-        env_password = self.config_provider.get("web_ui_password") or ""
+        username_l = (username or "").strip().lower()
+        directory = self._user_directory()
+
+        if directory is not None:
+            rec = directory.verify(username_l, password)
+            if rec is not None:
+                logger.info("Successful directory login for user: %s", username_l)
+                return True
+
+        env_username = str(self.config_provider.get("web_ui_user") or "")
+        env_password = str(self.config_provider.get("web_ui_password") or "")
 
         if not env_username or not env_password:
             logger.error("WEB_UI_USER or WEB_UI_PASSWORD not configured")
             return False
 
+        # A1.2: honour a PBKDF2 hash in WEB_UI_PASSWORD_HASH when the
+        # operator has migrated the env account away from plaintext.
+        if self._verify_hashed_env(username_l, password, env_username):
+            return True
+
         is_valid = hmac.compare_digest(
-            username.encode("utf-8"), env_username.encode("utf-8")
+            username_l.encode("utf-8"), env_username.lower().encode("utf-8")
         ) and hmac.compare_digest(password.encode("utf-8"), env_password.encode("utf-8"))
 
+        is_valid = self._break_glass_check(username_l, is_valid, directory)
+
         if is_valid:
-            logger.info(f"Successful login for user: {username}")
+            logger.info(f"Successful login for user: {username_l}")
         else:
-            logger.warning(f"Failed login attempt for user: {username}")
+            logger.warning(f"Failed login attempt for user: {username_l}")
 
         return is_valid
+
+    def _verify_hashed_env(self, username_l: str, password: str, env_username: str) -> bool:
+        env_hash = str(self.config_provider.get("web_ui_password_hash") or "")
+        verifier = self._password_verifier
+        if (
+            env_hash
+            and verifier is not None
+            and hmac.compare_digest(username_l.encode(), env_username.lower().encode())
+            and verifier.verify(password, env_hash)
+        ):
+            logger.info("Successful hashed-env login for user: %s", username_l)
+            return True
+        return False
+
+    def _break_glass_check(self, username_l: str, is_valid: bool, directory: Any) -> bool:
+        """Break-glass gate: once the directory is seeded, env plaintext
+        only authenticates when the directory is unavailable or the
+        account doesn't exist there (documented emergency path, audited)."""
+        if not is_valid or directory is None:
+            return is_valid
+        try:
+            seeded = directory.list_users()
+        except Exception:
+            seeded = []
+        if seeded and directory.get(username_l) is not None:
+            # Known directory user with wrong password → not break-glass.
+            return False
+        self.audit.record("break_glass_login", principal=username_l)
+        logger.warning("BREAK-GLASS env login for user: %s", username_l)
+        return True
 
     def create_jwt_token(self, username: str) -> str:
         """Create a JWT token for the given username.
 
-        Delegates to TokenProviderInterface for actual token creation.
+        A1.4/A1.5: carries a ``jti`` (revocation + session tracking) and,
+        when ``JWT_ALGORITHM=RS256``, is signed with the RSA private key
+        and tagged with the ``kid`` published via JWKS. The user's role
+        comes from the directory record when present, else the env role.
         """
-        secret_key = self._get_auth_secret()
-        if not secret_key:
-            raise AuthError("Authentication system not properly configured", 500)
-        self._validate_secret_length(secret_key)
+        import secrets as _secrets
 
-        expiration_minutes = self.config_provider.get("JWT_EXPIRATION_MINUTES", 60)
-        algorithm = self.config_provider.get("JWT_ALGORITHM", JWT_ALGORITHM_DEFAULT)
-
-        role = str(self.config_provider.get("WEB_UI_ROLE", "admin") or "admin")
-        return self.token_provider.create_token(
-            username,
-            secret_key,
-            expiration_minutes,
-            algorithm,
-            extra_claims={"role": role},
+        expiration_minutes = int(
+            self.config_provider.get("JWT_EXPIRATION_MINUTES", 60) or 60
         )
+        algorithm = str(
+            self.config_provider.get("JWT_ALGORITHM", JWT_ALGORITHM_DEFAULT)
+            or JWT_ALGORITHM_DEFAULT
+        )
+
+        rec = self.user_record(username)
+        role = (rec or {}).get("role") or str(
+            self.config_provider.get("WEB_UI_ROLE", "admin") or "admin"
+        )
+        jti = _secrets.token_hex(16)
+
+        if algorithm == "RS256":
+            keys = self._rsa_key_manager()
+            if keys is None:
+                raise AuthError("RS256 signing keys unavailable", 500)
+            token = self.token_provider.create_token(
+                username,
+                keys.signing_key_pem(),
+                expiration_minutes,
+                algorithm,
+                extra_claims={"role": role, "jti": jti},
+                headers={"kid": keys.kid},
+            )
+        else:
+            secret_key = self._get_auth_secret()
+            if not secret_key:
+                raise AuthError("Authentication system not properly configured", 500)
+            self._validate_secret_length(secret_key)
+            token = self.token_provider.create_token(
+                username,
+                secret_key,
+                expiration_minutes,
+                algorithm,
+                extra_claims={"role": role, "jti": jti},
+            )
+
+        # A1.6: track the session; evict oldest beyond the concurrent cap.
+        directory = self._user_directory()
+        if directory is not None:
+            try:
+                directory.session_track(
+                    username,
+                    jti,
+                    expiration_minutes * 60,
+                    max_sessions=int(self.config_provider.get("JWT_MAX_SESSIONS", 5)),
+                )
+                directory.touch_login(username)
+            except Exception:
+                logger.debug("session tracking failed", exc_info=True)
+        return token
 
     def verify_jwt_token(self, token: str) -> dict[str, Any]:
         """Verify a JWT token and return the payload.
 
-        Delegates to TokenProviderInterface for actual token
-        verification.
+        A1.4: the token header selects the verifier — RS256 tokens check
+        the ``kid`` against the RSA key manager; legacy HS256 tokens keep
+        verifying against the shared secret (rotation grace). A1.5: a
+        revoked ``jti`` (logout / session eviction) fails closed.
         """
-        secret_key = self._get_auth_secret()
-        if not secret_key:
-            raise AuthError("Authentication system not properly configured", 500)
-        self._validate_secret_length(secret_key)
+        import jwt as _jwt
 
-        algorithm = self.config_provider.get("JWT_ALGORITHM", JWT_ALGORITHM_DEFAULT)
-        return self.token_provider.verify_token(token, secret_key, algorithm)
+        try:
+            header = _jwt.get_unverified_header(token)
+        except Exception as e:
+            raise AuthError("Invalid authentication credentials", 401) from e
+
+        algorithm = str(header.get("alg") or "")
+        if algorithm == "RS256":
+            keys = self._rsa_key_manager()
+            if keys is None:
+                raise AuthError("RS256 verification unavailable", 500)
+            key, alg = keys.verifying_key_pem(), "RS256"
+        elif algorithm == "HS256":
+            key = self._get_auth_secret()
+            if not key:
+                raise AuthError("Authentication system not properly configured", 500)
+            self._validate_secret_length(key)
+            alg = "HS256"
+        else:
+            raise AuthError("Invalid authentication credentials", 401)
+
+        payload = self.token_provider.verify_token(token, key, alg)
+
+        # A1.5: denylist check — revoked jti (logout/eviction) is rejected
+        # even while the signature and exp are still valid.
+        directory = self._user_directory()
+        if directory is not None and directory.is_revoked(payload.get("jti")):
+            self.audit.record("revoked_token_used", principal=payload.get("user"))
+            raise AuthError("Token has been revoked", 401)
+        return payload
+
+    def revoke_token(self, token: str, *, by: str = "") -> bool:
+        """A1.5: revoke a live token by jti until its natural exp."""
+        import jwt as _jwt
+
+        try:
+            claims = _jwt.decode(token, options={"verify_signature": False})
+        except Exception:
+            return False
+        jti, exp = claims.get("jti"), claims.get("exp")
+        if not jti:
+            return False
+        ttl = max(1, int((exp or time.time()) - time.time()))
+        directory = self._user_directory()
+        if directory is None:
+            return False
+        directory.session_revoke(str(claims.get("sub") or ""), jti, ttl)
+        self.audit.record("token_revoked", principal=claims.get("sub"), by=by, jti=jti)
+        return True

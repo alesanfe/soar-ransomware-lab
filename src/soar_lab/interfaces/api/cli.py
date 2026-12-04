@@ -8,6 +8,7 @@ from pathlib import Path
 import uvicorn
 
 from soar_lab import __version__
+from soar_lab.bootstrap.composition import create_app as create_composed_app
 from soar_lab.common.constants import (
     ENV_CORTEX_API_KEY,
     ENV_EDR_SIM_TOKEN,
@@ -35,7 +36,6 @@ from soar_lab.data.generate_iocs import IOCPackageGenerator
 from soar_lab.domain.services.ioc_generator import SimulatedIOCGenerator
 from soar_lab.infrastructure.config_provider import InfrastructureConfigProvider
 from soar_lab.infrastructure.filesystem_storage import FilesystemStorage
-from soar_lab.interfaces.api.composition import create_app as create_composed_app
 from soar_lab.security.secret_generator import SecretGeneratorService
 
 __all__ = ["configure_from_env", "main"]

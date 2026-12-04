@@ -104,7 +104,9 @@ class AioHTTPClient:
             timeout=self._resolve_timeout(timeout),
         )
 
-    async def get(self, url: str, timeout: float | None = None, verify_ssl: VerifySSL = True) -> int:
+    async def get(
+        self, url: str, timeout: float | None = None, verify_ssl: VerifySSL = True
+    ) -> int:
         """Perform a GET request and return status code.
 
         Args:

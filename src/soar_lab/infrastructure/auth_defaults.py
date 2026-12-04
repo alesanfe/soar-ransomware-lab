@@ -86,9 +86,11 @@ class _SimpleTokenProvider:
         expiration_minutes: int,
         algorithm: str,
         extra_claims: dict[str, Any] | None = None,
+        headers: dict[str, Any] | None = None,
     ) -> str:
         return self._provider.create_token(
-            username, secret, expiration_minutes, algorithm, extra_claims=extra_claims
+            username, secret, expiration_minutes, algorithm,
+            extra_claims=extra_claims, headers=headers,
         )
 
     def verify_token(self, token: str, secret: str, algorithm: str) -> dict[str, Any]:

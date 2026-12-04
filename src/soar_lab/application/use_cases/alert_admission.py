@@ -29,54 +29,29 @@ from typing import Any
 
 from soar_lab.application.ports.output import AdmissionStore, EventQueue
 from soar_lab.common.ids import new_id
+from soar_lab.common.trace_context import get_trace_id
+
+# ADMISSION-004/HEX-F1: the lifecycle state machine is domain policy —
+# defined in ``soar_lab.domain.admission_status`` and re-exported here so
+# the use-case module keeps its established import surface.
+from soar_lab.domain.admission_status import (  # noqa: F401
+    STATUS_DEAD,
+    STATUS_DELIVERED,
+    STATUS_ENQUEUE_FAILED,
+    STATUS_FAILED,
+    STATUS_FORWARDED,
+    STATUS_INCONSISTENT,
+    STATUS_QUEUED,
+    STATUS_RETRY_SCHEDULED,
+    STATUS_WORKFLOW_ACCEPTED,
+    STATUS_WORKFLOW_REJECTED,
+    TERMINAL_STATUSES,
+    TRANSITIONS,
+    check_transition,
+)
 from soar_lab.security.redaction import redact_text
 
 logger = logging.getLogger(__name__)
-
-# ── ADMISSION-004: explicit state machine ─────────────────────────────────────
-STATUS_QUEUED = "queued"
-STATUS_FORWARDED = "forwarded"  # transport delivered (2xx), NOT processed
-STATUS_DELIVERED = STATUS_FORWARDED  # alias kept for record readability
-STATUS_DEAD = "dead"
-STATUS_FAILED = "failed"
-STATUS_ENQUEUE_FAILED = "enqueue_failed"
-STATUS_RETRY_SCHEDULED = "retry_scheduled"
-STATUS_WORKFLOW_ACCEPTED = "workflow_accepted"
-STATUS_WORKFLOW_REJECTED = "workflow_rejected"
-STATUS_INCONSISTENT = "inconsistent"
-
-TERMINAL_STATUSES = frozenset(
-    {STATUS_FORWARDED, STATUS_DEAD, STATUS_WORKFLOW_ACCEPTED, STATUS_WORKFLOW_REJECTED}
-)
-
-TRANSITIONS: dict[str, frozenset[str]] = {
-    STATUS_QUEUED: frozenset(
-        {
-            STATUS_FORWARDED,
-            STATUS_RETRY_SCHEDULED,
-            STATUS_DEAD,
-            STATUS_INCONSISTENT,
-            STATUS_QUEUED,  # attempts bookkeeping inside queued
-        }
-    ),
-    STATUS_RETRY_SCHEDULED: frozenset(
-        {STATUS_QUEUED, STATUS_FORWARDED, STATUS_DEAD, STATUS_INCONSISTENT}
-    ),
-    STATUS_ENQUEUE_FAILED: frozenset({STATUS_QUEUED, STATUS_INCONSISTENT, STATUS_DEAD}),
-    STATUS_FORWARDED: frozenset({STATUS_WORKFLOW_ACCEPTED, STATUS_WORKFLOW_REJECTED}),
-    STATUS_DEAD: frozenset({STATUS_QUEUED}),  # operator redrive only
-    STATUS_INCONSISTENT: frozenset({STATUS_QUEUED, STATUS_DEAD}),
-    STATUS_WORKFLOW_ACCEPTED: frozenset(),
-    STATUS_WORKFLOW_REJECTED: frozenset({STATUS_DEAD}),  # operator review path
-    STATUS_FAILED: frozenset({STATUS_QUEUED, STATUS_DEAD, STATUS_INCONSISTENT}),
-}
-
-
-def check_transition(frm: str | None, to: str) -> bool:
-    """Return True when ``frm -> to`` is a legal lifecycle transition."""
-    if frm is None or frm not in TRANSITIONS:
-        return to == STATUS_QUEUED
-    return to in TRANSITIONS[frm]
 
 
 class AdmissionValidationError(ValueError):
@@ -169,6 +144,13 @@ class AlertAdmissionUseCase:
         )
 
         alert = alert.copy()
+        # Propagate the request's trace context into the payload: the
+        # contextvar dies with the request, but the workflow reads
+        # $exec.trace_id for log correlation (build_es_json / enrich_case).
+        if not alert.get("trace_id"):
+            trace_id = get_trace_id()
+            if trace_id:
+                alert["trace_id"] = trace_id
         alert.setdefault("alert_id", new_id("alr"))
         if key:
             # Stamp the effective key into the body so the admission

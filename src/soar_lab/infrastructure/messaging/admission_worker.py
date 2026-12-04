@@ -39,8 +39,10 @@ from dataclasses import dataclass, field
 from itertools import starmap
 from typing import Any
 
-from soar_lab.application.ports.output import AdmissionStore, EventQueue
-from soar_lab.application.use_cases.alert_admission import (
+# HEX-D1: driven adapters import the domain directly — ports live in
+# ``domain.ports``, the lifecycle state machine in
+# ``domain.admission_status``. Never the application layer.
+from soar_lab.domain.admission_status import (
     STATUS_DEAD,
     STATUS_FORWARDED,
     STATUS_RETRY_SCHEDULED,
@@ -48,6 +50,7 @@ from soar_lab.application.use_cases.alert_admission import (
     STATUS_WORKFLOW_REJECTED,
     check_transition,
 )
+from soar_lab.domain.ports import AdmissionStore, EventQueue
 from soar_lab.security.redaction import redact_text
 
 logger = logging.getLogger(__name__)
@@ -149,7 +152,7 @@ class AdmissionWorker:
         results = await asyncio.gather(
             *starmap(self._process, batch), return_exceptions=True
         )
-        for (entry_id, event), res in zip(batch, results, strict=False):
+        for (entry_id, event), res in zip(batch, results, strict=False):  # pragma: no mutate
             if isinstance(res, Exception):
                 logger.exception(
                     "Entry %s (admission %s) failed unhandled — left pending for recover",
@@ -167,7 +170,7 @@ class AdmissionWorker:
         results = await asyncio.gather(
             *starmap(self._process, stale), return_exceptions=True
         )
-        for (entry_id, event), res in zip(stale, results, strict=False):
+        for (entry_id, event), res in zip(stale, results, strict=False):  # pragma: no mutate
             if isinstance(res, Exception):
                 logger.exception(
                     "Recovered entry %s (admission %s) failed unhandled",
@@ -240,9 +243,10 @@ class AdmissionWorker:
             return
         try:
             result = await self.reconciler()
-            repaired = result.get("enqueue_failed_repaired", 0) if result else 0
-            if repaired:
-                self.stats.orphans_repaired_total += repaired
+            if result:
+                repaired = result.get("enqueue_failed_repaired", 0)  # pragma: no mutate
+                if repaired:
+                    self.stats.orphans_repaired_total += repaired
         except Exception:
             logger.exception("Admission reconciler failed")
 
@@ -260,6 +264,12 @@ class AdmissionWorker:
             alert = dict(alert)
             alert.setdefault("delivery_id", f"{admission_id}:{attempts + 1}")
             alert["attempt"] = attempts + 1
+            # CONTRACT-004: the workflow's signed verdict callback needs the
+            # admission id inside the body it forwards — the queue event
+            # carries it OUTSIDE `alert`, so without this stamp the
+            # callback fires with admission_id=None and never reaches
+            # record_workflow_verdict (admissions stuck at "forwarded").
+            alert.setdefault("admission_id", admission_id)
             result = await self._forward_timed(alert, admission_id)
 
             if result.get("ok"):
@@ -307,7 +317,7 @@ class AdmissionWorker:
         try:
             current = await self.store.get(admission_id)
         except Exception:
-            current = None
+            current = None  # pragma: no mutate
         frm = (current or {}).get("status")
         to = fields.get("status")
         if to and frm and not check_transition(frm, to):

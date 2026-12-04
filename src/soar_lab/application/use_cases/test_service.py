@@ -13,6 +13,8 @@ import json
 import logging
 from typing import Any
 
+from soar_lab.domain.ports.infrastructure import TestResultParserInterface, TestRunner
+
 logger = logging.getLogger(__name__)
 
 VALID_CATEGORIES = (
@@ -30,7 +32,7 @@ VALID_CATEGORIES = (
 class TestService:
     """Application service that orchestrates test execution and parsing."""
 
-    def __init__(self, runner: Any, parser: Any) -> None:
+    def __init__(self, runner: TestRunner, parser: TestResultParserInterface) -> None:
         if runner is None:
             raise ValueError("runner is required")
         if parser is None:

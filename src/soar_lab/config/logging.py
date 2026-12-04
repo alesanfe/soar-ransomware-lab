@@ -37,7 +37,9 @@ class _JsonFormatter(logging.Formatter):
     """
 
     def format(self, record: logging.LogRecord) -> str:
-
+        # Mirror Formatter.format: populate record.message so downstream
+        # consumers (caplog, third-party handlers) find it set.
+        record.message = record.getMessage()
         payload = {
             "timestamp": self.formatTime(record, _DATEFMT),
             "level": record.levelname,
@@ -45,7 +47,7 @@ class _JsonFormatter(logging.Formatter):
             "module": record.module,
             "function": record.funcName,
             "line": record.lineno,
-            "message": record.getMessage(),
+            "message": record.message,
         }
         # BL-OBS-001: correlation — every record emitted inside a request
         # scope carries the request's trace_id so logs join across layers.

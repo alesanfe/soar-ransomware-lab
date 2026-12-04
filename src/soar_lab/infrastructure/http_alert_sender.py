@@ -100,7 +100,11 @@ class HTTPAlertSender(AlertTransporter):
                     )
                 except requests.RequestException:
                     response = None
-                if response is not None and response.status_code < 500 and response.status_code != 429:
+                if (
+                    response is not None
+                    and response.status_code < 500
+                    and response.status_code != 429
+                ):
                     break
                 if attempt < attempts - 1:
                     logger.warning(

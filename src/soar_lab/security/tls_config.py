@@ -38,7 +38,9 @@ def verify_tls(service: str, *, default: bool = True) -> bool:
         if service.endswith("_VERIFY_TLS")
         else f"{service.upper().replace('-', '_')}_VERIFY_TLS"
     )
+    # pragma: no mutate start — `or` variant yields same truthiness on empty env
     return os.environ.get(var, str(default).lower()).strip().lower() not in FALSEY_ENV
+    # pragma: no mutate end
 
 
 def ca_verify(*, default: bool = True) -> bool | str:
@@ -48,10 +50,14 @@ def ca_verify(*, default: bool = True) -> bool | str:
     (keeps public-CA endpoints working), then the bare lab CA mounted
     there, then the repo copy for host runs, then *default*.
     """
+    repo_ca = (
+        Path(__file__).resolve().parents[3]
+        / "infra" / "docker" / "config" / "certs" / "ca.crt"
+    )
     for path in (
         Path("/app/certs/ca-bundle.crt"),
         Path("/app/certs/ca.crt"),
-        Path(__file__).resolve().parents[3] / "infra" / "docker" / "config" / "certs" / "ca.crt",
+        repo_ca,
     ):
         if path.exists():
             return str(path)

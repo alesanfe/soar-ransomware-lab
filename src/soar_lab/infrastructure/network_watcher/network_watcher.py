@@ -280,10 +280,23 @@ def inject_hosts(
             logger.warning(f"[watcher] no IPs found for hosts injection in {c.name}")
             return
         entry = "\\n".join(lines)
-        c.exec_run(["sh", "-c", f'printf "{entry}\\n" >> /etc/hosts'], user="root")
+        res = c.exec_run(["sh", "-c", f'printf "{entry}\\n" >> /etc/hosts'], user="root")
+        if res.exit_code != 0:
+            # Expected on images without sh (distroless workers) — warn once,
+            # don't traceback-storm the log every poll cycle.
+            logger.warning(
+                f"[watcher] hosts inject skipped {c.name}: exit={res.exit_code} "
+                f"{(res.output or b'').decode('utf-8', 'replace')[:120]}"
+            )
+            return
         logger.info(
             f"[watcher] hosts injected into {c.name}: {[line.split()[1] for line in lines]}"
         )
+    except (docker.errors.NotFound, docker.errors.APIError) as exc:
+        # Ephemeral Shuffle workers die between list/event and exec — a 404 or
+        # 409 here is a race, not a defect. Warn once per container instead of
+        # traceback-storming (was ~1.5k tracebacks/h under e2e load).
+        logger.warning(f"[watcher] hosts inject skipped {c.name}: {exc}")
     except Exception:
         logger.exception(f"[watcher] hosts inject ERR {c.name}")
 
@@ -326,6 +339,8 @@ def setup_docker_socket(c: docker.models.containers.Container) -> None:
             f"[watcher] docker socket forwarded in {c.name} -> "
             f"{DOCKER_PROXY_HOST}:{DOCKER_PROXY_PORT}"
         )
+    except (docker.errors.NotFound, docker.errors.APIError) as exc:
+        logger.warning(f"[watcher] socket setup skipped {c.name}: {exc}")
     except Exception:
         logger.exception(f"[watcher] socket ERR {c.name}")
 
@@ -341,6 +356,8 @@ def fix_resolv(c: docker.models.containers.Container, network_name: str) -> None
         new_conf = "nameserver 127.0.0.11\noptions ndots:0\n"
         c.exec_run(["sh", "-c", f'echo "{new_conf}" > /etc/resolv.conf'], user="root")
         logger.info(f"[watcher] resolv.conf fixed in {c.name}")
+    except (docker.errors.NotFound, docker.errors.APIError) as exc:
+        logger.warning(f"[watcher] resolv fix skipped {c.name}: {exc}")
     except Exception:
         logger.exception(f"[watcher] resolv ERR {c.name}")
 
@@ -426,7 +443,10 @@ def _inject_running(
     """Inject hosts/resolv/docker-socket into a running Shuffle container."""
     if not (name.startswith("worker-") or is_shuffle_container(name)):
         return
-    c.reload()
+    try:
+        c.reload()
+    except (docker.errors.NotFound, docker.errors.APIError):
+        return  # ephemeral container died between the event and the inspect
     if c.status != "running":
         return
     if HOST_INJECT_ENABLED:
@@ -473,6 +493,11 @@ def inject_hosts_file(
                 f"{[line.split()[1] for line in lines]}"
             )
             return
+        except (docker.errors.NotFound, docker.errors.APIError) as exc:
+            logger.warning(
+                f"[watcher] hosts file skipped {c.name}: {exc}"
+            )
+            return  # dead container — retrying is pointless
         except Exception:
             if attempt < max_retries - 1:
                 time.sleep(0.1)

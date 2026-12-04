@@ -9,16 +9,17 @@ The measured latency is alert→case creation (the lab's response KPI):
 for each tagged alert we find its linked case (``case.alert_id``) and
 take ``case.timestamp - alert.timestamp``. Stats per variant come from
 ``StatisticalCalculator``; the delta uses Welch's t interval
-(unequal variances — the honest choice for A/B).
+(unequal variances — the honest choice for A/B) computed by the
+canonical statistics core: Welch–Satterthwaite df + exact t quantile,
+NOT the normal 1.96 that understates small-sample intervals.
 """
 
-import math
-import statistics
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from typing import Any
 
 from soar_lab.domain.statistical_calculator import StatisticalCalculator
+from soar_lab.domain.statistics import welch_ci95
 
 __all__ = ["ExperimentCompareUseCase"]
 
@@ -45,21 +46,10 @@ def _parse_ts(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
     try:
-        ts = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        ts = datetime.fromisoformat(value)
     except ValueError:
         return None
     return ts if ts.tzinfo else ts.replace(tzinfo=UTC)
-
-
-def _welch_ci(delta: float, a: list[float], b: list[float]) -> list[float] | None:
-    """95% CI for ``mean(a) - mean(b)`` via Welch's approximation."""
-    if len(a) < 2 or len(b) < 2:
-        return None
-    var = statistics.stdev(a) ** 2 / len(a) + statistics.stdev(b) ** 2 / len(b)
-    if var <= 0:
-        return None
-    se = math.sqrt(var)
-    return [round(delta - 1.96 * se, 2), round(delta + 1.96 * se, 2)]
 
 
 class ExperimentCompareUseCase:
@@ -105,7 +95,10 @@ class ExperimentCompareUseCase:
             alert_id = case.get("alert_id")
             ts = _parse_ts(case.get("timestamp"))
             if alert_id and ts is not None:
-                cases_by_alert.setdefault(str(alert_id), ts)
+                key = str(alert_id)
+                current = cases_by_alert.get(key)
+                if current is None or ts < current:
+                    cases_by_alert[key] = ts
         return cases_by_alert
 
     def compare(self, variant_a: str, variant_b: str) -> dict[str, Any]:
@@ -116,11 +109,12 @@ class ExperimentCompareUseCase:
         stats_a = StatisticalCalculator.calculate_statistical_metrics(a)
         stats_b = StatisticalCalculator.calculate_statistical_metrics(b)
         delta = round(stats_a["mean"] - stats_b["mean"], 2)
+        ci = welch_ci95(a, b)
         return {
             "variant_a": {"name": variant_a, "n": len(a), "stats": stats_a},
             "variant_b": {"name": variant_b, "n": len(b), "stats": stats_b},
             "delta_mean_seconds": delta,
-            "delta_ci95": _welch_ci(stats_a["mean"] - stats_b["mean"], a, b),
+            "delta_ci95": list(ci) if ci is not None else None,
             "known_variants": sorted(groups),
             "timestamp": datetime.now(UTC).isoformat(),
         }

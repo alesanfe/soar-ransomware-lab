@@ -130,7 +130,7 @@ class AlertGenerator:
         ip = random.choice(ips)
         now = datetime.now(UTC).isoformat()
         alert_id = self._id()
-        return {
+        alert = {
             "alert_id": alert_id,
             "hostname": f"HOST-{self._counter:04d}",
             "src_ip": ip,
@@ -139,4 +139,13 @@ class AlertGenerator:
             "timestamp": now,
             "event_type": event_type,
             "alert_type": alert_type,
+            # Always emit a C2 domain — the workflow's domain analyzers
+            # (GoogleDNS, inoitsu, xposedornot, spfdmarc) read $exec.domain
+            # and errored with shuffle_variable_error when absent.
+            "domain": f"c2-{self._counter:04d}.bad.example",
         }
+        # 30% carry a download URL — mirrors simulate_alerts.py (the
+        # safelinks decoder node errors otherwise, same error class).
+        if random.random() < 0.30:
+            alert["url"] = f"http://c2-{self._counter:04d}.bad.example/payload.exe"
+        return alert

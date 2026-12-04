@@ -16,6 +16,7 @@ __all__ = [
     "VerifyAuthResponse",
     "RunRequest",
     "BackupRequest",
+    "BackupCreateRequest",
     "ServiceStatus",
     "Metrics",
     "RunResults",
@@ -28,6 +29,9 @@ __all__ = [
     "HealthResponse",
     "ContainmentRequest",
     "ContainmentResponse",
+    "CacheLockRequest",
+    "CacheLockResponse",
+    "SecretResponse",
     "IocCacheRequest",
     "IocCacheResponse",
 ]
@@ -49,6 +53,8 @@ class LoginRequest(BaseModel):
 
     username: str = Field(..., description="Username")
     password: str = Field(..., description="Password")
+    # A1.3: second factor — TOTP code or single-use recovery code.
+    totp: str | None = Field(default=None, description="TOTP / recovery code")
 
 
 class LoginResponse(BaseModel):
@@ -57,9 +63,12 @@ class LoginResponse(BaseModel):
     Contains the JWT token and related metadata.
     """
 
-    token: str = Field(..., description="Authentication token")
+    # A1.3: empty token + mfa_required=true means "second factor needed" —
+    # the caller re-posts login with the totp field filled.
+    token: str = Field(default="", description="Authentication token")
     message: str = _MessageField
     token_type: str = Field(default=AUTH_BEARER_PREFIX, description="Token type")
+    mfa_required: bool = Field(default=False, description="Second factor required")
 
 
 class VerifyAuthResponse(BaseModel):
@@ -87,6 +96,27 @@ class RunRequest(BaseModel):
         if v not in _ALLOWED_CATEGORIES:
             raise ValueError(f"Category must be one of: {', '.join(sorted(_ALLOWED_CATEGORIES))}")
         return v
+
+
+class BackupCreateRequest(BaseModel):
+    """Backup creation request.
+
+    The filename is optional — the service auto-generates
+    ``soar_backup_<timestamp>.tar.gz`` when omitted (WEB-BACKUP-001: the
+    UI's create button posted an empty body and got a 422).
+    """
+
+    backup_name: _OptionalStr = Field(
+        default=None, description="Optional backup filename override"
+    )
+
+    @field_validator("backup_name")
+    @classmethod
+    def validate_backup_name(cls, v: _OptionalStr) -> _OptionalStr:
+        """Apply the same traversal/extension rules when a name is given."""
+        if v is None:
+            return v
+        return BackupRequest.validate_backup_name(v)
 
 
 class BackupRequest(BaseModel):
@@ -302,4 +332,31 @@ class IocCacheResponse(BaseModel):
 
     success: bool = Field(..., description="Whether the cache operation succeeded")
     key: str = Field(..., description="Cache key")
+    message: str = Field(default="", description="Status message")
+
+
+class SecretResponse(BaseModel):
+    """Response model for the secrets endpoint (D4)."""
+
+    name: str = Field(..., description="Logical secret name")
+    value: str = Field(..., description="Secret value")
+
+
+class CacheLockRequest(BaseModel):
+    """Request model for the distributed-lock endpoint (D28)."""
+
+    key: str = Field(..., max_length=256, description="Lock key (must start with soar:lock:)")
+    token: str = Field(
+        ..., max_length=256, description="Owner nonce for compare-and-delete release"
+    )
+    ttl_seconds: int = Field(
+        default=30, ge=1, le=600, description="Lock TTL — bounds a dead owner's hold"
+    )
+
+
+class CacheLockResponse(BaseModel):
+    """Response model for lock acquire/release."""
+
+    acquired: bool = Field(..., description="Whether the lock is held by the caller after the call")
+    key: str = Field(..., description="Lock key")
     message: str = Field(default="", description="Status message")

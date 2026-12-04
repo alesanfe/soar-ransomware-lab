@@ -119,8 +119,7 @@ class BackupService:
 
             # P0.3: verify integrity (tar -tzf + sha256 sidecar) BEFORE
             # extracting — a corrupt archive must not clobber live files.
-            if hasattr(self.driver, "verify"):
-                self.driver.verify(backup_path)
+            self.driver.verify(backup_path)
 
             # Use driver to extract backup with storage-provided base directory
             base_dir = self.storage.get_base_directory()
@@ -163,8 +162,6 @@ class BackupService:
         backup_path = self.storage.join_path(backup_dir, backup_name)
         if not self.storage.file_exists(backup_path):
             raise FileNotFoundError(f"Backup file not found: {backup_name}")
-        if not hasattr(self.driver, "verify"):
-            return {"valid": None, "detail": "driver does not support verification"}
         try:
             self.driver.verify(backup_path)
         except Exception as exc:

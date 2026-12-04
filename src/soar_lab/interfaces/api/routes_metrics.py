@@ -202,4 +202,17 @@ def register_metrics_route(app_instance: FastAPI) -> None:
                 labels={"status": alert_status},
             )
 
+        # --- D13: workflow verdict mix (rejection_rate source) ---------
+        from .routes_ingest import workflow_verdict_counters
+
+        for outcome, count in sorted(workflow_verdict_counters().items()):
+            _metric(
+                lines,
+                "soar_workflow_verdicts_total",
+                count,
+                "Signed workflow verdicts by outcome (accepted/rejected/etc).",
+                mtype="counter",
+                labels={"outcome": outcome},
+            )
+
         return PlainTextResponse("\n".join(lines) + "\n", media_type=_CONTENT_TYPE)
