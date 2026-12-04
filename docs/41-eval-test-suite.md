@@ -1,8 +1,36 @@
+---
+id: DOC-41-EVAL-TEST-SUITE
+title: "41 — Evaluación: suite de tests como activo de ingeniería"
+description: "**Área**: calidad de la propia suite de tests (oráculos, falsos verdes, ratchets, higiene de secretos, mutation governance). **Marcos**: ISO 25010 (fiabilidad, mantenibilidad), Google Test Maturity, CWE-1188/CWE-798, SRE (testing pyramid +…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-43-EVAL-DOCS-PRODUCT, DOC-62-EVAL-DOCS-PRODUCT-ISO9001-DEVOPS]
+tags: [explanation, evaluation]
+---
+
 # 41 — Evaluación: suite de tests como activo de ingeniería
 
 > **Área**: calidad de la propia suite de tests (oráculos, falsos verdes, ratchets, higiene de secretos, mutation governance).
 > **Marcos**: ISO 25010 (fiabilidad, mantenibilidad), Google Test Maturity, CWE-1188/CWE-798, SRE (testing pyramid + ratchet).
 > **Resultado**: ~9,5/10 (antes ~7,8/10). 17+ tests débiles reescritos con oráculos reales, 1 filtrado de secretos vivos eliminado, 3 defectos de tooling corregidos, 9 gates de arquitectura nuevos.
+
+## Índice
+
+- [1. Resumen](#1-resumen)
+- [2. Hallazgos corregidos](#2-hallazgos-corregidos)
+- [3. Verificación](#3-verificación)
+- [4. Positivos confirmados](#4-positivos-confirmados)
+- [5. Residuales aceptados](#5-residuales-aceptados)
+- [6. Gates de arquitectura](#6-gates-de-arquitectura)
 
 ## 1. Resumen
 

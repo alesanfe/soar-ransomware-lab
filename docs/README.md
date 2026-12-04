@@ -1,4 +1,20 @@
 ---
+id: DOC-README
+title: "Documentación del SOAR Ransomware Lab"
+description: "Este directorio contiene toda la documentación técnica del proyecto SOAR Ransomware Lab, organizada en 6 documentos principales, assets, archivo histórico y la tesis de máster."
+type: reference
+subtype: index
+audience: [contributor, maintainer]
+owner: soar-team
+status: active
+criticality: medium
+language: es
+created: 2026-05-14
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-02-ARCHITECTURE, DOC-01-GETTING-STARTED, DOC-06-PROJECT-MANAGEMENT, DOC-05-TESTING, DOC-03-API-AND-INTEGRATIONS, DOC-04-OPERATIONS, DOC-GLOSSARY, DOC-INDEX]
+tags: [explanation, index, reference]
 slug: /readme
 ---
 
@@ -28,8 +44,18 @@ slug: /readme
   - [5.2 Riesgos o incidencias](#52-riesgos-o-incidencias)
   - [5.3 Recomendaciones / troubleshooting](#53-recomendaciones--troubleshooting)
 - [6. Referencias](#6-referencias)
-
----
+- [Contexto Académico (TFM)](#contexto-académico-tfm)
+  - [Resumen Ejecutivo / Abstract](#resumen-ejecutivo--abstract)
+    - [Resumen Ejecutivo](#resumen-ejecutivo)
+    - [Abstract](#abstract)
+  - [1. Introducción](#1-introducción)
+    - [Resumen en Español](#resumen-en-español)
+    - [English Summary](#english-summary)
+    - [1.1. Motivación](#11-motivación)
+    - [1.2. Planteamiento del problema](#12-planteamiento-del-problema)
+    - [1.3. Estructura del trabajo](#13-estructura-del-trabajo)
+    - [Índice de Figuras del Capítulo 1](#índice-de-figuras-del-capítulo-1)
+    - [Índice de Tablas del Capítulo 1](#índice-de-tablas-del-capítulo-1)
 
 ## 1. Resumen
 
@@ -186,8 +212,8 @@ contención simulada.
 La propuesta se valida mediante escenarios benigno y malicioso, midiendo el tiempo desde la alerta hasta la contención
 simulada usando percentiles p50 y p90. El trabajo genera evidencias verificables como logs y métricas. Con un alcance
 académico y educativo, el estudio aporta evidencia de que la automatización mejora la consistencia, la trazabilidad y
-la eficiencia operativa en un entorno controlado. La suite de pruebas contiene 2233 tests coleccionados (1905 seleccionados,
-9 marcadores pytest, coverage 84.6 %, 39 TCs E2E) y 281 tests E2E del playbook ejecutados correctamente.
+la eficiencia operativa en un entorno controlado. La suite de pruebas contiene 6481 tests coleccionados (5804 seleccionados, 677 deselected,
+9 marcadores pytest, coverage 84.6 %, 48 TCs E2E) y 440 tests E2E del playbook ejecutados correctamente.
 
 **Palabras clave:** SOAR, ransomware, automatización, playbook, MTTR
 
@@ -209,13 +235,13 @@ operational efficiency in a controlled environment.
 
 #### Resumen en Español
 
-Este trabajo diseña un laboratorio SOAR mínimo viable para evaluar si la automatización acelera la respuesta a incidentes de ransomware y mejora la consistencia en el manejo de alertas. La metodología consiste en implementar un playbook automatizado que integra TheHive, Cortex y Shuffle mediante Docker Compose, ejecutando pruebas con alertas maliciosas y benignas para medir tiempos de respuesta. Los resultados muestran una reducción del 92.3 % en MTTR (de 3600 s a 277.15 s, n=50), con 100 % de ejecuciones completadas. Se concluye que el sistema es viable para entornos de SOC y CSIRT, permitiendo comparaciones y extensiones futuras.
+Este trabajo diseña un laboratorio SOAR mínimo viable para evaluar si la automatización acelera la respuesta a incidentes de ransomware y mejora la consistencia en el manejo de alertas. La metodología consiste en implementar un playbook automatizado que integra TheHive, Cortex y Shuffle mediante Docker Compose, ejecutando pruebas con alertas maliciosas y benignas para medir tiempos de respuesta. Los resultados muestran una reducción del 99.2 % en MTTR (de 3600 s a 29.71 s, n=359), con el 100 % de las ejecuciones completadas y los 7/7 objetivos del TFM cumplidos. Se concluye que el sistema es viable para entornos de SOC y CSIRT, permitiendo comparaciones y extensiones futuras.
 
 **Palabras clave**: SOAR, ransomware, automatización de respuesta, MTTR, laboratorio reproducible.
 
 #### English Summary
 
-This work designs a minimum viable SOAR laboratory to evaluate whether automation accelerates ransomware incident response and improves consistency in alert handling. The methodology involves implementing an automated playbook integrating TheHive, Cortex, and Shuffle via Docker Compose, executing tests with malicious and benign alerts to measure response times. Results show a 92.3 % reduction in MTTR (from 3600 s to 277.15 s, n=50), with 100 % of workflows completed. It is concluded that the approach is viable for SOC and CSIRT environments, enabling comparisons and future extensions.
+This work designs a minimum viable SOAR laboratory to evaluate whether automation accelerates ransomware incident response and improves consistency in alert handling. The methodology involves implementing an automated playbook integrating TheHive, Cortex, and Shuffle via Docker Compose, executing tests with malicious and benign alerts to measure response times. Results show a 99.2 % reduction in MTTR (from 3600 s to 29.71 s, n=359), with 100 % of workflows completed and all 7/7 TFM objectives met. It is concluded that the approach is viable for SOC and CSIRT environments, enabling comparisons and future extensions.
 
 **Keywords**: SOAR, ransomware, incident response automation, MTTR, reproducible laboratory.
 
@@ -224,12 +250,12 @@ This work designs a minimum viable SOAR laboratory to evaluate whether automatio
 Los incidentes de ransomware han aumentado en los últimos años. El Global Threat Intelligence Report 2024 indica un incremento del 67 % en incidentes de seguridad. Según el informe, el ransomware representa el 23 % del total (CrowdStrike, 2024). El Verizon DBIR confirma esta tendencia, situando el ransomware entre las amenazas más frecuentes en brechas verificadas (Verizon, 2024). Aun así, en muchos entornos la gestión de estos incidentes sigue basándose en tareas manuales. Esto genera retrasos, aumenta la carga del analista y dificulta conservar una traza del proceso. La automatización mediante plataformas SOAR (Security Orchestration, Automation and Response) surge como respuesta a estas limitaciones.
 
 En la práctica, una alerta de ransomware exige varias tareas. Primero se valida la información. Luego se abre un caso, se añaden los observables y se consulta información contextual. Solo entonces se toma una decisión sobre la contención.
-Cuando estas actividades se ejecutan manualmente, el tiempo de respuesta aumenta. También aparecen diferencias entre analistas, lo que dificulta la mejora continua. La **Figura 1** anticipa la magnitud de esta mejora: el MTTR (Mean Time to Respond, Tiempo Medio de Respuesta) pasa de 3600 s en la respuesta manual a 277.15 s con la respuesta automatizada SOAR, una reducción del 92.3 %. El baseline manual de 3600 s (1 hora) es conservador frente a los datos de la industria: CrowdStrike fija como benchmark ideal 60 minutos para contener (regla 1-10-60), pero la media real observada en su survey es de 16 horas (CrowdStrike, 2021). ReliaQuest reporta un MTTR tradicional de 2.3 días sin automatización (ReliaQuest, 2024), y la SANS SOC (Security Operations Center) Survey 2025 sitúa el tiempo mediano de triaje y escalado de alertas en 260 minutos (SANS Institute, 2025).
+Cuando estas actividades se ejecutan manualmente, el tiempo de respuesta aumenta. También aparecen diferencias entre analistas, lo que dificulta la mejora continua. La **Figura 1** anticipa la magnitud de esta mejora: el MTTR (Mean Time to Respond, Tiempo Medio de Respuesta) pasa de 3600 s en la respuesta manual a 29.71 s con la respuesta automatizada SOAR, una reducción del 99.2 %. El baseline manual de 3600 s (1 hora) es conservador frente a los datos de la industria: CrowdStrike fija como benchmark ideal 60 minutos para contener (regla 1-10-60), pero la media real observada en su survey es de 16 horas (CrowdStrike, 2021). ReliaQuest reporta un MTTR tradicional de 2.3 días sin automatización (ReliaQuest, 2024), y la SANS SOC (Security Operations Center) Survey 2025 sitúa el tiempo mediano de triaje y escalado de alertas en 260 minutos (SANS Institute, 2025).
 
 ![Figura 1: Comparación MTTR manual vs automatizado](thesis/figures/Fig5_1_mttr_results.png)
 
-**Figura 1**: Comparación del MTTR entre la respuesta manual (3600 s) y la respuesta automatizada SOAR (277.15 s),
-que muestra una reducción del 92.3 %.
+**Figura 1**: Comparación del MTTR entre la respuesta manual (3600 s) y la respuesta automatizada SOAR (29.71 s),
+que muestra una reducción del 99.2 %.
 
 La fragmentación de herramientas obliga al analista a usar varios sistemas a la vez. Algunas tareas se repiten en casi todos los casos, como triage, enriquecimiento o actualización de tickets. Si se hacen a mano, consumen tiempo y aumentan los errores (Kinyua & Awuah, 2021). Sin un flujo estandarizado, es difícil medir la respuesta y comparar ejecuciones (Stevens et al., 2022).
 
@@ -263,7 +289,7 @@ Este trabajo propone el diseño e implementación de un laboratorio SOAR mínimo
 
 Al ser reproducible, el laboratorio permite evaluar cambios del playbook sobre una misma línea base. Esto facilita comparaciones y deja margen para extensiones futuras. Los pasos operativos para reproducir el experimento, los casos de error esperados y los criterios de verificación se detallan en el Capítulo 3 (Metodología).
 
-Los resultados obtenidos confirman la hipótesis: el playbook SOAR reduce el MTTR medio en un 92.3 % (de 3600 s estimados a 277.15 s medidos sobre 50 ejecuciones), superando el objetivo del 50 %. La consistencia mejora estructuralmente, pues todas las ejecuciones siguen el mismo flujo trazable. El entorno reproducible con herramientas open source resulta viable técnicamente (10/10 servicios healthy, 50/50 workflows completados). Dos umbrales ambiciosos de percentiles (P50 ≤ 120 s, P90 ≤ 180 s) no se alcanzaron en el conjunto completo, lo que se discute junto a las limitaciones del estudio en el Capítulo 5.
+Los resultados obtenidos confirman la hipótesis: el playbook SOAR reduce el MTTR medio en un 99.2 % (de 3600 s estimados a 29.71 s medidos sobre 359 ejecuciones), superando el objetivo del 50 %. La consistencia mejora estructuralmente, pues todas las ejecuciones siguen el mismo flujo trazable. El entorno reproducible con herramientas open source resulta viable técnicamente (9/10 servicios healthy, 432/432 ejecuciones de workflow finalizadas, 48/48 test cases E2E en verde). Los umbrales de percentiles (P50 ≤ 120 s, P90 ≤ 180 s) se cumplen con margen en la campaña completa (P50 = 14.21 s, P90 = 72.57 s), lo que se discute junto a las limitaciones del estudio en el Capítulo 5.
 
 #### 1.3. Estructura del trabajo
 
@@ -293,11 +319,11 @@ sugerencias para entornos que deseen aplicar capacidades SOAR similares.
 
 - Anexo A: documentación técnica requerida para reproducir el ensayo (configuración Docker, scripts, guías de
   instalación).
-- Anexo B: workflow SOAR completo (46 nodos, 60 ramas, 25 scripts Python).
+- Anexo B: workflow SOAR completo (43 nodos, 52 ramas, 26 scripts Python).
 - Anexo C: métricas y visualizaciones complementarias (26 figuras generadas desde resultados experimentales y
   dashboards de Grafana).
 - Anexo D: validación experimental consolidada (Quality Score 92.2/100, HPR 96.0/100).
-- Anexo E: estrategia de testing (2233 tests coleccionados, pirámide, quality gates).
+- Anexo E: estrategia de testing (6481 tests coleccionados, pirámide, quality gates).
 - Anexo F: diagramas canónicos de arquitectura y flujos (12 diagramas Mermaid).
 
 ---

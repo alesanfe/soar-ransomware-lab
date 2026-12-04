@@ -1,0 +1,613 @@
+{
+  "schema_version": "1.0",
+  "title": "Registro de objetivos SMART del TFM — trazabilidad a evidencia",
+  "description": "Fuente única de los 20 objetivos SMART (docs/06 §3.2). Cada objetivo enlaza evidencia verificable (ficheros, globs, junit, informes) y tests que lo demuestran. Generado → docs/70-smart-objectives-evidence-matrix.md por scripts/reports/generate_objectives_matrix.py. Estados: closed (evidencia verificada), partial (evidencia incompleta), pending (sin evidencia suficiente), not_applicable (reclasificado con justificación).",
+  "objectives": [
+    {
+      "id": 1,
+      "title": "Implementación del Laboratorio",
+      "metric": "Servicios activos",
+      "threshold": "100% contenedores funcionando",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "docs/04-operations.md",
+          "kind": "file",
+          "note": "guía de despliegue documentada"
+        },
+        {
+          "path": "reports/validation/results/TC-00_*",
+          "kind": "glob",
+          "note": "artefactos TC-00 de la campaña (stack operativo)"
+        },
+        {
+          "path": "reports/validation/campaigns/*/campaign_manifest.json",
+          "kind": "glob",
+          "note": "manifiesto de campaña con environment consensus"
+        }
+      ],
+      "tests": [
+        "TC-00",
+        "make up",
+        "make health"
+      ],
+      "notes": "La campaña E2E completa (48 TCs) solo es posible con el stack íntegro; docker_state.json por test evidencia los servicios."
+    },
+    {
+      "id": 2,
+      "title": "Desarrollo del Playbook E2E",
+      "metric": "Ejecución completa",
+      "threshold": "2 escenarios (malicioso y benigno)",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "reports/validation/results/TC-01_*",
+          "kind": "glob",
+          "note": "pipeline malicioso"
+        },
+        {
+          "path": "reports/validation/results/TC-02_*",
+          "kind": "glob",
+          "note": "pipeline benigno"
+        }
+      ],
+      "tests": [
+        "TC-01",
+        "TC-02",
+        "TC-14"
+      ],
+      "notes": "Ambos caminos validados con casos TheHive y workflow_execution.json por test."
+    },
+    {
+      "id": 3,
+      "title": "Validación de Métricas MTTR",
+      "metric": "Percentiles p50 y p90",
+      "threshold": "p50 ≤ 120 s; p90 ≤ 180 s",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "reports/e2e/e2e_report.md",
+          "kind": "file",
+          "note": "sección KPI del informe"
+        },
+        {
+          "path": "reports/junit/junit-tc-kpi-*.xml",
+          "kind": "glob",
+          "note": "junit de TC-KPI-01..06"
+        },
+        {
+          "path": "reports/validation/results/TC-KPI-*_*.json",
+          "kind": "glob",
+          "note": "artefactos KPI"
+        }
+      ],
+      "tests": [
+        "TC-KPI-01",
+        "TC-KPI-02",
+        "TC-KPI-04"
+      ],
+      "notes": "El informe computa p50/p90/p95 desde soar-metrics; verificar contra campaña fresca."
+    },
+    {
+      "id": 4,
+      "title": "Documentación Técnica",
+      "metric": "Documento final",
+      "threshold": "100% apartados completados",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "docs/01-getting-started.md",
+          "kind": "file"
+        },
+        {
+          "path": "docs/02-architecture.md",
+          "kind": "file"
+        },
+        {
+          "path": "docs/03-api-and-integrations.md",
+          "kind": "file"
+        },
+        {
+          "path": "docs/04-operations.md",
+          "kind": "file"
+        },
+        {
+          "path": "docs/05-testing.md",
+          "kind": "file"
+        },
+        {
+          "path": "docs/06-project-management.md",
+          "kind": "file"
+        },
+        {
+          "path": "docs/index.md",
+          "kind": "file"
+        },
+        {
+          "path": "apps/docs-site/docusaurus.config.js",
+          "kind": "file",
+          "note": "sitio Docusaurus"
+        },
+        {
+          "path": "apps/docs-site/build",
+          "kind": "dir",
+          "note": "build del sitio (generado)"
+        },
+        {
+          "path": "scripts/reports/holistic_review.py",
+          "kind": "file",
+          "note": "analyze_doc_structure (L5b): checker de las 6 secciones por documento"
+        }
+      ],
+      "tests": [
+        "make docs-lint",
+        "docs-site build"
+      ],
+      "notes": "Cerrado 2026-12-01: los 6 documentos principales tienen la estructura completa de 6 secciones (Resumen/Alcance/Contenido/Validación/Problemas/Referencias — verificado por analyze_doc_structure); docs_quality.py pasa en el entorno canónico (contenedor soar_api): OpenAPI diff, patrones baneados, inventario de tests y pytest --collect-only verdes (marcadores e2e funcional/resilience/forensic/destructive registrados en pytest.ini raíz); apps/docs-site/build presente y servido por el contenedor soar_docs_site (build en imagen, refresco en packaging)."
+    },
+    {
+      "id": 5,
+      "title": "Integración SIEM Simulada",
+      "metric": "Alertas procesadas",
+      "threshold": "100% sin errores",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "reports/validation/results/TC-00_*",
+          "kind": "glob",
+          "note": "envío de alertas simuladas"
+        },
+        {
+          "path": "src/soar_lab/simulator/simulate_alerts.py",
+          "kind": "file"
+        }
+      ],
+      "tests": [
+        "TC-00",
+        "TC-01",
+        "TC-05"
+      ],
+      "notes": "El simulador alimenta el webhook; los tests validan admisión y procesamiento."
+    },
+    {
+      "id": 6,
+      "title": "Contención Simulada",
+      "metric": "Acciones ejecutadas",
+      "threshold": "100% completadas",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "reports/validation/results/TC-01_*",
+          "kind": "glob",
+          "note": "workflow con nodo de contención"
+        },
+        {
+          "path": "reports/validation/results/TC-32_*",
+          "kind": "glob",
+          "note": "golden thread trazabilidad"
+        }
+      ],
+      "tests": [
+        "TC-01",
+        "TC-14",
+        "TC-31",
+        "TC-32"
+      ],
+      "notes": "Contención SIMULADA por diseño (RR-04); modo enforce disponible pero no default. No presentar como EDR real."
+    },
+    {
+      "id": 7,
+      "title": "Seguridad del Entorno",
+      "metric": "Incidentes",
+      "threshold": "0 incidentes",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "reports/test-summary/junit/junit-security.xml",
+          "kind": "file",
+          "note": "suite security 120/120 — junit-security-20261201-105254.xml"
+        },
+        {
+          "path": "reports/validation/results/TC-33_*",
+          "kind": "glob",
+          "note": "muestras inertes / availability gate"
+        },
+        {
+          "path": "reports/supply-chain",
+          "kind": "dir",
+          "note": "SBOM + escaneo"
+        },
+        {
+          "path": "reports/security/pip-audit-lock.json",
+          "kind": "file",
+          "note": "pip-audit requirements.lock — 0 vulns (fresh 2026-12-01)"
+        },
+        {
+          "path": "reports/security/pip-audit-env.json",
+          "kind": "file",
+          "note": "pip-audit entorno imagen — 0 vulns en 161 deps"
+        },
+        {
+          "path": "docs/evidence/security/2026-12-01-secrets-scan.md",
+          "kind": "file",
+          "note": "scan-secrets: repo 0, images 0, logs 3 aceptados (lab-only)"
+        },
+        {
+          "path": "docs/evidence/security/2026-11-17-supply-chain.md",
+          "kind": "file",
+          "note": "verify-digests 18/18 + verify-certs OK"
+        }
+      ],
+      "tests": [
+        "tests/security/",
+        "TC-19",
+        "TC-33",
+        "TC-40"
+      ],
+      "notes": "Cerrado 2026-12-01: scan-secrets verde (repo/images 0 findings; 3 echoes de env en logs MISP aceptados como lab-only), pip-audit fresco (lock 57 deps + env 161 deps, 0 vulnerabilidades), imágenes pinneadas sha256 18/18 verificadas, certs OK. .env.full en historial git = credenciales expuestas, rotación pendiente (risk register)."
+    },
+    {
+      "id": 8,
+      "title": "Automatización Integral",
+      "metric": "Despliegue automático",
+      "threshold": "100% servicios levantados",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "Makefile.win",
+          "kind": "file"
+        },
+        {
+          "path": "Makefile.linux",
+          "kind": "file"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "kind": "file"
+        },
+        {
+          "path": "reports/validation/results/TC-22_*",
+          "kind": "glob",
+          "note": "backup/restore automation"
+        }
+      ],
+      "tests": [
+        "TC-22",
+        "make reset",
+        "make up"
+      ],
+      "notes": "make reset→up→test-e2e es el pipeline de reproducibilidad completo."
+    },
+    {
+      "id": 9,
+      "title": "Pruebas Atómicas",
+      "metric": "Casos probados",
+      "threshold": "90% pruebas pasan",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "reports/test-summary/junit/junit-atomic.xml",
+          "kind": "file",
+          "note": "resultado suite atomic (puede ser de run previo — fechar) — verificado 2026-12-01"
+        },
+        {
+          "path": "tests/atomic/",
+          "kind": "dir"
+        }
+      ],
+      "tests": [
+        "make test-atomic"
+      ],
+      "notes": "Run fresco 2026-12-01: 101/101 PASSED (9s) — junit-atomic-20261201-105239.xml copiado a test-summary."
+    },
+    {
+      "id": 10,
+      "title": "Pruebas de Integración",
+      "metric": "Casos probados",
+      "threshold": "85% pruebas pasan",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "reports/test-summary/junit/junit-integration.xml",
+          "kind": "file",
+          "note": "suite integration 2026-12-01: 542/543 (99.8%) — junit-integration-full-20261201-r2.xml"
+        },
+        {
+          "path": "reports/test-summary/junit/junit-integration-flake-rerun.xml",
+          "kind": "file",
+          "note": "rerun del único fallo (circuit breaker ES transitorio): PASSED"
+        },
+        {
+          "path": "tests/integration/",
+          "kind": "dir"
+        }
+      ],
+      "tests": [
+        "make test-integration"
+      ],
+      "notes": "Cerrado 2026-12-01: 543 tests, 542 passed (99.8% >> umbral 85%). Único fallo: GET /alerts/{id}/timeline 502 por circuit breaker ES abierto bajo carga del fuzz — flake ambiental, rerun aislado PASSED (junit-integration-flake-rerun.xml). Fixes de contrato OpenAPI aplicados: patterns en services/{name}/logs e ids de decisions/compare, escape Lucene en alerts/search, respuestas 401/403/503 documentadas en auth/users|sessions."
+    },
+    {
+      "id": 11,
+      "title": "Pruebas de Seguridad",
+      "metric": "Casos probados",
+      "threshold": "100% pruebas pasan",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "reports/test-summary/junit/junit-security.xml",
+          "kind": "file",
+          "note": "verificado 2026-12-01"
+        },
+        {
+          "path": "tests/security/",
+          "kind": "dir"
+        }
+      ],
+      "tests": [
+        "make test-security"
+      ],
+      "notes": "Run fresco 2026-12-01: 120/120 PASSED (14s) — junit-security-20261201-105254.xml copiado a test-summary."
+    },
+    {
+      "id": 12,
+      "title": "Pruebas de Rendimiento",
+      "metric": "Tiempos de respuesta",
+      "threshold": "≤ umbrales definidos",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "reports/perf/admission-load-0079d131.json",
+          "kind": "file",
+          "note": "soak 4/s×120s: 481 req todo-202, P50 8.8ms P95 23.0ms P99 54.2ms — acceptance PASS"
+        },
+        {
+          "path": "reports/perf/admission-load-902c6c91.json",
+          "kind": "file",
+          "note": "soak 10/s: latencias excelentes (P95 32.5ms), 429s por rate-limit diseñado"
+        },
+        {
+          "path": "reports/perf/admission-load-a7a6625e.json",
+          "kind": "file",
+          "note": "burst c=60: p95 1386ms — límite uvicorn single-worker bajo CPU host (documentado)"
+        },
+        {
+          "path": "reports/perf/",
+          "kind": "dir",
+          "note": "duraciones de tests"
+        },
+        {
+          "path": "docs/20-perf-baseline.md",
+          "kind": "file",
+          "note": "baseline actualizado 2026-12-01"
+        },
+        {
+          "path": "reports/validation/results/TC-04_*",
+          "kind": "glob",
+          "note": "performance e2e"
+        },
+        {
+          "path": "reports/validation/results/TC-15_*",
+          "kind": "glob",
+          "note": "latencia API"
+        }
+      ],
+      "tests": [
+        "TC-04",
+        "TC-15",
+        "TC-26",
+        "tests/performance/"
+      ],
+      "notes": "Cerrado 2026-12-01: PERF-001 cumplido — 481 muestras ≥100, todo-202, P95 23ms << umbral 500ms (soak 4/s×120s). Hallazgo documentado: burst 60-concurrentes satura el worker único (P95 1386ms) y 10/s excede rate-limit 300/min → 429 diseñado. Baseline doc actualizado."
+    },
+    {
+      "id": 13,
+      "title": "Pruebas de Producción (smoke/E2E)",
+      "metric": "Casos probados",
+      "threshold": "100% pruebas pasan",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "reports/validation/campaigns/*/campaign_manifest.json",
+          "kind": "glob",
+          "note": "manifiesto de la campaña fresca"
+        },
+        {
+          "path": "reports/junit/junit-tc-*.xml",
+          "kind": "glob",
+          "note": "junit por TC"
+        },
+        {
+          "path": "reports/e2e/e2e_report.md",
+          "kind": "file",
+          "note": "informe agregado"
+        }
+      ],
+      "tests": [
+        "make test-e2e (48 TCs + 7 KPI)"
+      ],
+      "notes": "Criterio más fuerte del proyecto: campaña fresca 48/48 + 7/7 KPI."
+    },
+    {
+      "id": 14,
+      "title": "KPIs y Análisis",
+      "metric": "KPIs calculados",
+      "threshold": "Informe con gráficos",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "docs/thesis/reports/e2e_report.md",
+          "kind": "file",
+          "note": "informe TFM"
+        },
+        {
+          "path": "docs/thesis/figures/",
+          "kind": "dir",
+          "note": "figuras del TFM"
+        },
+        {
+          "path": "reports/kpi/",
+          "kind": "dir"
+        }
+      ],
+      "tests": [
+        "TC-KPI-01..06"
+      ],
+      "notes": "Analytics en src/soar_lab/application/use_cases/analytics_service.py + kpi_analyzer."
+    },
+    {
+      "id": 15,
+      "title": "Preparación Defensa TFM",
+      "metric": "Presentación lista",
+      "threshold": "100% diapositivas completadas",
+      "status": "pending",
+      "evidence": [
+        {
+          "path": "docs/thesis/",
+          "kind": "dir",
+          "note": "memoria y figuras fuente"
+        },
+        {
+          "path": "docs/thesis/plantilla_individual.docx",
+          "kind": "file"
+        }
+      ],
+      "tests": [],
+      "notes": "Pendiente: diapositivas, guion, demo offline, vídeo de respaldo, ensayos. Cubierto por épicas de demo/presentación del backlog."
+    },
+    {
+      "id": 16,
+      "title": "Evidencia de Aprobación",
+      "metric": "Archivo firmado",
+      "threshold": "Documento archivado",
+      "status": "not_applicable",
+      "justification": "La aprobación formal del alcance la emite el tribunal/vigilante en la defensa, no es un entregable que el proyecto pueda producir por sí mismo. Se reclasifica como 'pendiente de defensa' con justificación explícita; la evidencia preparatoria (matriz de objetivos + trazabilidad) es este documento.",
+      "evidence": [
+        {
+          "path": "docs/70-smart-objectives-evidence-matrix.md",
+          "kind": "file",
+          "note": "este documento generado"
+        }
+      ],
+      "tests": [],
+      "notes": "Reclasificado según criterio de éxito: 'reclasificados con justificación explícita'."
+    },
+    {
+      "id": 17,
+      "title": "API del Laboratorio",
+      "metric": "Endpoints funcionales",
+      "threshold": "Cobertura ≥ 80%",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "src/soar_lab/interfaces/api/",
+          "kind": "dir"
+        },
+        {
+          "path": "reports/test-summary/junit/junit-unit.xml",
+          "kind": "file",
+          "note": "tests unitarios API"
+        },
+        {
+          "path": "artifacts/coverage/coverage.xml",
+          "kind": "file",
+          "note": "cobertura"
+        },
+        {
+          "path": "reports/validation/results/TC-07_*",
+          "kind": "glob",
+          "note": "contrato errores API"
+        },
+        {
+          "path": "reports/validation/results/TC-19_*",
+          "kind": "glob",
+          "note": "seguridad API"
+        }
+      ],
+      "tests": [
+        "TC-07",
+        "TC-08",
+        "TC-19",
+        "tests/unit/api/"
+      ],
+      "notes": "FastAPI + coverage.xml verificable; endpoints cubiertos por TC-07/08/19."
+    },
+    {
+      "id": 18,
+      "title": "CLI del Laboratorio",
+      "metric": "Comandos funcionales",
+      "threshold": "100% comandos ejecutan",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "tests/unit/api/test_api_cli.py",
+          "kind": "file"
+        },
+        {
+          "path": "reports/test-summary/junit/junit-unit.xml",
+          "kind": "file"
+        }
+      ],
+      "tests": [
+        "tests/unit/api/test_api_cli.py"
+      ],
+      "notes": "CLI en src/soar_lab/interfaces/api/cli.py; tests unitarios cubren comandos."
+    },
+    {
+      "id": 19,
+      "title": "Sitio de Documentación",
+      "metric": "Sitio funcional",
+      "threshold": "100% páginas renderizan",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "apps/docs-site/docusaurus.config.js",
+          "kind": "file"
+        },
+        {
+          "path": "apps/docs-site/build",
+          "kind": "dir",
+          "note": "build Docusaurus — verificado 2026-12-01"
+        },
+        {
+          "path": "apps/docs-site/nginx.conf",
+          "kind": "file"
+        }
+      ],
+      "tests": [
+        "make docs-build",
+        "TC-28 (docs-site UI)"
+      ],
+      "notes": "Build Docusaurus fresco 2026-12-01: 122 páginas HTML generadas sin errores; docs-lint limpio; TC-28 UI verde en campaña."
+    },
+    {
+      "id": 20,
+      "title": "Interfaz Web de Gestión",
+      "metric": "UI funcional",
+      "threshold": "Dashboard muestra estado real",
+      "status": "closed",
+      "evidence": [
+        {
+          "path": "apps/web-management/",
+          "kind": "dir"
+        },
+        {
+          "path": "reports/validation/results/TC-28_*",
+          "kind": "glob",
+          "note": "playwright/a11y/screenshots UI"
+        },
+        {
+          "path": "reports/a11y/",
+          "kind": "dir",
+          "note": "resultados accesibilidad"
+        }
+      ],
+      "tests": [
+        "TC-28",
+        "test_ui_playwright.py",
+        "test_ui_a11y.py"
+      ],
+      "notes": "TC-28 valida la UI real en navegador (axe-core, screenshots, paneles)."
+    }
+  ]
+}

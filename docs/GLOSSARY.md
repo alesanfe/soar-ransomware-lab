@@ -1,6 +1,33 @@
+---
+id: DOC-GLOSSARY
+title: "Glosario central"
+description: "﻿# Glosario de Acrónimos del SOAR Ransomware Lab"
+type: reference
+subtype: glossary
+audience: [contributor, maintainer]
+owner: soar-team
+status: active
+criticality: medium
+language: es
+created: 2026-08-25
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-01-GETTING-STARTED, DOC-02-ARCHITECTURE, DOC-03-API-AND-INTEGRATIONS, DOC-04-OPERATIONS]
+tags: [reference, glossary]
+---
+
 ﻿# Glosario de Acrónimos del SOAR Ransomware Lab
 
-Este documento define los acrónimos y términos técnicos que se usan en toda la documentación del proyecto. Se recomienda mantenerlo como referencia central y consultarlo antes de introducir nuevos términos en guías, manuales o memoria académica.
+## Índice
+
+- [Abreviaturas Técnicas](#abreviaturas-técnicas)
+- [Abreviaturas de Herramientas y Plataformas](#abreviaturas-de-herramientas-y-plataformas)
+- [Abreviaturas de Seguridad y Threat Intelligence](#abreviaturas-de-seguridad-y-threat-intelligence)
+- [Abreviaturas Académicas y de Investigación](#abreviaturas-académicas-y-de-investigación)
+- [Términos relacionados con testing](#términos-relacionados-con-testing)
+- [Términos relacionados con métricas](#términos-relacionados-con-métricas)
+- [Uso en documentación](#uso-en-documentación)
 
 ## Abreviaturas Técnicas
 

@@ -1,6 +1,32 @@
+---
+id: DOC-49-EVAL-SSO-80063-OIDC
+title: "Evaluación SSO (Keycloak + oauth2-proxy) — ISO 27001 A.5/A.8, NIST SP 800-63, OIDC/OAuth2 BCP"
+description: "**Fecha**: 2026-11-12 · **Suite**: `tests/architecture/test_sso_stack.py` (18 gates) · **Resultado**: defectos estructurales corregidos, TLS end-to-end verificado en vivo."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-29-EVAL-SSO-STACK, SEC-SSO-OVERLAY, DOC-46-EVAL-CORE-STACK-ISO-CIS-NIST, DOC-47-EVAL-MISP-ISO-CTI, DOC-48-EVAL-TAXII-ISO-CTI, DOC-53-EVAL-OBSERVABILITY-OTEL-SRE, DOC-58-EVAL-PKI-SECRETS-80057-OWASP]
+tags: [explanation, evaluation]
+---
+
 # Evaluación SSO (Keycloak + oauth2-proxy) — ISO 27001 A.5/A.8, NIST SP 800-63, OIDC/OAuth2 BCP
 
 > **Fecha**: 2026-11-12 · **Suite**: `tests/architecture/test_sso_stack.py` (18 gates) · **Resultado**: defectos estructurales corregidos, TLS end-to-end verificado en vivo.
+
+## Índice
+
+- [1. Defectos encontrados y corregidos](#1-defectos-encontrados-y-corregidos)
+- [2. Matriz por dimensión pedida](#2-matriz-por-dimensión-pedida)
+- [3. Verificación viva](#3-verificación-viva)
+- [4. Residuales (restricciones externas)](#4-residuales-restricciones-externas)
 
 ## 1. Defectos encontrados y corregidos
 

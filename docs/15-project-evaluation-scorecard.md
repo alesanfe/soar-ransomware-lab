@@ -1,3 +1,22 @@
+---
+id: DOC-15-PROJECT-EVALUATION-SCORECARD
+title: "Evaluación integral por campos — SOAR Ransomware Lab"
+description: "Scorecard exhaustivo: cada campo de la aplicación con **fortalezas**, **debilidades reales** (evidencia, no suposición), **mejoras concretas** ordenadas por impacto/esfuerzo, y **nota final /10** calibrada contra un laboratorio académico…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, ADR-0013, ADR-0010, ADR-0011, ADR-0012]
+tags: [explanation, evaluation]
+---
+
 # Evaluación integral por campos — SOAR Ransomware Lab
 
 > Scorecard exhaustivo: cada campo de la aplicación con **fortalezas**,
@@ -10,10 +29,37 @@
 ## Índice
 
 - [1. Resumen](#1-resumen)
+  - [1.1 Objetivo](#11-objetivo)
+  - [1.2 Contexto](#12-contexto)
 - [2. Alcance](#2-alcance)
+  - [2.1 Qué cubre](#21-qué-cubre)
+  - [2.2 Límites](#22-límites)
 - [3. Scorecard por campos](#3-scorecard-por-campos)
+  - [3.1 Arquitectura y diseño — **9.5/10**](#31-arquitectura-y-diseño--9510)
+  - [3.2 Núcleo funcional SOAR — **9.5/10**](#32-núcleo-funcional-soar--9510)
+  - [3.3 API REST — **9.5/10**](#33-api-rest--9510)
+  - [3.4 Integraciones externas — **10/10**](#34-integraciones-externas--1010)
+  - [3.5 Infraestructura y despliegue — **9.5/10**](#35-infraestructura-y-despliegue--9510)
+  - [3.6 Seguridad — **9.5/10**](#36-seguridad--9510)
+  - [3.7 Testing y calidad de tests — **9.5/10**](#37-testing-y-calidad-de-tests--9510)
+  - [3.8 Proceso de defectos y calidad de software — **9.5/10**](#38-proceso-de-defectos-y-calidad-de-software--9510)
+  - [3.9 Observabilidad — **9.5/10**](#39-observabilidad--9510)
+  - [3.10 Rendimiento y escalabilidad — **9.5/10**](#310-rendimiento-y-escalabilidad--9510)
+  - [3.11 Resiliencia y recuperación — **9.5/10**](#311-resiliencia-y-recuperación--9510)
+  - [3.12 Documentación — **9.5/10**](#312-documentación--9510)
+  - [3.13 DevOps y CI — **9.5/10**](#313-devops-y-ci--9510)
+  - [3.14 Mantenibilidad y deuda técnica — **9.5/10**](#314-mantenibilidad-y-deuda-técnica--9510)
+  - [3.15 Estándares y trazabilidad — **9.5/10**](#315-estándares-y-trazabilidad--9510)
+  - [3.16 Frontend y experiencia de usuario — **9.5/10**](#316-frontend-y-experiencia-de-usuario--9510)
+  - [3.17 Cuadro resumen y nota global](#317-cuadro-resumen-y-nota-global)
 - [4. Validación](#4-validación)
+  - [4.1 Verificación](#41-verificación)
+  - [4.2 Criterios de aceptación](#42-criterios-de-aceptación)
+  - [4.3 Evidencias](#43-evidencias)
 - [5. Problemas](#5-problemas)
+  - [5.1 Limitaciones](#51-limitaciones)
+  - [5.2 Riesgos](#52-riesgos)
+  - [5.3 Recomendaciones prioritarias (orden de ejecución)](#53-recomendaciones-prioritarias-orden-de-ejecución)
 - [6. Referencias](#6-referencias)
 
 ## 1. Resumen
@@ -630,7 +676,7 @@ quedaron resueltos y re-verificados — detalle en `docs/21-ui-evaluation.md`.)*
 | 10 | Rendimiento | **9.5** | workflow P50 ≈36 s con warm-apps (medido, era 266 s); soak-lite admisión P95=90 ms |
 | 11 | Resiliencia/recovery | **9.5** | sin failover (fuera de alcance lab) |
 | 12 | Documentación | **9.5** | métricas dispersas entre docs |
-| 13 | DevOps/CI | **9.5** | e2e fuera de CI (gate local); firma + attestation SLSA verificadas en release |
+| 13 | DevOps/CI | **9.5** | suite e2e completa fuera de CI (smoke semanal sí corre en `e2e-smoke.yml`); firma + attestation SLSA verificadas en release |
 | 14 | Mantenibilidad/deuda | **9.5** | 0 scripts sin docstring (gate MANIFEST); churn histórico saneado |
 | 15 | Estándares/trazabilidad | **9.5** | Sigma-lite formalizado (ADR); provenance SLSA + verificación de attestation |
 | 16 | Frontend/UX | **9.5** | sin gestión de casos TheHive en UI propia (lectura + drawer de ejecución); docs-site ya es build+nginx |

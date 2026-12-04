@@ -1,8 +1,36 @@
+---
+id: DOC-45-EVAL-RESIDUAL-HARDENING
+title: "45 — Evaluación: endurecimiento residual"
+description: "**Área**: residuales endurecibles dejados por las 19 evaluaciones de área (docs/25..44). **Marcos**: ISO 25010, SRE (elimination of toil / warning fatigue), CI completeness. **Resultado**: ~9,5/10 → residuales cerrados. 7 defectos…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-64-EVAL-RESIDUAL-HARDENING-CIS-80053, DOC-65-EVAL-BACKUP-DR-ZERO-RESIDUAL, DOC-66-EVAL-PERIMETER-EGRESS-ZERO-RESIDUAL, DOC-67-EVAL-PKI-CRL-RENEWAL-ZERO-RESIDUAL, DOC-68-EVAL-CI-IDS-SIGMA-ZERO-RESIDUAL, ADR-0014, CTR-HARD-001]
+tags: [explanation, evaluation]
+---
+
 # 45 — Evaluación: endurecimiento residual
 
 > **Área**: residuales endurecibles dejados por las 19 evaluaciones de área (docs/25..44).
 > **Marcos**: ISO 25010, SRE (elimination of toil / warning fatigue), CI completeness.
 > **Resultado**: ~9,5/10 → residuales cerrados. 7 defectos corregidos, 10 gates nuevos, build Docusaurus verificado.
+
+## Índice
+
+- [1. Resumen](#1-resumen)
+- [2. Hallazgos corregidos](#2-hallazgos-corregidos)
+- [3. Verificación](#3-verificación)
+- [4. Nota operativa (incidente durante la sesión)](#4-nota-operativa-incidente-durante-la-sesión)
+- [5. Residuales aceptados (justificados)](#5-residuales-aceptados-justificados)
+- [6. Regresión](#6-regresión)
 
 ## 1. Resumen
 

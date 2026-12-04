@@ -1,6 +1,34 @@
+---
+id: DOC-57-EVAL-ADMISSION-PIPELINE-NIST-CNCF
+title: "Evaluación Admission Pipeline — NIST Reliability / CNCF Resiliency Patterns"
+description: "**Fecha**: 2026-11-12 · **Resultado**: **2 defectos corregidos** (bound de backoff auto-violado + fencing dead-store). Score ~9,6/10."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-20-PERF-BASELINE, DOC-37-EVAL-ADMISSION-PIPELINE, ADR-0016, DOC-EXECUTION-GATES]
+tags: [explanation, evaluation]
+---
+
 # Evaluación Admission Pipeline — NIST Reliability / CNCF Resiliency Patterns
 
 > **Fecha**: 2026-11-12 · **Resultado**: **2 defectos corregidos** (bound de backoff auto-violado + fencing dead-store). Score ~9,6/10.
+
+## Índice
+
+- [Defectos corregidos](#defectos-corregidos)
+- [Matriz por dimensión](#matriz-por-dimensión)
+- [Positivos destacados](#positivos-destacados)
+- [Residuales (justificados)](#residuales-justificados)
+- [Verificación live (Redis TLS real)](#verificación-live-redis-tls-real)
+- [Regresión](#regresión)
 
 ## Defectos corregidos
 

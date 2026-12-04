@@ -1,6 +1,6 @@
 {
   "version": "2026-11-08",
-  "description": "Inventario versionado de superficies UI/API publicadas (UI-GLOBAL-001). Validado por scripts/quality/check_ui_inventory.py contra los puertos publicados en docker compose.",
+  "description": "Inventario versionado de superficies UI/API publicadas (UI-GLOBAL-001). Validado por scripts/quality/check_ui_inventory.py contra los puertos publicados declarados en los compose files, resueltos con .env.example (superficie canónica, independiente del .env local).",
   "surfaces": [
     {
       "id": "edge-nginx",
@@ -61,8 +61,8 @@
     {
       "id": "grafana",
       "service": "grafana",
-      "url": "http://localhost:8084",
-      "port": "8084",
+      "url": "http://localhost:8084, https://localhost:8444 (TLS)",
+      "port": "8084,8444",
       "type": "ui",
       "owner": "vendor (grafana 10.3.4)",
       "auth": "local admin",
@@ -131,8 +131,8 @@
     {
       "id": "opensearch-dashboards",
       "service": "opensearch-dashboards",
-      "url": "http://localhost:8202",
-      "port": "8202",
+      "url": "http://localhost:19202",
+      "port": "19202",
       "type": "ui",
       "owner": "vendor (osd 2.10.0)",
       "auth": "NONE (ADR-0012 accepted risk R-01, localhost-only)",
@@ -173,8 +173,8 @@
     {
       "id": "opensearch",
       "service": "opensearch",
-      "url": "http://localhost:8201",
-      "port": "8201",
+      "url": "http://localhost:19201",
+      "port": "19201",
       "type": "api",
       "owner": "vendor",
       "auth": "none (lab, ADR-0012)",
@@ -202,7 +202,7 @@
       "id": "tenzir-api",
       "service": "tenzir-node",
       "url": "http://localhost:15160, :15140 (log ingest)",
-      "port": "15160,15140,5160,1514",
+      "port": "15160,15140",
       "type": "api",
       "owner": "vendor (tenzir)",
       "auth": "dev mode token",

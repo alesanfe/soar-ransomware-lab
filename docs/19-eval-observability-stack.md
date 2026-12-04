@@ -1,9 +1,65 @@
+---
+id: DOC-19-EVAL-OBSERVABILITY-STACK
+title: "Evaluación ISO — Stack de Observabilidad (Grafana/Loki/Tempo/ES/Promtail/OTel/Prometheus/cAdvisor)"
+description: "Evaluación post-endurecimiento contra ISO/IEC 25010, SRE Golden Signals, modelo CNCF OpenTelemetry y CIS Docker Benchmark. Segunda revisión con evidencia real de la sesión 2026-11-09 (renders PNG verificados visualmente, pipeline…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, ADR-0014, DOC-33-EVAL-OBSERVABILITY, DOC-20-OBSERVABILITY-RUNBOOKS, DOC-24-OBSERVABILITY-BACKLOG-203, DOC-53-EVAL-OBSERVABILITY-OTEL-SRE, DOC-OBSERVABILITY]
+tags: [explanation, evaluation]
+---
+
 # Evaluación ISO — Stack de Observabilidad (Grafana/Loki/Tempo/ES/Promtail/OTel/Prometheus/cAdvisor)
 
 > Evaluación post-endurecimiento contra ISO/IEC 25010, SRE Golden Signals,
 > modelo CNCF OpenTelemetry y CIS Docker Benchmark. Segunda revisión con
 > evidencia real de la sesión 2026-11-09 (renders PNG verificados visualmente,
 > pipeline alerta→API→Loki verificado end-to-end, TC-35 11/11 verde).
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evaluación por característica (ISO 25010)](#evaluación-por-característica-iso-25010)
+- [Golden Signals coverage](#golden-signals-coverage)
+- [Trabajo implementado en esta ventana (cierre de deuda)](#trabajo-implementado-en-esta-ventana-cierre-de-deuda)
+- [Defectos encontrados (todos corregidos)](#defectos-encontrados-todos-corregidos)
+  - [Primera inspección](#primera-inspección)
+  - [Segunda inspección (implementación de deuda)](#segunda-inspección-implementación-de-deuda)
+- [Deuda residual (aceptada, honesta)](#deuda-residual-aceptada-honesta)
+- [Evaluación de las gráficas (visualizaciones) — tercera revisión](#evaluación-de-las-gráficas-visualizaciones--tercera-revisión)
+  - [Por tipo de gráfica](#por-tipo-de-gráfica)
+  - [Bug crítico encontrado en esta evaluación (corregido)](#bug-crítico-encontrado-en-esta-evaluación-corregido)
+  - [Puntos positivos](#puntos-positivos)
+  - [Puntos negativos](#puntos-negativos)
+  - [Deuda de gráficas](#deuda-de-gráficas)
+  - [¿Hacen falta más gráficas?](#hacen-falta-más-gráficas)
+  - [Nota de las gráficas: 9.0 / 10](#nota-de-las-gráficas-90--10)
+- [Backlog GRAF ejecutado (cuarta revisión — cierre de deuda)](#backlog-graf-ejecutado-cuarta-revisión--cierre-de-deuda)
+  - [Cerrado con evidencia](#cerrado-con-evidencia)
+  - [Hallazgo operativo real (no bug, pero accionable)](#hallazgo-operativo-real-no-bug-pero-accionable)
+  - [Bugs corregidos en esta pasada](#bugs-corregidos-en-esta-pasada)
+  - [Deuda residual actualizada](#deuda-residual-actualizada)
+  - [Nota de las gráficas (post-backlog): 9.5 / 10](#nota-de-las-gráficas-post-backlog-95--10)
+- [Quinta revisión — cierre de deuda residual (GRAF-D3/D5/D6/D8/D9/D10 + disco ES + GRAF-062)](#quinta-revisión--cierre-de-deuda-residual-graf-d3d5d6d8d9d10--disco-es--graf-062)
+  - [Deuda residual REAL tras la quinta revisión](#deuda-residual-real-tras-la-quinta-revisión)
+  - [Deriva corregida en esta revisión (bugs nuevos encontrados)](#deriva-corregida-en-esta-revisión-bugs-nuevos-encontrados)
+- [Sexta revisión — cierre de deuda residual post-quinta (2026-11-10)](#sexta-revisión--cierre-de-deuda-residual-post-quinta-2026-11-10)
+  - [Bugs reales encontrados en esta pasada](#bugs-reales-encontrados-en-esta-pasada)
+  - [Deuda residual FINAL (estructural, honesta)](#deuda-residual-final-estructural-honesta)
+  - [Nota (sexta revisión)](#nota-sexta-revisión)
+- [Séptima revisión — sprint OBS (2026-11-10, backlog de 203 ítems)](#séptima-revisión--sprint-obs-2026-11-10-backlog-de-203-ítems)
+  - [Bugs reales encontrados en este sprint](#bugs-reales-encontrados-en-este-sprint)
+  - [Deuda residual tras el sprint (explícita)](#deuda-residual-tras-el-sprint-explícita)
+  - [Nota (séptima revisión)](#nota-séptima-revisión)
+- [Octava revisión — sprint 2: failure-injection, backup/restore, retención, SLO (2026-11-10)](#octava-revisión--sprint-2-failure-injection-backuprestore-retención-slo-2026-11-10)
 
 ## Marco de evaluación
 

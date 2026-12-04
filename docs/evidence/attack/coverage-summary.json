@@ -1,0 +1,1 @@
+{"total_alerts":100,"alerts_with_techniques":30,"coverage_percent":30.0,"unique_techniques":5,"techniques":{"T1486":26,"T1059":4,"T1496":1,"T1021":1,"T1068":1},"tactics":{},"timestamp":"2026-11-17T00:21:20.571374+00:00"}

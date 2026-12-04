@@ -1,10 +1,34 @@
+---
+id: DOC-64-EVAL-RESIDUAL-HARDENING-CIS-80053
+title: "64 — Evaluación: endurecimiento residual (CIS / NIST 800-53 / ISO 27001)"
+description: "Segunda evaluación del endurecimiento residual (la primera fue `docs/45-eval-residual-hardening.md`, de cierre de residuales locales CI/docs). Esta iteración hace un **barrido de superficie de ataque y deuda técnica transversal**: rama de…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-45-EVAL-RESIDUAL-HARDENING, DOC-46-EVAL-CORE-STACK-ISO-CIS-NIST, DOC-47-EVAL-MISP-ISO-CTI, DOC-48-EVAL-TAXII-ISO-CTI, DOC-49-EVAL-SSO-80063-OIDC, DOC-53-EVAL-OBSERVABILITY-OTEL-SRE, DOC-58-EVAL-PKI-SECRETS-80057-OWASP]
+tags: [explanation, evaluation]
+---
+
 # 64 — Evaluación: endurecimiento residual (CIS / NIST 800-53 / ISO 27001)
 
-**Fecha**: 2026-08-06 · **Alcance**: superficie de ataque transversal — compose (privilegios, usuarios, sockets), imágenes base, marcadores de deuda, credenciales por defecto, contenedores extra
-**Marcos**: CIS Docker Benchmark 5.x, NIST SP 800-53 (CM-7 least functionality, AU audit, RA-5 vulnerability mgmt), ISO 27001 A.8.8 (gestión de vulnerabilidades técnicas)
-**Veredicto**: **~9.6/10** — 1 defecto de posture de parcheo corregido (edge EOL), 5 gates nuevos
+## Índice
 
----
+- [1. Resumen](#1-resumen)
+- [2. Defecto corregido](#2-defecto-corregido)
+- [3. Barrido de superficie — verificado limpio](#3-barrido-de-superficie--verificado-limpio)
+- [4. Inventario de residuales aceptados (re-verificado)](#4-inventario-de-residuales-aceptados-re-verificado)
+- [5. Gates añadidos (5 nuevos → 15 total)](#5-gates-añadidos-5-nuevos--15-total)
+- [6. Residuales (justificados)](#6-residuales-justificados)
+- [7. Verificación](#7-verificación)
+- [8. Referencias](#8-referencias)
 
 ## 1. Resumen
 

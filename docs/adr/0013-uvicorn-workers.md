@@ -1,8 +1,31 @@
+---
+id: ADR-0013
+title: "ADR-0013 — Uvicorn multi-worker opt-in con stores compartidos en Redis"
+description: "La API corría con un único worker uvicorn (`--workers 1` implícito)."
+type: explanation
+subtype: adr
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: high
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-05-31
+review_cycle_days: 180
+related: [ADR-0000, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007]
+tags: [explanation, adr]
+---
+
 # ADR-0013 — Uvicorn multi-worker opt-in con stores compartidos en Redis
 
-- **Estado**: Aceptado
-- **Fecha**: 2026-11-08
-- **Decisores**: owner del repo
+## Índice
+
+- [Contexto](#contexto)
+- [Decisión](#decisión)
+- [Consecuencias](#consecuencias)
+- [Alternativas consideradas](#alternativas-consideradas)
+- [Verificación en vivo (2026-11-09)](#verificación-en-vivo-2026-11-09)
 
 ## Contexto
 

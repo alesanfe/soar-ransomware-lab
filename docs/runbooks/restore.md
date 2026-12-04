@@ -1,4 +1,31 @@
+---
+id: RB-RESTORE
+title: "Runbook — Backup → restore verificado (OP3)"
+description: "`make backup` → `soar_backup_<ts>.tar.gz` + sidecar `.sha256` en"
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-ANALYST-APPROVAL, RB-DLQ-BACKLOG, RB-DLQ-DISASTER-RECOVERY, RB-ELASTICSEARCH-ISSUES, RB-MISP-DEGRADED, RB-REDIS-DOWN, RB-SERVICE-TOKEN-ROTATION]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook — Backup → restore verificado (OP3)
+
+## Índice
+
+- [Crear](#crear)
+- [Validar sin restaurar (dry-run)](#validar-sin-restaurar-dry-run)
+- [Restaurar](#restaurar)
+- [Retención](#retención)
+- [Evidencia automática](#evidencia-automática)
 
 ## Crear
 

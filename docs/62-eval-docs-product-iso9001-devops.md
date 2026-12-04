@@ -1,10 +1,38 @@
+---
+id: DOC-62-EVAL-DOCS-PRODUCT-ISO9001-DEVOPS
+title: "62 — Evaluación: Documentación como producto (ISO 9001 / DevOps docs)"
+description: "Segunda evaluación del producto documental (la primera fue `docs/43-eval-docs-product.md`, que cerró sincronización OpenAPI, indexación del corpus y patrones prohibidos). Esta iteración audita **discoverability y fidelidad de…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-02-ARCHITECTURE, DOC-INDEX, DOC-43-EVAL-DOCS-PRODUCT, DOC-41-EVAL-TEST-SUITE, DOC-63-EVAL-OPERATIONAL-TOOLING-SRE-DEVOPS, DOC-71-EVAL-DOCS-CORPUS, DOC-README, DOC-C-README]
+tags: [explanation, evaluation]
+---
+
 # 62 — Evaluación: Documentación como producto (ISO 9001 / DevOps docs)
 
-**Fecha**: 2026-08-06 · **Alcance**: `docs/`, `apps/docs-site/`, `scripts/ci/sync_docs_to_docusaurus.py`, `scripts/ci/docs_quality.py`, `.github/workflows/deploy-docs.yml`, `tests/architecture/test_docs_product.py`
-**Marcos**: ISO 9001 (documented information, §7.5), DevOps documentation-as-code (docs in repo, built in CI, deployed like code), discoverability as a quality attribute
-**Veredicto**: **~9.6/10** — 1 defecto de discoverability corregido, 5 gates nuevos
+## Índice
 
----
+- [1. Resumen](#1-resumen)
+  - [1.1 Objetivo](#11-objetivo)
+  - [1.2 Contexto](#12-contexto)
+- [2. Alcance](#2-alcance)
+  - [2.1 Qué se evalúa](#21-qué-se-evalúa)
+  - [2.2 Defecto encontrado y corregido](#22-defecto-encontrado-y-corregido)
+  - [2.3 Corrección de enlaces (sub-defecto)](#23-corrección-de-enlaces-sub-defecto)
+- [3. Matriz de cumplimiento](#3-matriz-de-cumplimiento)
+- [4. Gates añadidos (5 nuevos → 14 total)](#4-gates-añadidos-5-nuevos--14-total)
+- [5. Verificación](#5-verificación)
+- [6. Residuales (justificados, no deuda)](#6-residuales-justificados-no-deuda)
+- [7. Referencias](#7-referencias)
 
 ## 1. Resumen
 

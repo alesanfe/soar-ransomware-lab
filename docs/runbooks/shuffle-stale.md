@@ -1,4 +1,34 @@
+---
+id: RB-SHUFFLE-STALE
+title: "Runbook: Ejecuciones stale de Shuffle saturan Orborus"
+description: "ejecuciones `EXECUTING` zombie (de tests fallidos o restarts)."
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-ANALYST-APPROVAL, RB-DLQ-BACKLOG, RB-DLQ-DISASTER-RECOVERY, RB-ELASTICSEARCH-ISSUES, RB-MISP-DEGRADED, RB-REDIS-DOWN, RB-RESTORE]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook: Ejecuciones stale de Shuffle saturan Orborus
+
+## Índice
+
+- [Síntomas](#síntomas)
+- [Diagnóstico](#diagnóstico)
+- [Acción](#acción)
+- [Verificación](#verificación)
+- [Variante: ejecuciones `EXECUTING` con `results=0` eternamente](#variante-ejecuciones-executing-con-results0-eternamente)
+- [Variante: warm-apps con callback erróneo (`:33333` connection refused)](#variante-warm-apps-con-callback-erróneo-33333-connection-refused)
+- [Variante: frontend "Waiting for the Shuffle database" permanente](#variante-frontend-waiting-for-the-shuffle-database-permanente)
+- [Notas](#notas)
 
 ## Síntomas
 

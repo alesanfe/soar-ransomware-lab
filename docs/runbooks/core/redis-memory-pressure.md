@@ -1,7 +1,29 @@
+---
+id: RB-CORE-REDIS-MEMORY-PRESSURE
+title: "Runbook: Redis memory pressure / evictions"
+description: "Redis es la cola de admisión SOAR (`alert stream` + worker leases)."
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-CORE-SERVICE-DOWN, RB-CORE-TENZIR-BACKPRESSURE, DOC-25-EVAL-CORE-STACK, ADR-0013, RB-REDIS-DOWN]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook: Redis memory pressure / evictions
 
-Alertas cubiertas: `core_redis_memory_high` (>80% de maxmemory 10m),
-`core_redis_evictions` (cualquier evicción 5m).
+## Índice
+
+- [Contexto](#contexto)
+- [Diagnóstico](#diagnóstico)
+- [Acción](#acción)
 
 ## Contexto
 

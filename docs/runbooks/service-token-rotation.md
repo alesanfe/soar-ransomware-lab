@@ -1,8 +1,29 @@
+---
+id: RB-SERVICE-TOKEN-ROTATION
+title: "Runbook — Rotación de service tokens sin downtime (S2)"
+description: "`python scripts/setup/generate_secrets.py` o `openssl rand -hex 32`."
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-ANALYST-APPROVAL, RB-DLQ-BACKLOG, RB-DLQ-DISASTER-RECOVERY, RB-ELASTICSEARCH-ISSUES, RB-MISP-DEGRADED, RB-REDIS-DOWN, RB-RESTORE]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook — Rotación de service tokens sin downtime (S2)
 
-Los tokens `INTERNAL_SERVICE_TOKEN` y `SHUFFLE_WEBHOOK_TOKEN` son
-secretos estáticos por entorno. La rotación usa slots `*_PREV` como
-ventana de gracia.
+## Índice
+
+- [Procedimiento](#procedimiento)
+- [Mismo procedimiento para el webhook token](#mismo-procedimiento-para-el-webhook-token)
+- [Verificación](#verificación)
 
 ## Procedimiento
 

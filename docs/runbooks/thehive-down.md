@@ -1,4 +1,31 @@
+---
+id: RB-THEHIVE-DOWN
+title: "Runbook: TheHive no responde / API key inválida"
+description: "Runbook de TheHive caído o API key inválida: síntomas, diagnóstico de contenedor y recuperación de credenciales."
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-ANALYST-APPROVAL, RB-DLQ-BACKLOG, RB-DLQ-DISASTER-RECOVERY, RB-ELASTICSEARCH-ISSUES, RB-MISP-DEGRADED, RB-REDIS-DOWN, RB-RESTORE]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook: TheHive no responde / API key inválida
+
+## Índice
+
+- [Síntomas](#síntomas)
+- [Diagnóstico](#diagnóstico)
+- [Acción](#acción)
+- [Verificación](#verificación)
+- [Notas](#notas)
 
 ## Síntomas
 

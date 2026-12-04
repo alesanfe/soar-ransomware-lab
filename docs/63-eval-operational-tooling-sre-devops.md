@@ -1,10 +1,33 @@
+---
+id: DOC-63-EVAL-OPERATIONAL-TOOLING-SRE-DEVOPS
+title: "63 — Evaluación: tooling operacional (SRE / DevOps Capability Model)"
+description: "Segunda evaluación del tooling (la primera fue `docs/44-eval-operational-tooling.md`, que cerró `.PHONY`, paridad de targets y manifiesto). Esta iteración audita **reproducibilidad de builds, paridad de entornos y caminos de enforcement**…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-44-EVAL-OPERATIONAL-TOOLING, DOC-19-THREAT-MODEL-STRIDE, DOC-62-EVAL-DOCS-PRODUCT-ISO9001-DEVOPS, ADR-0018, DOC-53-EVAL-OBSERVABILITY-OTEL-SRE, DOC-CONFIGURATION-OPS]
+tags: [explanation, evaluation]
+---
+
 # 63 — Evaluación: tooling operacional (SRE / DevOps Capability Model)
 
-**Fecha**: 2026-08-06 · **Alcance**: Makefiles, `scripts/` (build_local_env, verify_image_digests, doctor), Dockerfiles, `requirements.lock`, compose image refs
-**Marcos**: SRE (toil reduction, automation), DevOps Capability Model (deployment automation, env parity, reproducible builds, trunk-based CI), 12-factor dev/prod parity
-**Veredicto**: **~9.6/10** — 0 defectos activos; 5 gates nuevos sellan invariantes de reproducibilidad que antes eran solo convención
+## Índice
 
----
+- [1. Resumen](#1-resumen)
+- [2. Verificación de la matriz pedida](#2-verificación-de-la-matriz-pedida)
+- [3. Datos de la verificación](#3-datos-de-la-verificación)
+- [4. Gates añadidos (5 nuevos → 13 total)](#4-gates-añadidos-5-nuevos--13-total)
+- [5. Residuales (justificados, no deuda)](#5-residuales-justificados-no-deuda)
+- [6. Verificación](#6-verificación)
+- [7. Referencias](#7-referencias)
 
 ## 1. Resumen
 

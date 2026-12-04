@@ -1,3 +1,22 @@
+---
+id: DOC-01-GETTING-STARTED
+title: "Getting Started — SOAR Ransomware Lab"
+description: "Este documento proporciona una visión general, guía de instalación y guía de usuario del SOAR Ransomware Lab, un laboratorio mínimo viable (MVP) diseñado para la respuesta automatizada ante incidentes de ransomware. Integra instrucciones…"
+type: tutorial
+subtype: getting-started
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: high
+language: es
+created: 2026-08-25
+last_reviewed: 2026-12-02
+next_review: 2027-05-31
+review_cycle_days: 180
+related: [DOC-02-ARCHITECTURE, DOC-03-API-AND-INTEGRATIONS, DOC-04-OPERATIONS, DOC-05-TESTING, DOC-06-PROJECT-MANAGEMENT, DOC-GLOSSARY, DOC-INDEX]
+tags: [tutorial, getting-started]
+---
+
 # Getting Started — SOAR Ransomware Lab
 
 ## Índice
@@ -11,11 +30,30 @@
   - [2.3 Dependencias](#23-dependencias)
 - [3. Contenido principal](#3-contenido-principal)
   - [3.1 Visión general](#31-visión-general)
+    - [3.1.1 Propósito del laboratorio](#311-propósito-del-laboratorio)
+    - [3.1.2 Componentes principales](#312-componentes-principales)
+    - [3.1.3 Casos de uso](#313-casos-de-uso)
+    - [3.1.4 Arquitectura de alto nivel](#314-arquitectura-de-alto-nivel)
   - [3.2 Requisitos previos](#32-requisitos-previos)
+    - [3.2.1 Requisitos de hardware](#321-requisitos-de-hardware)
+    - [3.2.2 Requisitos de software](#322-requisitos-de-software)
+    - [3.2.3 Verificación de instalación](#323-verificación-de-instalación)
   - [3.3 Instalación](#33-instalación)
+    - [3.3.1 Clonar el repositorio](#331-clonar-el-repositorio)
+    - [3.3.2 Configurar variables de entorno](#332-configurar-variables-de-entorno)
+    - [3.3.3 Configurar DNS local y certificados SSL](#333-configurar-dns-local-y-certificados-ssl)
+    - [3.3.4 Desplegar el stack](#334-desplegar-el-stack)
+    - [3.3.5 Verificar despliegue](#335-verificar-despliegue)
   - [3.4 Primer acceso](#34-primer-acceso)
+    - [3.4.1 Puertos de acceso a servicios](#341-puertos-de-acceso-a-servicios)
+    - [3.4.2 Configuración inicial de servicios](#342-configuración-inicial-de-servicios)
   - [3.5 Flujo básico de uso](#35-flujo-básico-de-uso)
+    - [3.5.1 Comandos principales](#351-comandos-principales)
   - [3.6 Guía rápida de usuario](#36-guía-rápida-de-usuario)
+    - [3.6.1 Interfaces del sistema](#361-interfaces-del-sistema)
+    - [3.6.2 Verificación de contenedores Docker](#362-verificación-de-contenedores-docker)
+    - [3.6.3 Notas sobre tests E2E y el entorno](#363-notas-sobre-tests-e2e-y-el-entorno)
+    - [3.6.4 Estado operativo final (FASE 50)](#364-estado-operativo-final-fase-50)
 - [4. Validación](#4-validación)
   - [4.1 Verificación](#41-verificación)
   - [4.2 Criterios de aceptación](#42-criterios-de-aceptación)
@@ -24,9 +62,8 @@
   - [5.1 Limitaciones](#51-limitaciones)
   - [5.2 Riesgos o incidencias](#52-riesgos-o-incidencias)
   - [5.3 Recomendaciones / troubleshooting](#53-recomendaciones--troubleshooting)
+    - [Navegación](#navegación)
 - [6. Referencias](#6-referencias)
-
----
 
 ## 1. Resumen
 
@@ -697,7 +734,7 @@ Verificación del estado de todos los contenedores Docker del proyecto.
 - El test de disk watermark de Elasticsearch salta (`skip`) cuando el porcentaje reportado proviene del disco del host (>90%) en lugar del volumen del contenedor, ya que `_cat/allocation` puede reflejar el filesystem del host en Docker Desktop.
 - El test `test_concurrent_execution_with_new_features` se salta si el entorno no puede ejecutar webhooks concurrentes bajo carga; no indica una falla funcional del workflow.
 - Para ejecutar la suite completa: `make test-all`
-- Última recolección: **2233 items / 328 deselected / 1905 seleccionados** (182 archivos `test_*.py`, ~2233 funciones definidas). Ver `docs/05-testing.md` y `tests/baseline/tests_inventory.json`.
+- Última recolección: **6481 items / 677 deselected / 5804 seleccionados** (415 archivos `test_*.py`). Ver `docs/05-testing.md` y `tests/baseline/tests_inventory.json`.
 
 #### 3.6.4 Estado operativo final (FASE 50)
 

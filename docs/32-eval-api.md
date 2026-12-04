@@ -1,3 +1,22 @@
+---
+id: DOC-32-EVAL-API
+title: "Evaluación multi-marco — API SOAR (FastAPI + hexagonal)"
+description: "Evaluación formal del componente de aplicación propio — la API REST (`src/soar_lab/interfaces/api/`, `apps/api/Dockerfile`, `infra/docker/compose/docker-compose.api.yml`) — siguiendo la metodología de `docs/25`/`27`-`31`: cada hallazgo se…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-03-API-AND-INTEGRATIONS, DOC-19-THREAT-MODEL-STRIDE, DOC-52-EVAL-API-ASVS, DOC-AUTH, DOC-OVERVIEW-ENDPOINTS, DOC-HEXAGONAL, DOC-BACKUP-RESTORE]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — API SOAR (FastAPI + hexagonal)
 
 > Evaluación formal del componente de aplicación propio — la API REST
@@ -8,6 +27,19 @@
 > (`tests/architecture/test_api_app.py`, **9 gates** + suite unitaria).
 > Revisión 2026-11-11: **4 hallazgos** corregidos, residuales
 > documentados. Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia recolectada (en vivo, `soar_api` recreado)](#evidencia-recolectada-en-vivo-soar_api-recreado)
+- [Bugs encontrados — verificados y corregidos](#bugs-encontrados--verificados-y-corregidos)
+- [Puntos positivos (evidencia previa al fix)](#puntos-positivos-evidencia-previa-al-fix)
+- [Puntos negativos residuales (aceptados, justificados)](#puntos-negativos-residuales-aceptados-justificados)
+- [STRIDE](#stride)
+- [OWASP ASVS (muestra)](#owasp-asvs-muestra)
+- [Deuda pendiente](#deuda-pendiente)
+- [Regresión](#regresión)
+- [Nota por ámbito](#nota-por-ámbito)
 
 ## Marco de evaluación
 

@@ -1,3 +1,22 @@
+---
+id: DOC-14-FRAMEWORK-VALIDATION-ISO-MODELS
+title: "Validación de marcos — cuarta ronda (ISOs de proceso, madurez y modelos operativos)"
+description: "Evaluación del laboratorio contra marcos NO cubiertos en `docs/10` (ronda 1) ni `docs/12` (rondas 2-3): estándares de proceso de prueba (ISO/IEC/IEEE 29119, TMMi, IEEE 1012, ISO/IEC 5055), ISOs operativas (27005, 27043, 27039), guías NIST…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-12-FRAMEWORK-VALIDATION-EXTENDED, DOC-10-FRAMEWORK-VALIDATION-EXHAUSTIVE, DOC-07-FRAMEWORK-EVALUATION, DOC-11-FINAL-VALIDATION-REPORT, RB-README]
+tags: [explanation, evaluation]
+---
+
 # Validación de marcos — cuarta ronda (ISOs de proceso, madurez y modelos operativos)
 
 > Evaluación del laboratorio contra marcos NO cubiertos en `docs/10`
@@ -10,10 +29,36 @@
 ## Índice
 
 - [1. Resumen](#1-resumen)
+  - [1.1 Objetivo](#11-objetivo)
+  - [1.2 Contexto](#12-contexto)
 - [2. Alcance](#2-alcance)
+  - [2.1 Qué cubre](#21-qué-cubre)
+  - [2.2 Límites](#22-límites)
+  - [2.3 Dependencias](#23-dependencias)
 - [3. Contenido principal](#3-contenido-principal)
+  - [3.1 ISO/IEC/IEEE 29119 — Software Testing](#31-isoiecieee-29119--software-testing)
+  - [3.2 TMMi — Test Maturity Model Integration](#32-tmmi--test-maturity-model-integration)
+  - [3.3 ISO/IEC 5055 (CISQ) — Medidas automáticas de calidad de código](#33-isoiec-5055-cisq--medidas-automáticas-de-calidad-de-código)
+  - [3.4 IEEE 1012 — Verification & Validation](#34-ieee-1012--verification--validation)
+  - [3.5 ISO/IEC 27005 — Gestión del riesgo](#35-isoiec-27005--gestión-del-riesgo)
+  - [3.6 ISO/IEC 27043 — Investigación de incidentes](#36-isoiec-27043--investigación-de-incidentes)
+  - [3.7 ISO/IEC 27039 + NIST SP 800-94 — Detección de intrusión](#37-isoiec-27039--nist-sp-800-94--detección-de-intrusión)
+  - [3.8 NIST SP 800-137 — Information Security Continuous Monitoring](#38-nist-sp-800-137--information-security-continuous-monitoring)
+  - [3.9 NIST SP 800-150 — Threat Information Sharing](#39-nist-sp-800-150--threat-information-sharing)
+  - [3.10 NIST SP 800-190 — Application Container Security](#310-nist-sp-800-190--application-container-security)
+  - [3.11 NIST SP 800-184 — Recovery (eventos cibernéticos / ransomware)](#311-nist-sp-800-184--recovery-eventos-cibernéticos--ransomware)
+  - [3.12 NIST SP 800-37 — Risk Management Framework (ciclo)](#312-nist-sp-800-37--risk-management-framework-ciclo)
+  - [3.13 Cyber Kill Chain / Unified Kill Chain / Diamond Model](#313-cyber-kill-chain--unified-kill-chain--diamond-model)
+  - [3.14 SOC-CMM / SIM3 / MaGMa — Madurez de operaciones](#314-soc-cmm--sim3--magma--madurez-de-operaciones)
+  - [3.15 OWASP DSOMM — DevSecOps Maturity Model](#315-owasp-dsomm--devsecops-maturity-model)
 - [4. Validación](#4-validación)
+  - [4.1 Verificación](#41-verificación)
+  - [4.2 Criterios de aceptación](#42-criterios-de-aceptación)
+  - [4.3 Evidencias](#43-evidencias)
 - [5. Problemas](#5-problemas)
+  - [5.1 Limitaciones](#51-limitaciones)
+  - [5.2 Riesgos](#52-riesgos)
+  - [5.3 Recomendaciones](#53-recomendaciones)
 - [6. Referencias](#6-referencias)
 
 ## 1. Resumen
@@ -200,15 +245,16 @@ transporte TAXII queda como mejora documentada.
 
 | Riesgo/mitigación | Veredicto | Evidencia |
 | --- | --- | --- |
-| Vulnerabilidades de imagen | 🟡 | digest pinning verificado (`verify_image_digests.py`); sin escáner CVE de imágenes (trivy/grype) — mejora ya registrada en doc/12 A.8.8 |
+| Vulnerabilidades de imagen | ✅ | digest pinning verificado (`verify_image_digests.py`) + Trivy sobre imagen API ejecutado (0 CRITICAL, `reports/trivy-api.json`) y **gate en CI** (`exit-code: 1`, sin `continue-on-error`) + SBOM (`reports/sbom-api.json`) |
 | Config insegura | ✅ | hardened overlay: non-root uid1000, `cap_drop ALL`, `no-new-privileges`, read-only, seccomp (orborus) — verificado live VAL-016/017 |
 | Secretos | ✅ | `.env.container` :ro montado, `.env.full` nunca montado (SOAR-018), generación fuerte (32+ B) |
 | Contenedor→host | ✅ | socket proxy para DinD (Cortex runners), sin docker.sock crudo en hardened |
 | Segmentación | ✅ | 3 redes (soar_net/ti_net/logging_net), nginx única puerta TLS |
 | Runtime | ✅ | CIS Docker Benchmark validado con `docker inspect` (doc/10 §3.9); Redis NOAUTH |
 
-**Veredicto: 5/6 ✅** — el perfil hardened es una implementación real
-de 800-190, verificada con inspect, no solo YAML declarativo.
+**Veredicto: 6/6 ✅** — el perfil hardened es una implementación real
+de 800-190, verificada con inspect y con escaneo CVE de imágenes
+gateado en CI, no solo YAML declarativo.
 
 ### 3.11 NIST SP 800-184 — Recovery (eventos cibernéticos / ransomware)
 

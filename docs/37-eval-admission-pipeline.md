@@ -1,3 +1,22 @@
+---
+id: DOC-37-EVAL-ADMISSION-PIPELINE
+title: "Evaluación multi-marco — Pipeline de admisión/mensajería"
+description: "Evaluación formal del pipeline de admisión de alertas: `src/soar_lab/infrastructure/messaging/` — `admission_worker.py`, `redis_streams_queue.py`, `redis_admission_store.py`, `worker_lease.py`, `shuffle_forward.py`, `send_alert.py` — más…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-57-EVAL-ADMISSION-PIPELINE-NIST-CNCF, DOC-EXECUTION-GATES, DOC-20-PERF-BASELINE]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Pipeline de admisión/mensajería
 
 > Evaluación formal del pipeline de admisión de alertas:
@@ -9,6 +28,17 @@
 > (`tests/architecture/test_messaging_pipeline.py`, **19 gates**).
 > Revisión 2026-11-11: **2 hallazgos de concurrencia** corregidos.
 > Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia de runtime (post-fix)](#evidencia-de-runtime-post-fix)
+- [Hallazgos corregidos](#hallazgos-corregidos)
+- [Puntos positivos (verificados)](#puntos-positivos-verificados)
+- [Puntos negativos residuales (aceptados, justificados)](#puntos-negativos-residuales-aceptados-justificados)
+- [STRIDE del pipeline](#stride-del-pipeline)
+- [Regresión](#regresión)
+- [Nota por ámbito](#nota-por-ámbito)
 
 ## Marco de evaluación
 

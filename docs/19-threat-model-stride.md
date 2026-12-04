@@ -1,8 +1,42 @@
+---
+id: DOC-19-THREAT-MODEL-STRIDE
+title: "19. Threat Model (STRIDE) — SOAR Lab API"
+description: "Análisis STRIDE sobre la superficie **real** del API. Cada amenaza cita el control que la mitiga (verificado en código/tests) o el residual aceptado/documentado."
+type: explanation
+subtype: threat-model
+audience: [maintainer, reviewer]
+owner: security-team
+status: active
+criticality: high
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-05-31
+review_cycle_days: 180
+related: [DOC-INDEX, ADR-0002, LOG-001, ADR-0007, ADR-0005, DOC-63-EVAL-OPERATIONAL-TOOLING-SRE-DEVOPS, DOC-03-API-AND-INTEGRATIONS, DOC-32-EVAL-API]
+tags: [explanation, threat-model]
+---
+
 # 19. Threat Model (STRIDE) — SOAR Lab API
 
 > Análisis STRIDE sobre la superficie **real** del API. Cada amenaza cita
 > el control que la mitiga (verificado en código/tests) o el residual
 > aceptado/documentado.
+
+## Índice
+
+- [1. Resumen](#1-resumen)
+- [2. Alcance](#2-alcance)
+- [3. STRIDE por elemento](#3-stride-por-elemento)
+  - [3.1 Autenticación y endpoints](#31-autenticación-y-endpoints)
+  - [3.2 Rate limiting / abuso](#32-rate-limiting--abuso)
+  - [3.3 Ingesta / idempotencia](#33-ingesta--idempotencia)
+  - [3.4 Storage / filesystem](#34-storage--filesystem)
+  - [3.5 WebSocket `/ws/logs`](#35-websocket-wslogs)
+  - [3.6 Config / secretos](#36-config--secretos)
+- [4. Riesgos residuales aceptados](#4-riesgos-residuales-aceptados)
+- [5. Matriz probabilidad × impacto](#5-matriz-probabilidad--impacto)
+- [6. Validación](#6-validación)
 
 ## 1. Resumen
 

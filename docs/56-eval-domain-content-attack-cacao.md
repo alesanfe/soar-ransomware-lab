@@ -1,6 +1,33 @@
+---
+id: DOC-56-EVAL-DOMAIN-CONTENT-ATTACK-CACAO
+title: "Evaluación Contenido de Dominio — MITRE ATT&CK / D3FEND / Sigma / STIX 2.1 / CACAO"
+description: "**Fecha**: 2026-11-12 · **Resultado**: **1 defecto de calidad corregido** + 5 gates nuevos (2 descubrieron invariantes de diseño al fallar). Score ~9,4/10."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-36-EVAL-DOMAIN-CONTENT, DOC-18-EVAL-TC-ISO, DOC-47-EVAL-MISP-ISO-CTI, DOC-48-EVAL-TAXII-ISO-CTI, DOC-50-EVAL-VICTIM-MITRE-CALDERA, DOC-61-EVAL-SIMULATOR-ATTACK-ART, DOC-68-EVAL-CI-IDS-SIGMA-ZERO-RESIDUAL]
+tags: [explanation, evaluation]
+---
+
 # Evaluación Contenido de Dominio — MITRE ATT&CK / D3FEND / Sigma / STIX 2.1 / CACAO
 
 > **Fecha**: 2026-11-12 · **Resultado**: **1 defecto de calidad corregido** + 5 gates nuevos (2 descubrieron invariantes de diseño al fallar). Score ~9,4/10.
+
+## Índice
+
+- [Defecto corregido](#defecto-corregido)
+- [Matriz por dimensión](#matriz-por-dimensión)
+- [Invariantes descubiertos por los nuevos gates (documentados en código)](#invariantes-descubiertos-por-los-nuevos-gates-documentados-en-código)
+- [Residuales (justificados)](#residuales-justificados)
+- [Regresión](#regresión)
 
 ## Defecto corregido
 

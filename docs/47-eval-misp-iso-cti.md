@@ -1,8 +1,42 @@
+---
+id: DOC-47-EVAL-MISP-ISO-CTI
+title: "47 — Evaluación: MISP (ISO 27001 A.5/A.8, NIST CTI, STIX/TAXII)"
+description: "**Área**: stack MISP (`misp`, `misp-db`, `misp-modules`), integración workflow (enriquecimiento + publicación de IoCs), corpus de threat intelligence. **Marcos**: ISO 27001:2022 **A.5.7** (información de amenazas — el control exacto de…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-48-EVAL-TAXII-ISO-CTI, ADR-0011, DOC-27-EVAL-MISP-STACK, DOC-28-EVAL-TAXII-STACK, DOC-36-EVAL-DOMAIN-CONTENT, DOC-46-EVAL-CORE-STACK-ISO-CIS-NIST, DOC-49-EVAL-SSO-80063-OIDC]
+tags: [explanation, evaluation]
+---
+
 # 47 — Evaluación: MISP (ISO 27001 A.5/A.8, NIST CTI, STIX/TAXII)
 
 > **Área**: stack MISP (`misp`, `misp-db`, `misp-modules`), integración workflow (enriquecimiento + publicación de IoCs), corpus de threat intelligence.
 > **Marcos**: ISO 27001:2022 **A.5.7** (información de amenazas — el control exacto de esta área), A.5.17 (autenticación), A.8.24 (criptografía), A.8.20-21 (seguridad de red); **NIST SP 800-150** (Guide to Cyber Threat Information Sharing); **STIX 2.x / TAXII 2.x** como estándares de intercambio.
 > **Resultado**: **~9,4/10**. 11 gates nuevos, 0 defectos activos nuevos — residuales documentados y justificados.
+
+## Índice
+
+- [1. Matriz de cumplimiento por dimensión](#1-matriz-de-cumplimiento-por-dimensión)
+  - [Integridad de feeds — ISO A.5.7 / NIST CTI §3](#integridad-de-feeds--iso-a57--nist-cti-3)
+  - [Autenticación — ISO A.5.17 / A.9.4](#autenticación--iso-a517--a94)
+  - [PKI — ISO A.8.24 / CIS 3.10](#pki--iso-a824--cis-310)
+  - [Compartición de IoCs — NIST SP 800-150 (producer/consumer)](#compartición-de-iocs--nist-sp-800-150-producerconsumer)
+  - [Calidad de datos — ISO A.8.10 / NIST CTI §4 (calidad del indicador)](#calidad-de-datos--iso-a810--nist-cti-4-calidad-del-indicador)
+  - [Control de acceso — ISO A.8.20 (segmentación)](#control-de-acceso--iso-a820-segmentación)
+  - [Actualización de taxonomías — ISO A.5.7 / NIST CTI](#actualización-de-taxonomías--iso-a57--nist-cti)
+- [2. Residuales documentados](#2-residuales-documentados)
+  - [Fixes aplicados en esta ronda (residuales cerrados)](#fixes-aplicados-en-esta-ronda-residuales-cerrados)
+  - [Residuales que permanecen (restricciones externas, no deuda)](#residuales-que-permanecen-restricciones-externas-no-deuda)
+- [3. Regresión](#3-regresión)
 
 ## 1. Matriz de cumplimiento por dimensión
 

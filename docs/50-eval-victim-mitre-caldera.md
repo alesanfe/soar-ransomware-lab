@@ -1,6 +1,31 @@
+---
+id: DOC-50-EVAL-VICTIM-MITRE-CALDERA
+title: "Evaluación Victim Simulator — MITRE ATT&CK / CALDERA / Atomic Red Team"
+description: "**Fecha**: 2026-11-12 · **Suite**: `tests/architecture/test_victim_stack.py` (17 gates) · **Resultado**: defecto crítico de realismo corregido + kill-chain ampliada."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-61-EVAL-SIMULATOR-ATTACK-ART, DOC-18-EVAL-TC-ISO, DOC-30-EVAL-VICTIM-STACK, DOC-56-EVAL-DOMAIN-CONTENT-ATTACK-CACAO, DOC-TROUBLESHOOTING, DOC-36-EVAL-DOMAIN-CONTENT, DOC-39-EVAL-NETWORK-PERIMETER]
+tags: [explanation, evaluation]
+---
+
 # Evaluación Victim Simulator — MITRE ATT&CK / CALDERA / Atomic Red Team
 
 > **Fecha**: 2026-11-12 · **Suite**: `tests/architecture/test_victim_stack.py` (17 gates) · **Resultado**: defecto crítico de realismo corregido + kill-chain ampliada.
+
+## Índice
+
+- [1. Defectos encontrados y corregidos](#1-defectos-encontrados-y-corregidos)
+- [2. Matriz por dimensión](#2-matriz-por-dimensión)
+- [3. Residuales (diseño honesto)](#3-residuales-diseño-honesto)
 
 ## 1. Defectos encontrados y corregidos
 

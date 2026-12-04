@@ -1,3 +1,22 @@
+---
+id: DOC-31-EVAL-SUPPLY-CHAIN
+title: "Evaluación multi-marco — Cadena de suministro / CI-CD"
+description: "Evaluación formal de la cadena de suministro del proyecto (`.github/workflows/*`, `.github/dependabot.yml`, `requirements.lock`, Dockerfiles, pipeline de release) siguiendo la metodología de `docs/25`/`27`-`30`: cada hallazgo se verifica…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-51-EVAL-SUPPLY-CHAIN-SLSA-SSDF, IMG-INV-001, EVD-SECURITY-2026-11-17-SUPPLY-CHAIN]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Cadena de suministro / CI-CD
 
 > Evaluación formal de la cadena de suministro del proyecto
@@ -7,6 +26,20 @@
 > pineado con gates (`tests/architecture/test_supply_chain.py`,
 > **13 gates**). Revisión 2026-11-11: **6 hallazgos** corregidos,
 > residuales documentados. Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia recolectada](#evidencia-recolectada)
+- [Bugs encontrados — verificados y corregidos](#bugs-encontrados--verificados-y-corregidos)
+- [Puntos positivos (evidencia previa al fix)](#puntos-positivos-evidencia-previa-al-fix)
+- [Puntos negativos residuales (aceptados, justificados)](#puntos-negativos-residuales-aceptados-justificados)
+- [SLSA (build track)](#slsa-build-track)
+- [NIST SSDF](#nist-ssdf)
+- [OWASP SCVS](#owasp-scvs)
+- [Deuda pendiente](#deuda-pendiente)
+- [Regresión](#regresión)
+- [Nota por ámbito](#nota-por-ámbito)
 
 ## Marco de evaluación
 

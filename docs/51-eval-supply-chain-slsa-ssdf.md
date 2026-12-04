@@ -1,6 +1,32 @@
+---
+id: DOC-51-EVAL-SUPPLY-CHAIN-SLSA-SSDF
+title: "Evaluación Supply Chain / CI-CD — SLSA, NIST SSDF, ISO 27034, NIST SP 800-218"
+description: "**Fecha**: 2026-11-12 · **Suite**: `tests/architecture/test_supply_chain.py` (15 gates) · **Resultado**: gap de pinning cerrado; pipeline ya era fuerte."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, IMG-INV-001, DOC-52-EVAL-API-ASVS, DOC-60-EVAL-TEST-SUITE-ISO29119-SAMM, DOC-31-EVAL-SUPPLY-CHAIN, EVD-SECURITY-2026-11-17-SUPPLY-CHAIN, DOC-49-EVAL-SSO-80063-OIDC, DOC-54-EVAL-FRONTEND-CIS-ASVS-800190]
+tags: [explanation, evaluation]
+---
+
 # Evaluación Supply Chain / CI-CD — SLSA, NIST SSDF, ISO 27034, NIST SP 800-218
 
 > **Fecha**: 2026-11-12 · **Suite**: `tests/architecture/test_supply_chain.py` (15 gates) · **Resultado**: gap de pinning cerrado; pipeline ya era fuerte.
+
+## Índice
+
+- [1. Defecto corregido](#1-defecto-corregido)
+- [2. Matriz por dimensión](#2-matriz-por-dimensión)
+- [3. Verificación](#3-verificación)
+- [4. Residuales](#4-residuales)
 
 ## 1. Defecto corregido
 

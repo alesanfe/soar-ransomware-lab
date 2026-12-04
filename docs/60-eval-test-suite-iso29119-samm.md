@@ -1,6 +1,34 @@
+---
+id: DOC-60-EVAL-TEST-SUITE-ISO29119-SAMM
+title: "Evaluación Suite de Tests — ISO 29119 · OWASP SAMM · NIST SSDF"
+description: "**Fecha**: 2026-11-12 · Re-evaluación bajo estándares de proceso de testing (complementa `docs/41`, ISO 25010/Google maturity). **Resultado**: 2 gaps corregidos. Score ~9.6/10."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-18-EVAL-TC-ISO, DOC-51-EVAL-SUPPLY-CHAIN-SLSA-SSDF, DOC-52-EVAL-API-ASVS, DOC-54-EVAL-FRONTEND-CIS-ASVS-800190, DOC-58-EVAL-PKI-SECRETS-80057-OWASP, SEC-ASVS-L2-MAPPING]
+tags: [explanation, evaluation]
+---
+
 # Evaluación Suite de Tests — ISO 29119 · OWASP SAMM · NIST SSDF
 
 > **Fecha**: 2026-11-12 · Re-evaluación bajo estándares de proceso de testing (complementa `docs/41`, ISO 25010/Google maturity). **Resultado**: 2 gaps corregidos. Score ~9.6/10.
+
+## Índice
+
+- [Defectos corregidos](#defectos-corregidos)
+- [Matriz por dimensión](#matriz-por-dimensión)
+- [Pirámide (conteo de ficheros)](#pirámide-conteo-de-ficheros)
+- [Positivos](#positivos)
+- [Residuales (justificados)](#residuales-justificados)
+- [Regresión](#regresión)
 
 ## Defectos corregidos
 

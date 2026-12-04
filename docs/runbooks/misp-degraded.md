@@ -1,7 +1,31 @@
+---
+id: RB-MISP-DEGRADED
+title: "Runbook: MISP devuelve 500 / workers en FATAL"
+description: "→ `entered FATAL state, too many start retries`."
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-ANALYST-APPROVAL, RB-DLQ-BACKLOG, RB-DLQ-DISASTER-RECOVERY, RB-ELASTICSEARCH-ISSUES, RB-REDIS-DOWN, RB-RESTORE, RB-SERVICE-TOKEN-ROTATION]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook: MISP devuelve 500 / workers en FATAL
 
-**Caso real observado (2026-11-06)**: `POST /events` → 500, `health: False`
-con `prio_03`, `prio_04` y `scheduler_00` en estado FATAL de supervisord.
+## Índice
+
+- [Síntomas](#síntomas)
+- [Diagnóstico](#diagnóstico)
+- [Acción](#acción)
+- [Verificación](#verificación)
+- [Prevención](#prevención)
 
 ## Síntomas
 

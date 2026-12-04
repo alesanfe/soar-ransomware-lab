@@ -1,15 +1,30 @@
+---
+id: ADR-0010
+title: "ADR-0010: TheHive 3.5.2 legacy — riesgo aceptado y acotado"
+description: "TheHive 3.5.2 (2019/2020) es la última release de la línea 3.x, fuera de"
+type: explanation
+subtype: adr
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: high
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-05-31
+review_cycle_days: 180
+related: [ADR-0000, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007]
+tags: [explanation, adr]
+---
+
 # ADR-0010: TheHive 3.5.2 legacy — riesgo aceptado y acotado
 
-**Estado**: **Superseded** (2026-11-08, TH-001) · La migración se
-ejecutó: `strangebee/thehive:5.7.8-1` con almacenamiento embebido
-(JanusGraph/BerkeleyJE + Lucene — sin Cassandra ni Elasticsearch),
-cliente reescrito a `/api/v1` + Query API y bootstrap idempotente
-(org `soar` + `analyst@soar.local`). Ver §3.32 de
-`docs/17-technical-backlog-9of10.md`. Este documento permanece como
-registro histórico de la decisión previa.
+## Índice
 
-**Estado original**: Aceptado · **Evidencia**: stack verificado E2E (TC-01, 336 s)
-con `soar_thehive` 3.5.2; CVEs de la línea 3.x documentadas abajo.
+- [Contexto](#contexto)
+- [Decisión](#decisión)
+- [Consecuencias](#consecuencias)
+- [Alternativas descartadas](#alternativas-descartadas)
 
 ## Contexto
 

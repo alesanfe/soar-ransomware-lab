@@ -1,8 +1,35 @@
+---
+id: ADR-0014
+title: "ADR-0014 — Endurecimiento del stack de observabilidad (S3 IAM, renderer, excepciones de capacidades)"
+description: "El backlog OBS de 203 ítems exigía cerrar las deudas detectadas en la"
+type: explanation
+subtype: adr
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: high
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-05-31
+review_cycle_days: 180
+related: [ADR-0000, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007]
+tags: [explanation, adr]
+---
+
 # ADR-0014 — Endurecimiento del stack de observabilidad (S3 IAM, renderer, excepciones de capacidades)
 
-- **Estado**: Aceptado
-- **Fecha**: 2026-11-10
-- **Decisores**: owner del repo
+## Índice
+
+- [Contexto](#contexto)
+- [Decisión](#decisión)
+  - [1. IAM S3 por componente con identidades estáticas + `policyNames`](#1-iam-s3-por-componente-con-identidades-estáticas--policynames)
+  - [2. `s3-init` fail-closed con sonda real](#2-s3-init-fail-closed-con-sonda-real)
+  - [3. Pipeline OTel con protección de memoria](#3-pipeline-otel-con-protección-de-memoria)
+  - [4. `IGNORE_HTTPS_ERRORS=true` del renderer — aceptado](#4-ignore_https_errorstrue-del-renderer--aceptado)
+  - [5. Excepciones de capacidades documentadas](#5-excepciones-de-capacidades-documentadas)
+  - [6. ISCM por watchdog + canal silencioso](#6-iscm-por-watchdog--canal-silencioso)
+- [Consecuencias](#consecuencias)
 
 ## Contexto
 

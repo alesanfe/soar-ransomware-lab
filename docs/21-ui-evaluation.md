@@ -1,3 +1,22 @@
+---
+id: DOC-21-UI-EVALUATION
+title: "21 — Evaluación de interfaces de usuario (evidencia visual)"
+description: "Evaluación de todas las superficies UI del stack mediante capturas reales en Chromium headless (`tests/e2e/TC-28/test_ui_screenshots.py`, `reports/e2e/ui-screenshots/`). Cada interfaz se puntúa /10 contra ISO/IEC 25010 (usabilidad), ISO…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, ADR-0012, DOC-70-SMART-OBJECTIVES-EVIDENCE-MATRIX, CTR-HARD-001, DOC-EPICS-2]
+tags: [explanation, evaluation]
+---
+
 # 21 — Evaluación de interfaces de usuario (evidencia visual)
 
 > Evaluación de todas las superficies UI del stack mediante capturas reales
@@ -8,11 +27,21 @@
 > superficie) y consistencia operativa SOAR. La nota refleja lo
 > **verificado en captura**, no la capacidad teórica.
 
-**Última actualización**: segunda iteración — todos los hallazgos de la
-primera evaluación (F1–F8) corregidos y re-verificados con capturas
-autenticadas. **29 páginas capturadas, 0 errores de navegación** (test
-`test_all_pages_captured` PASSED; logins reales en nginx, Grafana,
-Shuffle, TheHive, Cortex y MISP).
+## Índice
+
+- [1. Cobertura del inventario](#1-cobertura-del-inventario)
+- [2. Evaluación por interfaz](#2-evaluación-por-interfaz)
+  - [2.1 Web-Management (consola propia) — **9.5/10**](#21-web-management-consola-propia--9510)
+  - [2.2 API portal (`api:8000`) — **9.5/10**](#22-api-portal-api8000--9510)
+  - [2.3 Grafana (`:8084`) — **9.5/10**](#23-grafana-8084--9510)
+  - [2.4 TheHive (`:8100`) — **10/10**](#24-thehive-8100--1010)
+  - [2.5 Cortex (`:8101`) — **9.5/10**](#25-cortex-8101--9510)
+  - [2.6 Shuffle frontend (`:8081`) — **9.5/10**](#26-shuffle-frontend-8081--9510)
+  - [2.7 MISP (`:8083`) — **9.5/10**](#27-misp-8083--9510)
+  - [2.8 Docs-site (`:8086`) — **9.5/10**](#28-docs-site-8086--9510)
+  - [2.9 OpenSearch Dashboards (`:8202`) — **9.5/10**](#29-opensearch-dashboards-8202--9510)
+- [3. Hallazgos transversales — todos resueltos](#3-hallazgos-transversales--todos-resueltos)
+- [4. Nota agregada](#4-nota-agregada)
 
 ## 1. Cobertura del inventario
 

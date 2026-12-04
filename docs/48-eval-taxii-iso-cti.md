@@ -1,8 +1,41 @@
+---
+id: DOC-48-EVAL-TAXII-ISO-CTI
+title: "48 — Evaluación: TAXII (ISO 27001 A.5/A.8, NIST CTI, STIX/TAXII)"
+description: "**Área**: dos superficies TAXII — `soar_taxii` (medallion TAXII 2.1 en ti_net) y TAXII-lite (FastAPI sobre el export STIX 2.1, `/api/v1/taxii2/`, alcance ADR-0011). **Marcos**: ISO 27001:2022 **A.5.7** (información de amenazas), A.5.17…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, ADR-0011, DOC-47-EVAL-MISP-ISO-CTI, DOC-28-EVAL-TAXII-STACK, DOC-36-EVAL-DOMAIN-CONTENT, DOC-46-EVAL-CORE-STACK-ISO-CIS-NIST, DOC-49-EVAL-SSO-80063-OIDC, DOC-53-EVAL-OBSERVABILITY-OTEL-SRE]
+tags: [explanation, evaluation]
+---
+
 # 48 — Evaluación: TAXII (ISO 27001 A.5/A.8, NIST CTI, STIX/TAXII)
 
 > **Área**: dos superficies TAXII — `soar_taxii` (medallion TAXII 2.1 en ti_net) y TAXII-lite (FastAPI sobre el export STIX 2.1, `/api/v1/taxii2/`, alcance ADR-0011).
 > **Marcos**: ISO 27001:2022 **A.5.7** (información de amenazas), A.5.17 (autenticación), A.8.20-24 (red/criptografía); **NIST SP 800-150**; **STIX 2.1 / TAXII 2.1** como estándares de intercambio.
 > **Resultado**: **~9,4/10**. 14 gates nuevos, 0 defectos activos nuevos — residuales documentados y justificados.
+
+## Índice
+
+- [1. Matriz de cumplimiento por dimensión](#1-matriz-de-cumplimiento-por-dimensión)
+  - [Integridad de feeds — ISO A.5.7 / NIST CTI §3](#integridad-de-feeds--iso-a57--nist-cti-3)
+  - [Autenticación — ISO A.5.17](#autenticación--iso-a517)
+  - [PKI — ISO A.8.24](#pki--iso-a824)
+  - [Compartición de IoCs — NIST SP 800-150](#compartición-de-iocs--nist-sp-800-150)
+  - [Calidad de datos — STIX 2.1 / NIST CTI §4](#calidad-de-datos--stix-21--nist-cti-4)
+  - [Control de acceso — ISO A.8.20](#control-de-acceso--iso-a820)
+  - [Actualización de taxonomías — ISO A.5.7](#actualización-de-taxonomías--iso-a57)
+- [2. Fixes aplicados en esta ronda (residuales cerrados)](#2-fixes-aplicados-en-esta-ronda-residuales-cerrados)
+  - [Residuales que permanecen (decisiones de spec/diseño, no deuda)](#residuales-que-permanecen-decisiones-de-specdiseño-no-deuda)
+- [3. Regresión](#3-regresión)
 
 ## 1. Matriz de cumplimiento por dimensión
 

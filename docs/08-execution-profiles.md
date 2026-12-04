@@ -1,21 +1,50 @@
+---
+id: DOC-08-EXECUTION-PROFILES
+title: "Perfiles de ejecución — SOAR Ransomware Lab"
+description: "Definir las diferencias operativas entre los perfiles **laboratorio**,"
+type: reference
+subtype: execution-profiles
+audience: [maintainer]
+owner: soar-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-EPICS-1, DOC-EXECUTION-GATES, DOC-EXECUTION-EVIDENCE]
+tags: [reference, execution-profiles]
+---
+
 # Perfiles de ejecución — SOAR Ransomware Lab
 
 ## Índice
 
 - [1. Resumen](#1-resumen)
+  - [1.1 Objetivo](#11-objetivo)
+  - [1.2 Contexto](#12-contexto)
 - [2. Alcance](#2-alcance)
+  - [2.1 Qué cubre](#21-qué-cubre)
+  - [2.2 Límites](#22-límites)
+  - [2.3 Dependencias](#23-dependencias)
 - [3. Contenido principal](#3-contenido-principal)
-  - [3.1 Perfil laboratorio](#31-perfil-laboratorio-defecto)
+  - [3.1 Perfil laboratorio (defecto)](#31-perfil-laboratorio-defecto)
   - [3.2 Perfil desarrollo](#32-perfil-desarrollo)
   - [3.3 Perfil CI](#33-perfil-ci)
   - [3.4 Perfil hardened](#34-perfil-hardened)
   - [3.5 Requisitos de recursos](#35-requisitos-de-recursos)
   - [3.6 Comandos por perfil](#36-comandos-por-perfil)
+  - [3.7 Gestión de secretos y rotación](#37-gestión-de-secretos-y-rotación)
 - [4. Validación](#4-validación)
+  - [4.1 Verificación](#41-verificación)
+  - [4.2 Criterios de aceptación](#42-criterios-de-aceptación)
 - [5. Problemas](#5-problemas)
+  - [5.1 Limitaciones](#51-limitaciones)
+  - [5.2 Riesgos o incidencias](#52-riesgos-o-incidencias)
+  - [5.3 Recomendaciones](#53-recomendaciones)
 - [6. Referencias](#6-referencias)
-
----
+- [7. Manifiesto de perfiles Docker (DK-P0-003)](#7-manifiesto-de-perfiles-docker-dk-p0-003)
 
 ## 1. Resumen
 

@@ -1,0 +1,46 @@
+{
+ "latency_p95_s": [],
+ "traffic_processed_5m": [
+  [
+   "",
+   "0"
+  ]
+ ],
+ "forward_errors_5m": [],
+ "queue_depth": [
+  [
+   "soar-api",
+   "0"
+  ]
+ ],
+ "queue_dlq": [
+  [
+   "soar-api",
+   "0"
+  ]
+ ],
+ "consumer_lag": [
+  [
+   "soar-api",
+   "0"
+  ]
+ ],
+ "inflight": [
+  [
+   "soar-api",
+   "0"
+  ]
+ ],
+ "uptime_s": [
+  [
+   "soar-api",
+   "38.913"
+  ]
+ ],
+ "stuck_workflows": [
+  [
+   "soar-api",
+   "0"
+  ]
+ ]
+}

@@ -1,8 +1,36 @@
+---
+id: DOC-44-EVAL-OPERATIONAL-TOOLING
+title: "44 — Evaluación: tooling operacional"
+description: "**Área**: `Makefile.win`/`Makefile.linux` (350 targets), `scripts/` (manifiesto, doctor, preflight), discoverability operativa. **Marcos**: ISO 25010 (operabilidad, mantenibilidad), SRE (toil reduction, runbook automation), GNU Make best…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-63-EVAL-OPERATIONAL-TOOLING-SRE-DEVOPS, DOC-CONFIGURATION-OPS]
+tags: [explanation, evaluation]
+---
+
 # 44 — Evaluación: tooling operacional
 
 > **Área**: `Makefile.win`/`Makefile.linux` (350 targets), `scripts/` (manifiesto, doctor, preflight), discoverability operativa.
 > **Marcos**: ISO 25010 (operabilidad, mantenibilidad), SRE (toil reduction, runbook automation), GNU Make best practices.
 > **Resultado**: ~9,5/10 (antes ~9,0/10). 1 defecto latente corregido, 8 gates nuevos, 0 drift cross-OS verificado.
+
+## Índice
+
+- [1. Resumen](#1-resumen)
+- [2. Hallazgos corregidos](#2-hallazgos-corregidos)
+- [3. Verificación](#3-verificación)
+- [4. Positivos confirmados](#4-positivos-confirmados)
+- [5. Residuales aceptados](#5-residuales-aceptados)
+- [6. Gates](#6-gates)
 
 ## 1. Resumen
 

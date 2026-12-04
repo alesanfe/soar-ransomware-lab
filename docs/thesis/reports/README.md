@@ -1,8 +1,8 @@
 # Reportes experimentales — Índice
 
 Esta carpeta contiene los reportes generados automáticamente por el laboratorio SOAR
-tras la ejecución experimental (n=50 alertas). Estos reportes respaldan los datos
-presentados en la tesis.
+tras la ejecución experimental (campaña e2e-20261201-151942-dde3f3d2, 2026-12-01).
+Estos reportes respaldan los datos presentados en la tesis.
 
 ## Reporte principal
 
@@ -26,7 +26,7 @@ presentados en la tesis.
 
 ## Figures
 
-Los gráficos (PNG) están en `docs/thesis/figures/` (34 archivos). Incluyen:
+Los gráficos (PNG) están en `docs/thesis/figures/` (33 archivos). Incluyen:
 
 - MTTR: percentiles, evolución, por fase, por severidad, comparación manual vs SOAR
 - Workflows: duraciones, notificaciones, tasa de éxito
@@ -38,35 +38,35 @@ Los gráficos (PNG) están en `docs/thesis/figures/` (34 archivos). Incluyen:
 - Cumplimiento de objetivos TFM
 - Grafana: paneles exportados (MTTR, throughput, éxito por tipo/severidad)
 
-## Datos clave (n=50)
+## Datos clave (campaña 2026-12-01)
 
 | Métrica | Valor |
 | --------- | ------- |
-| Workflows completados | 50/50 (100%) |
-| MTTR medio | 277.15s |
-| MTTR P50 | 193.19s |
-| MTTR P90 | 621.83s |
-| MTTR P95 | 644.46s |
-| Reducción MTTR vs manual | 92.3% (3600s → 277.15s) |
-| Tasa de contención | 92.0% (46/50, score >= 80) |
-| Tasa de falsos negativos | 8.0% (4/50, score < 80) |
-| Score promedio | 96.2/100 (min=55, max=100) |
-| Jobs Cortex | 255/257 (99.2% éxito) |
-| Casos TheHive | 50/50 (100%) |
-| Servicios healthy | 10/10 |
-| Técnicas MITRE detectadas | 32 |
+| Tests E2E | 48/48 TCs PASSED (440 tests, 100%) |
+| Alertas procesadas | 368 |
+| Ejecuciones de workflow | 432 (100% FINISHED) |
+| Casos TheHive | 376 |
+| MTTR medio | 29.71s |
+| MTTR P50 | 14.21s |
+| MTTR P90 | 72.57s |
+| MTTR P95 | 134.57s |
+| MTTD mediana | 7.0s |
+| Reducción MTTR vs manual | 99.2% |
+| Tasa de contención | 84.7% |
 | Tasa de automatización | 100% |
+| Técnicas MITRE detectadas | 19 (táctica dominante: TA0040, T1486) |
+| Servicios healthy | 9/10 |
 
 ## Objetivos TFM
 
 | Objetivo | Umbral | Valor | Cumple |
 | ---------- | -------- | ------- | -------- |
-| MTTR P50 | ≤ 120s | 193.19s | ❌ |
-| MTTR P90 | ≤ 180s | 621.83s | ❌ |
+| MTTR P50 | ≤ 120s | 14.21s | ✅ |
+| MTTR P90 | ≤ 180s | 72.57s | ✅ |
 | Tasa de éxito | ≥ 95% | 100% | ✅ |
-| Dataset | ≥ 50 | 50 | ✅ |
-| Reducción MTTR | ≥ 50% | 92.3% | ✅ |
+| Dataset | ≥ 50 | 359 | ✅ |
+| Reducción MTTR | ≥ 50% | 99.2% | ✅ |
 | Disponibilidad | ≥ 99.5% | 99.7% | ✅ |
 | Throughput | ≥ 100/h | 125/h | ✅ |
 
-**Cumplimiento: 5/7 objetivos**
+**Cumplimiento: 7/7 objetivos**

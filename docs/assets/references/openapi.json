@@ -183,6 +183,30 @@
               }
             ],
             "title": "Title"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace Id"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "title": "AlertIngestSchema",
@@ -227,6 +251,25 @@
           }
         },
         "title": "AlertmanagerWebhook",
+        "type": "object"
+      },
+      "BackupCreateRequest": {
+        "description": "Backup creation request.\n\nThe filename is optional \u2014 the service auto-generates\n``soar_backup_<timestamp>.tar.gz`` when omitted (WEB-BACKUP-001: the\nUI's create button posted an empty body and got a 422).",
+        "properties": {
+          "backup_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional backup filename override",
+            "title": "Backup Name"
+          }
+        },
+        "title": "BackupCreateRequest",
         "type": "object"
       },
       "BackupInfo": {
@@ -284,6 +327,64 @@
           "backup_name"
         ],
         "title": "BackupRequest",
+        "type": "object"
+      },
+      "CacheLockRequest": {
+        "description": "Request model for the distributed-lock endpoint (D28).",
+        "properties": {
+          "key": {
+            "description": "Lock key (must start with soar:lock:)",
+            "maxLength": 256,
+            "title": "Key",
+            "type": "string"
+          },
+          "token": {
+            "description": "Owner nonce for compare-and-delete release",
+            "maxLength": 256,
+            "title": "Token",
+            "type": "string"
+          },
+          "ttl_seconds": {
+            "default": 30,
+            "description": "Lock TTL \u2014 bounds a dead owner's hold",
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Ttl Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "token"
+        ],
+        "title": "CacheLockRequest",
+        "type": "object"
+      },
+      "CacheLockResponse": {
+        "description": "Response model for lock acquire/release.",
+        "properties": {
+          "acquired": {
+            "description": "Whether the lock is held by the caller after the call",
+            "title": "Acquired",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Lock key",
+            "title": "Key",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "description": "Status message",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "acquired",
+          "key"
+        ],
+        "title": "CacheLockResponse",
         "type": "object"
       },
       "ContainmentRequest": {
@@ -452,6 +553,50 @@
         "title": "CreateBackupResponse",
         "type": "object"
       },
+      "DlqForwardRequest": {
+        "properties": {
+          "dlq_entry_id": {
+            "maxLength": 64,
+            "title": "Dlq Entry Id",
+            "type": "string"
+          },
+          "target_stream": {
+            "pattern": "^soar:[a-z0-9:_-]{1,80}$",
+            "title": "Target Stream",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dlq_entry_id",
+          "target_stream"
+        ],
+        "title": "DlqForwardRequest",
+        "type": "object"
+      },
+      "DlqImportRequest": {
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "title": "Entries",
+            "type": "array"
+          },
+          "reason": {
+            "default": "imported",
+            "maxLength": 200,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "DlqImportRequest",
+        "type": "object"
+      },
       "DlqPurgeResult": {
         "description": "Result of a dead-letter queue purge operation.",
         "properties": {
@@ -464,6 +609,28 @@
           "purged"
         ],
         "title": "DlqPurgeResult",
+        "type": "object"
+      },
+      "DlqRedriveLaterRequest": {
+        "properties": {
+          "delay_s": {
+            "maximum": 86400.0,
+            "minimum": 5.0,
+            "title": "Delay S",
+            "type": "integer"
+          },
+          "max_entries": {
+            "default": 50,
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Max Entries",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "delay_s"
+        ],
+        "title": "DlqRedriveLaterRequest",
         "type": "object"
       },
       "GrafanaAlert": {
@@ -520,6 +687,46 @@
           }
         },
         "title": "GrafanaAlert",
+        "type": "object"
+      },
+      "GrantCreateRequest": {
+        "properties": {
+          "environment": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
+          "permission": {
+            "maxLength": 80,
+            "title": "Permission",
+            "type": "string"
+          },
+          "sub": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Sub",
+            "type": "string"
+          },
+          "ttl_seconds": {
+            "maximum": 86400.0,
+            "minimum": 30.0,
+            "title": "Ttl Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sub",
+          "permission",
+          "ttl_seconds"
+        ],
+        "title": "GrantCreateRequest",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -595,6 +802,20 @@
         "title": "IocCacheResponse",
         "type": "object"
       },
+      "JobCreateRequest": {
+        "properties": {
+          "suite": {
+            "pattern": "^(unit|integration|e2e|atomic|performance|security|smoke|all)$",
+            "title": "Suite",
+            "type": "string"
+          }
+        },
+        "required": [
+          "suite"
+        ],
+        "title": "JobCreateRequest",
+        "type": "object"
+      },
       "LoginRequest": {
         "description": "Login request model.\n\nContains username and password fields for authentication.",
         "properties": {
@@ -602,6 +823,18 @@
             "description": "Password",
             "title": "Password",
             "type": "string"
+          },
+          "totp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "TOTP / recovery code",
+            "title": "Totp"
           },
           "username": {
             "description": "Username",
@@ -624,7 +857,14 @@
             "title": "Message",
             "type": "string"
           },
+          "mfa_required": {
+            "default": false,
+            "description": "Second factor required",
+            "title": "Mfa Required",
+            "type": "boolean"
+          },
           "token": {
+            "default": "",
             "description": "Authentication token",
             "title": "Token",
             "type": "string"
@@ -637,7 +877,6 @@
           }
         },
         "required": [
-          "token",
           "message"
         ],
         "title": "LoginResponse",
@@ -798,6 +1037,80 @@
         "title": "RunResults",
         "type": "object"
       },
+      "SecretResponse": {
+        "description": "Response model for the secrets endpoint (D4).",
+        "properties": {
+          "name": {
+            "description": "Logical secret name",
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "description": "Secret value",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "SecretResponse",
+        "type": "object"
+      },
+      "SimulateRequest": {
+        "additionalProperties": false,
+        "description": "Simulator trigger \u2014 synthetic alert through the real pipeline.\n\nModule-level, not nested: a class defined inside\n``register_ingest_routes`` leaves an unresolvable ForwardRef that\nbreaks ``/openapi.json`` generation AND skips request validation\n(verified live 2026-11-15).",
+        "properties": {
+          "alert_type": {
+            "default": "malicious",
+            "pattern": "^(malicious|benign)$",
+            "title": "Alert Type",
+            "type": "string"
+          }
+        },
+        "title": "SimulateRequest",
+        "type": "object"
+      },
+      "TelemetryBatch": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TelemetryEvent"
+            },
+            "maxItems": 50,
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "title": "TelemetryBatch",
+        "type": "object"
+      },
+      "TelemetryEvent": {
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "kind": {
+            "maxLength": 40,
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "TelemetryEvent",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -941,12 +1254,47 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
           }
         },
         "summary": "Root"
+      }
+    },
+    "/.well-known/jwks.json": {
+      "get": {
+        "description": "A1.4: public JWKS \u2014 verifiers fetch the RSA public key here.",
+        "operationId": "jwks__well_known_jwks_json_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Jwks  Well Known Jwks Json Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "summary": "Jwks"
       }
     },
     "/analytics/attack-coverage": {
@@ -995,6 +1343,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -1002,6 +1353,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1021,6 +1375,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1028,6 +1385,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1076,6 +1436,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -1083,6 +1446,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1102,6 +1468,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1109,6 +1478,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1162,6 +1534,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -1169,6 +1544,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1188,6 +1566,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1195,6 +1576,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1241,6 +1625,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -1248,6 +1635,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1267,6 +1657,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1274,6 +1667,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1316,6 +1712,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -1323,6 +1722,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1342,6 +1744,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1349,6 +1754,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1377,6 +1785,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1384,6 +1795,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1446,6 +1860,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -1453,6 +1870,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1472,6 +1892,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1479,6 +1902,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1519,6 +1945,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -1526,6 +1955,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1545,6 +1977,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1552,6 +1987,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1594,6 +2032,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -1601,6 +2042,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1620,6 +2064,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1627,6 +2074,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1639,6 +2089,24 @@
     "/api/v1/alerts": {
       "post": {
         "operationId": "admit_alert_api_v1_alerts_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1662,6 +2130,28 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1676,6 +2166,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1687,6 +2180,90 @@
           }
         ],
         "summary": "Admit an alert for asynchronous processing",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/alerts/aggregations": {
+      "get": {
+        "description": "EPIC-B: terms + histogram \u2014 feeds grouping, heatmaps and the\ntime-range picker (P28). ``hours`` bounds the @timestamp window;\nthe histogram interval adapts so 15m..30d stay readable.",
+        "operationId": "alerts_aggregations_api_v1_alerts_aggregations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "title": "Hours",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Alerts Aggregations Api V1 Alerts Aggregations Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Alert aggregations for ops dashboards",
         "tags": [
           "ingest"
         ]
@@ -1731,6 +2308,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1788,6 +2368,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1801,6 +2384,227 @@
         "summary": "Receive Grafana alert notifications (Alertmanager webhook)",
         "tags": [
           "observability"
+        ]
+      }
+    },
+    "/api/v1/alerts/search": {
+      "get": {
+        "description": "Ops-center alert search (EPIC-B) \u2014 declared BEFORE the\n``{admission_id}`` route so the literal wins over the param.",
+        "operationId": "alerts_search_api_v1_alerts_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "alert_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Alert Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hostname",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hostname"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Alerts Search Api V1 Alerts Search Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search the soar-alerts index",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/alerts/simulate": {
+      "post": {
+        "description": "Drive one generated alert through the real admission path.\n\nSame pipeline as ``POST /api/v1/alerts`` (schema validation,\nidempotency, queue backpressure) \u2014 the UI's \"Simulate\" button and\n``make simulate-*`` exercise identical code, not a bypass.",
+        "operationId": "simulate_alert_api_v1_alerts_simulate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SimulateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Simulate Alert Api V1 Alerts Simulate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Generate a synthetic alert and admit it",
+        "tags": [
+          "ingest"
         ]
       }
     },
@@ -1835,6 +2639,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -1842,6 +2649,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1861,6 +2671,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1874,6 +2687,167 @@
         "summary": "Admission status for an alert",
         "tags": [
           "ingest"
+        ]
+      }
+    },
+    "/api/v1/alerts/{alert_id}/timeline": {
+      "get": {
+        "description": "EPIC-B.8: reconstruct the alert's journey \u2014 every stage the\npipeline recorded, in order. Built from the soar-alerts doc plus\nwhatever stage fields the workflow wrote.",
+        "operationId": "alert_timeline_api_v1_alerts__alert_id__timeline_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Alert Timeline Api V1 Alerts  Alert Id  Timeline Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Per-alert processing timeline",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/analytics/anomalies": {
+      "get": {
+        "operationId": "alert_anomalies_api_v1_analytics_anomalies_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Alert Anomalies Api V1 Analytics Anomalies Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Alert Anomalies",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/analytics/saturation": {
+      "get": {
+        "operationId": "saturation_forecast_api_v1_analytics_saturation_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Saturation Forecast Api V1 Analytics Saturation Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Saturation Forecast",
+        "tags": [
+          "ops"
         ]
       }
     },
@@ -1911,6 +2885,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -1918,6 +2895,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -1937,6 +2917,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -1951,6 +2934,729 @@
         "tags": [
           "ingest"
         ]
+      }
+    },
+    "/api/v1/audit/export": {
+      "get": {
+        "description": "Export the audit tail signed with the JWT RSA key \u2014 tamper-\nevident hand-off for external review (the hash chain already\nlinks events; the signature binds the export to this server).",
+        "operationId": "audit_export_api_v1_audit_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 0,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Audit Export Api V1 Audit Export Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "O1.8: signed audit export \u2014 events + RS256 signature (admin only)",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/auth/grants": {
+      "get": {
+        "operationId": "grant_list_api_v1_auth_grants_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sub",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Sub",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Grant List Api V1 Auth Grants Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Grant List",
+        "tags": [
+          "ops"
+        ]
+      },
+      "post": {
+        "operationId": "grant_create_api_v1_auth_grants_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Grant Create Api V1 Auth Grants Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Grant Create",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/auth/grants/{sub}/{grant_id}": {
+      "delete": {
+        "operationId": "grant_revoke_api_v1_auth_grants__sub___grant_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sub",
+            "required": true,
+            "schema": {
+              "title": "Sub",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "grant_id",
+            "required": true,
+            "schema": {
+              "title": "Grant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Grant Revoke Api V1 Auth Grants  Sub   Grant Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Grant Revoke",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/auth/permissions-matrix": {
+      "get": {
+        "description": "Expose the fine-grained catalog (>100 permissions) and the\ndefault role matrix \u2014 the auditable answer to 'who can do what'.",
+        "operationId": "permissions_matrix_api_v1_auth_permissions_matrix_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Permissions Matrix Api V1 Auth Permissions Matrix Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Permissions Matrix",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "description": "A1.6: active session jtis \u2014 admin sees anyone's; others only theirs.",
+        "operationId": "list_sessions_api_v1_auth_sessions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "username",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Sessions Api V1 Auth Sessions Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Forbidden \u2014 admin required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "User directory unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Sessions"
+      }
+    },
+    "/api/v1/auth/users": {
+      "get": {
+        "description": "A1.1: user directory listing \u2014 admin only (self-enforced:\n/api/v1/auth/ is a public prefix so the middleware skips auth).",
+        "operationId": "list_users_api_v1_auth_users_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Users Api V1 Auth Users Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Forbidden \u2014 admin required"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "User directory unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Users"
+      },
+      "post": {
+        "description": "A1.1: create a directory user (admin only).",
+        "operationId": "create_user_api_v1_auth_users_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create User Api V1 Auth Users Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Forbidden \u2014 admin required"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "User directory unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create User"
+      }
+    },
+    "/api/v1/auth/users/{username}/status": {
+      "post": {
+        "description": "A1.1: enable/disable/lock a user (admin only).",
+        "operationId": "set_user_status_api_v1_auth_users__username__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Set User Status Api V1 Auth Users  Username  Status Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Forbidden \u2014 admin required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "User directory unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set User Status"
       }
     },
     "/api/v1/cache/ioc": {
@@ -1992,6 +3698,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2003,6 +3712,116 @@
           }
         ],
         "summary": "Cache Ioc Endpoint"
+      }
+    },
+    "/api/v1/cache/lock": {
+      "post": {
+        "description": "Acquire a distributed lock (SET NX EX) \u2014 D28.\n\nLets the Shuffle workflow serialize check-then-create sequences\n(TheHive case dedup) across concurrent executions: the owner that\nwins ``SET NX`` does query+create; losers wait/re-check instead of\nracing into duplicate cases.",
+        "operationId": "cache_lock_endpoint_api_v1_cache_lock_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CacheLockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CacheLockResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cache Lock Endpoint"
+      }
+    },
+    "/api/v1/cache/lock/release": {
+      "post": {
+        "description": "Release a lock via compare-and-delete \u2014 only the token owner wins.",
+        "operationId": "cache_lock_release_endpoint_api_v1_cache_lock_release_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CacheLockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CacheLockResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cache Lock Release Endpoint"
       }
     },
     "/api/v1/config": {
@@ -2026,6 +3845,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2037,6 +3859,46 @@
           }
         ],
         "summary": "BL-CFG: effective runtime configuration, secrets redacted (admin only)",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/config/certs": {
+      "get": {
+        "description": "Days-to-expiry per mounted cert with 30/15/7-day severity\nbuckets \u2014 the feed a Prometheus rule or dashboard consumes.",
+        "operationId": "cert_expiry_api_v1_config_certs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cert Expiry Api V1 Config Certs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "S1.5: lab certificate expiry monitor (admin only)",
         "tags": [
           "ingest"
         ]
@@ -2081,6 +3943,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2113,6 +3978,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2128,7 +3996,7 @@
     },
     "/api/v1/contain/{approval_id}/approve": {
       "post": {
-        "description": "Approve a parked containment and execute it (F4).\n\nThe recorded request is executed exactly as if the workflow had\nresubmitted it \u2014 the approval gap is the measurable human MTTR.",
+        "description": "Approve a parked containment and execute it (F4/C1).\n\nThe recorded request is executed exactly as if the workflow had\nresubmitted it \u2014 the approval gap is the measurable human MTTR.\n\nC1 hardening: ``decided_by`` comes from the authenticated\nprincipal (the old free-form query param let callers forge\nattribution), ``reason`` is mandatory (C1.7), the requester\ncannot self-approve (C1.1 segregation of duties), and an\nalready-decided ticket returns 409 instead of re-deciding\n(C1.4 exactly-once).",
         "operationId": "approve_containment_api_v1_contain__approval_id__approve_post",
         "parameters": [
           {
@@ -2142,18 +4010,12 @@
           },
           {
             "in": "query",
-            "name": "decided_by",
-            "required": false,
+            "name": "reason",
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Decided By"
+              "minLength": 4,
+              "title": "Reason",
+              "type": "string"
             }
           }
         ],
@@ -2172,6 +4034,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -2179,6 +4044,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2198,6 +4066,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2213,7 +4084,7 @@
     },
     "/api/v1/contain/{approval_id}/reject": {
       "post": {
-        "description": "Reject a parked containment (F4).",
+        "description": "Reject a parked containment (F4/C1 \u2014 same hardening as approve).",
         "operationId": "reject_containment_api_v1_contain__approval_id__reject_post",
         "parameters": [
           {
@@ -2227,18 +4098,12 @@
           },
           {
             "in": "query",
-            "name": "decided_by",
-            "required": false,
+            "name": "reason",
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Decided By"
+              "minLength": 4,
+              "title": "Reason",
+              "type": "string"
             }
           }
         ],
@@ -2257,6 +4122,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -2264,6 +4132,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2283,6 +4154,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2294,6 +4168,92 @@
           }
         ],
         "summary": "Reject Containment"
+      }
+    },
+    "/api/v1/decisions/compare": {
+      "get": {
+        "description": "B.12: fetch N decisions by execution/alert id and return a\nside-by-side diff of score, verdict and factors.",
+        "operationId": "decisions_compare_api_v1_decisions_compare_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 3,
+              "pattern": "^[^,]*[^\\s,][^,]*(,[^,]*[^\\s,][^,]*)+$",
+              "title": "Ids",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Decisions Compare Api V1 Decisions Compare Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decisions Compare",
+        "tags": [
+          "ops"
+        ]
       }
     },
     "/api/v1/queue/dlq": {
@@ -2313,6 +4273,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2362,6 +4325,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -2369,6 +4335,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2388,6 +4357,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2401,6 +4373,168 @@
         "summary": "List dead-lettered admission entries",
         "tags": [
           "ingest"
+        ]
+      }
+    },
+    "/api/v1/queue/dlq/diagnose": {
+      "get": {
+        "description": "C.18/C.20: group DLQ entries by failure reason and attach a\nremediation hint per group \u2014 turns a red number into a runbook.",
+        "operationId": "dlq_diagnose_api_v1_queue_dlq_diagnose_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Dlq Diagnose Api V1 Queue Dlq Diagnose Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dlq Diagnose",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/queue/dlq/forward": {
+      "post": {
+        "description": "C.16: move a DLQ entry to another stream (reprocessing/quarantine).",
+        "operationId": "dlq_forward_api_v1_queue_dlq_forward_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DlqForwardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Dlq Forward Api V1 Queue Dlq Forward Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dlq Forward",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/queue/dlq/import": {
+      "post": {
+        "description": "C.15: rehydrate a DLQ snapshot (e.g. taken before purge).",
+        "operationId": "dlq_import_api_v1_queue_dlq_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DlqImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Dlq Import Api V1 Queue Dlq Import Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dlq Import",
+        "tags": [
+          "ops"
         ]
       }
     },
@@ -2444,6 +4578,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2457,6 +4594,66 @@
         "summary": "Redrive a dead-lettered entry back to the admission stream",
         "tags": [
           "ingest"
+        ]
+      }
+    },
+    "/api/v1/queue/dlq/redrive-later": {
+      "post": {
+        "description": "C.11: schedule a bounded mass redrive \u2014 one asyncio task, no\nexternal scheduler needed for the lab console.",
+        "operationId": "dlq_redrive_later_api_v1_queue_dlq_redrive_later_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DlqRedriveLaterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Dlq Redrive Later Api V1 Queue Dlq Redrive Later Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dlq Redrive Later",
+        "tags": [
+          "ops"
         ]
       }
     },
@@ -2480,6 +4677,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2493,6 +4693,274 @@
         "summary": "Admission queue metrics (depth, lag, dlq size)",
         "tags": [
           "ingest"
+        ]
+      }
+    },
+    "/api/v1/secrets/{name}": {
+      "get": {
+        "description": "D4: allowlisted secret delivery for workflow nodes.\n\nThe workflow JSON carries only the ``secrets``-scoped bootstrap\ntoken; every real credential (TheHive/MISP/ES/HMAC keys) is\nresolved at execution time through this endpoint, so rotating a\nkey no longer requires regenerating the workflow and the\nOpenSearch workflow document stops being a credential store.",
+        "operationId": "secret_endpoint_api_v1_secrets__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Secret Endpoint"
+      }
+    },
+    "/api/v1/services/{name}/restart": {
+      "post": {
+        "description": "Restart a lab container by name (EPIC-D ops action).\n\nBounded by _ALLOWED_RESTART (soar_* only) and goes through the\ndocker socket proxy's whitelisted POST verb \u2014 never the raw\ndaemon socket. Rate-limited by the global middleware like every\nother mutating endpoint. O1.4: ``reason`` is mandatory \u2014 restarts\nwithout an auditable justification are rejected (422).",
+        "operationId": "restart_service_api_v1_services__name__restart_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "minLength": 5,
+              "title": "Reason",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Restart Service Api V1 Services  Name  Restart Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restart Service",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/services/{service_name}/logs": {
+      "get": {
+        "description": "Last N log lines for one container \u2014 read-only via the socket\nproxy adapter (same as /services/detail).",
+        "operationId": "service_logs_api_v1_services__service_name__logs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "service_name",
+            "required": true,
+            "schema": {
+              "pattern": "^soar[_-][a-z0-9_-]{1,60}$",
+              "title": "Service Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tail",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 2000,
+              "minimum": 1,
+              "title": "Tail",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Service Logs Api V1 Services  Service Name  Logs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Service Logs",
+        "tags": [
+          "ops"
         ]
       }
     },
@@ -2527,6 +4995,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -2534,6 +5005,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2552,6 +5026,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2580,6 +5057,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2617,6 +5097,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2652,6 +5135,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2700,6 +5186,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -2707,6 +5196,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2726,6 +5218,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2737,6 +5232,96 @@
           }
         ],
         "summary": "Collection metadata",
+        "tags": [
+          "taxii"
+        ]
+      }
+    },
+    "/api/v1/taxii2/api/collections/{collection_id}/manifest/": {
+      "get": {
+        "operationId": "taxii_manifest_api_v1_taxii2_api_collections__collection_id__manifest__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 1000,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Taxii Manifest Api V1 Taxii2 Api Collections  Collection Id  Manifest  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Object manifest (TAXII media type)",
         "tags": [
           "taxii"
         ]
@@ -2780,6 +5365,38 @@
               ],
               "title": "Match Type"
             }
+          },
+          {
+            "in": "query",
+            "name": "next",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Next"
+            }
+          },
+          {
+            "in": "query",
+            "name": "added_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Added After"
+            }
           }
         ],
         "responses": {
@@ -2797,6 +5414,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -2804,6 +5424,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2823,6 +5446,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2837,11 +5463,999 @@
         "tags": [
           "taxii"
         ]
+      },
+      "post": {
+        "operationId": "taxii_add_objects_api_v1_taxii2_api_collections__collection_id__objects__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "title": "Collection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Envelope",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Taxii Add Objects Api V1 Taxii2 Api Collections  Collection Id  Objects  Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add STIX objects (T1.7)",
+        "tags": [
+          "taxii"
+        ]
+      }
+    },
+    "/api/v1/taxii2/api/status/{status_id}/": {
+      "get": {
+        "operationId": "taxii_status_api_v1_taxii2_api_status__status_id___get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "status_id",
+            "required": true,
+            "schema": {
+              "title": "Status Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Taxii Status Api V1 Taxii2 Api Status  Status Id   Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add-objects status resource (T1.7)",
+        "tags": [
+          "taxii"
+        ]
+      }
+    },
+    "/api/v1/tests/alerts": {
+      "get": {
+        "description": "Compare the latest completed run per suite against the previous\none: coverage drops >2pts, duration grows >50%, new failures.",
+        "operationId": "test_run_alerts_api_v1_tests_alerts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Test Run Alerts Api V1 Tests Alerts Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Test Run Alerts",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/tests/jobs": {
+      "get": {
+        "operationId": "list_test_jobs_api_v1_tests_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Test Jobs Api V1 Tests Jobs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Test Jobs",
+        "tags": [
+          "ops"
+        ]
+      },
+      "post": {
+        "operationId": "create_test_job_api_v1_tests_jobs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Test Job Api V1 Tests Jobs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Test Job",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/tests/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_test_job_api_v1_tests_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Test Job Api V1 Tests Jobs  Job Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Test Job",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/tests/jobs/{job_id}/cancel": {
+      "post": {
+        "operationId": "cancel_test_job_api_v1_tests_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Test Job Api V1 Tests Jobs  Job Id  Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Test Job",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/tests/jobs/{job_id}/export": {
+      "get": {
+        "operationId": "export_job_api_v1_tests_jobs__job_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fmt",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "pattern": "^(json|html)$",
+              "title": "Fmt",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Export Job Api V1 Tests Jobs  Job Id  Export Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Job",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/tests/jobs/{job_id}/junit": {
+      "get": {
+        "description": "JOBS-ART-001: download the per-job JUnit artifact.",
+        "operationId": "get_test_job_junit_api_v1_tests_jobs__job_id__junit_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Test Job Junit Api V1 Tests Jobs  Job Id  Junit Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Test Job Junit",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/tests/jobs/{job_id}/output": {
+      "get": {
+        "operationId": "get_test_job_output_api_v1_tests_jobs__job_id__output_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tail",
+            "required": false,
+            "schema": {
+              "default": 400,
+              "maximum": 2000,
+              "minimum": 0,
+              "title": "Tail",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Test Job Output Api V1 Tests Jobs  Job Id  Output Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Test Job Output",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/tests/jobs/{job_id}/rerun-failed": {
+      "post": {
+        "description": "JOBS-RERUN-001: re-run only the nodeids that failed \u2014 harvested\nfrom the job's junit artifact at run end.",
+        "operationId": "rerun_failed_tests_api_v1_tests_jobs__job_id__rerun_failed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rerun Failed Tests Api V1 Tests Jobs  Job Id  Rerun Failed Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rerun Failed Tests",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/tests/jobs/{job_id}/retry": {
+      "post": {
+        "description": "JOBS-RETRY-001: re-enqueue the same suite, linked to the origin.",
+        "operationId": "retry_test_job_api_v1_tests_jobs__job_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Retry Test Job Api V1 Tests Jobs  Job Id  Retry Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retry Test Job",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/tests/trends": {
+      "get": {
+        "description": "JOBS-TREND-001: duration/coverage/pass-rate trend per suite \u2014\nthe comparator historical view the ops console draws from.",
+        "operationId": "test_trends_api_v1_tests_trends_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Test Trends Api V1 Tests Trends Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Test Trends",
+        "tags": [
+          "ops"
+        ]
       }
     },
     "/auth/login": {
       "post": {
-        "description": "Login endpoint - returns JWT token.",
+        "description": "Login endpoint \u2014 JWT when password (+MFA when required) pass.",
         "operationId": "login_auth_login_post",
         "requestBody": {
           "content": {
@@ -2878,12 +6492,126 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
           }
         },
         "summary": "Login"
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "description": "A1.5: revoke the caller's token immediately (jti denylist).",
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Logout Auth Logout Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logout"
+      }
+    },
+    "/auth/mfa/disable": {
+      "post": {
+        "description": "A1.3: disable MFA for the caller \u2014 requires a valid TOTP.",
+        "operationId": "mfa_disable_auth_mfa_disable_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Mfa Disable Auth Mfa Disable Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mfa Disable"
+      }
+    },
+    "/auth/mfa/enroll": {
+      "post": {
+        "description": "A1.3: enroll TOTP \u2014 returns the secret + recovery codes ONCE.",
+        "operationId": "mfa_enroll_auth_mfa_enroll_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Mfa Enroll Auth Mfa Enroll Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mfa Enroll"
       }
     },
     "/auth/verify": {
@@ -2904,6 +6632,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -2939,6 +6670,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -2960,11 +6694,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BackupRequest"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/BackupCreateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -2990,6 +6731,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3022,6 +6766,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3075,6 +6822,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3086,6 +6836,248 @@
           }
         ],
         "summary": "Restore Backup"
+      }
+    },
+    "/backup/retention": {
+      "post": {
+        "description": "O1.6-lite: count-based retention \u2014 delete stale archives.",
+        "operationId": "apply_backup_retention_backup_retention_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "keep",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "title": "Keep",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Apply Backup Retention Backup Retention Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Bad Request \u2014 domain validation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Backup Retention"
+      }
+    },
+    "/backup/validate": {
+      "post": {
+        "description": "O1.7: dry-run restore validation \u2014 tar -tzf + sha256 sidecar,\nwithout touching the live tree.",
+        "operationId": "validate_backup_backup_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Validate Backup Backup Validate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Validate Backup"
+      }
+    },
+    "/config/service-links": {
+      "get": {
+        "description": "Return external UI links for the management dashboard.\n\nWEB-LINKS-001: the dashboard previously hardcoded ``localhost:PORT``\nURLs that silently rotted whenever ``.env`` port assignments moved\n(Shuffle 8081\u21928079, Grafana 8084, MISP 8083, docs 8086 \u2014 all stale).\nPorts now flow from the same env vars compose binds with, and the\nfrontend composes ``scheme://<page-host>:<port><path>`` so the links\nalso work for operators not browsing from localhost.",
+        "operationId": "get_service_links_config_service_links_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "title": "Response Get Service Links Config Service Links Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Service Links"
+      }
+    },
+    "/frontend/telemetry": {
+      "post": {
+        "description": "Ingest browser telemetry: JS errors, WS reconnects, slow renders.\n\nLogged into the structured pipeline (\u2192 Loki) with a hard cap so a\nnoisy client cannot flood the log stream.",
+        "operationId": "frontend_telemetry_frontend_telemetry_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelemetryBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Frontend Telemetry Frontend Telemetry Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Frontend Telemetry",
+        "tags": [
+          "ops"
+        ]
       }
     },
     "/health": {
@@ -3108,6 +7100,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3138,6 +7133,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3148,7 +7146,7 @@
     },
     "/health/ready": {
       "get": {
-        "description": "BL-ARCH-003/004: readiness probe \u2014 check real dependencies.\n\nVerifies storage writability and, when alert ingestion is\nenabled, the admission queue. Returns 503 with per-check detail\nwhen any dependency is unavailable, so orchestrators stop\nrouting traffic instead of discovering the outage as failed\nrequests.",
+        "description": "BL-ARCH-003/004: readiness probe \u2014 check real dependencies.\n\nVerifies storage writability and, when alert ingestion is\nenabled, the admission queue. Returns 503 with per-check detail\nwhen any dependency is unavailable, so orchestrators stop\nrouting traffic instead of discovering the outage as failed\nrequests.\n\nP1.4: the per-check detail map is internal \u2014 orchestrators only\nneed the 200/503 contract, so anonymous callers get a minimal\npayload and the component breakdown requires authentication.",
         "operationId": "readiness_health_ready_get",
         "responses": {
           "200": {
@@ -3167,12 +7165,60 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Readiness"
+      }
+    },
+    "/services/detail": {
+      "get": {
+        "description": "Per-container detail: status, uptime, restarts, health, image.\n\nRead-only against the docker socket proxy \u2014 same adapter the\nnetwork watcher uses; no docker socket is ever mounted.",
+        "operationId": "services_detail_services_detail_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Services Detail Services Detail Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
+              }
+            },
+            "description": "Too Many Requests \u2014 rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Services Detail",
+        "tags": [
+          "ops"
+        ]
       }
     },
     "/services/status": {
@@ -3193,6 +7239,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3239,6 +7288,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -3246,6 +7298,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3265,6 +7320,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3273,6 +7331,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -3280,6 +7341,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3308,6 +7372,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3316,6 +7383,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -3323,6 +7393,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3373,6 +7446,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -3380,6 +7456,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3399,6 +7478,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3407,6 +7489,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -3414,6 +7499,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3454,6 +7542,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -3461,6 +7552,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3480,6 +7574,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3488,6 +7585,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -3495,6 +7595,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3534,6 +7637,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -3541,6 +7647,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3560,6 +7669,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3568,6 +7680,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -3575,6 +7690,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3614,6 +7732,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -3621,6 +7742,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3640,6 +7764,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3648,6 +7775,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -3655,6 +7785,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3701,6 +7834,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -3708,6 +7844,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3727,6 +7866,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3735,6 +7877,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -3742,6 +7887,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3770,6 +7918,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3778,6 +7929,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -3785,6 +7939,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3841,6 +7998,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -3848,6 +8008,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3867,6 +8030,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3875,6 +8041,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -3882,6 +8051,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3954,6 +8126,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -3961,6 +8136,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -3980,6 +8158,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -3988,6 +8169,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -3995,6 +8179,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4035,6 +8222,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -4042,6 +8232,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4061,6 +8254,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4069,6 +8265,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4076,6 +8275,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4115,6 +8317,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -4122,6 +8327,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4141,6 +8349,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4149,6 +8360,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4156,6 +8370,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4184,6 +8401,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4192,6 +8412,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4199,6 +8422,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4239,6 +8465,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -4246,6 +8475,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4265,6 +8497,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4273,6 +8508,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4280,6 +8518,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4319,6 +8560,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -4326,6 +8570,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4345,6 +8592,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4353,6 +8603,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4360,6 +8613,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4388,6 +8644,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4396,6 +8655,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4403,6 +8665,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4431,6 +8696,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4439,6 +8707,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4446,6 +8717,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4485,6 +8759,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -4492,6 +8769,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4511,6 +8791,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4519,6 +8802,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4526,6 +8812,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4565,6 +8854,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -4572,6 +8864,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4591,6 +8886,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4599,6 +8897,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4606,6 +8907,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4654,6 +8958,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -4661,6 +8968,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4680,6 +8990,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4688,6 +9001,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4695,6 +9011,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4723,6 +9042,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4731,6 +9053,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4738,6 +9063,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4766,6 +9094,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4774,6 +9105,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4781,6 +9115,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4820,6 +9157,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -4827,6 +9167,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4846,6 +9189,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4854,6 +9200,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4861,6 +9210,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4900,6 +9252,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -4907,6 +9262,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4926,6 +9284,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -4934,6 +9295,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -4941,6 +9305,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -4980,6 +9347,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Request \u2014 domain validation"
@@ -4987,6 +9357,9 @@
           "404": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -5006,6 +9379,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -5014,6 +9390,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -5021,6 +9400,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -5049,6 +9431,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Too Many Requests \u2014 rate limit exceeded"
@@ -5057,6 +9442,9 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/problem+json": {
+                "schema": {}
               }
             },
             "description": "Bad Gateway \u2014 downstream service error"
@@ -5064,6 +9452,9 @@
           "503": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },
@@ -5111,6 +9502,9 @@
           "429": {
             "content": {
               "application/json": {
+                "schema": {}
+              },
+              "application/problem+json": {
                 "schema": {}
               }
             },

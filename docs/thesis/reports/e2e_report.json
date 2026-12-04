@@ -1,1552 +1,2295 @@
 {
-  "generated_at": "2026-11-08T22:09:02.586213+00:00",
+  "generated_at": "2026-12-01T23:06:44.422843+00:00",
   "environment": {
     "inside_container": true,
-    "es_url": "http://elasticsearch:9200",
-    "os_url": "http://opensearch:9200",
-    "loki_url": "http://loki:3100",
+    "es_url": "https://elasticsearch:9200",
+    "os_url": "https://opensearch:9200",
+    "loki_url": "https://loki:3100",
     "promtail_url": "http://promtail:9080",
-    "grafana_url": "http://grafana:3000",
+    "grafana_url": "https://grafana:3000",
     "api_url": "http://api:8000"
   },
   "test_results": {
     "test_cases": [
       {
         "tc_id": "TC-00",
-        "num_reports": 12,
+        "num_reports": 4,
         "all_passed": true,
-        "total_elapsed_s": 2903.6,
-        "subtests_passed": 81,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 151.5,
+        "subtests_passed": 27,
         "subtests_failed": 0,
-        "subtests_total": 81
+        "subtests_total": 27
       },
       {
         "tc_id": "TC-01",
-        "num_reports": 77,
-        "all_passed": false,
-        "total_elapsed_s": 21023.1,
-        "subtests_passed": 2375,
+        "num_reports": 11,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 11,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 422.0,
+        "subtests_passed": 343,
         "subtests_failed": 0,
-        "subtests_total": 2375
+        "subtests_total": 343
       },
       {
         "tc_id": "TC-02",
-        "num_reports": 37,
-        "all_passed": false,
-        "total_elapsed_s": 6920.8,
-        "subtests_passed": 798,
+        "num_reports": 8,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 171.3,
+        "subtests_passed": 123,
         "subtests_failed": 0,
-        "subtests_total": 798
+        "subtests_total": 123
       },
       {
         "tc_id": "TC-03",
-        "num_reports": 12,
+        "num_reports": 13,
         "all_passed": true,
-        "total_elapsed_s": 2116.1,
-        "subtests_passed": 81,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 13,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 114.2,
+        "subtests_passed": 63,
         "subtests_failed": 0,
-        "subtests_total": 81
+        "subtests_total": 63
       },
       {
         "tc_id": "TC-04",
-        "num_reports": 62,
-        "all_passed": false,
-        "total_elapsed_s": 10363.1,
-        "subtests_passed": 246,
-        "subtests_failed": 2,
-        "subtests_total": 248
+        "num_reports": 14,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "performance"
+        ],
+        "reports_by_status": {
+          "passed": 14,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 357.6,
+        "subtests_passed": 56,
+        "subtests_failed": 0,
+        "subtests_total": 56
       },
       {
         "tc_id": "TC-05",
-        "num_reports": 32,
-        "all_passed": false,
-        "total_elapsed_s": 13327.6,
-        "subtests_passed": 123,
-        "subtests_failed": 5,
-        "subtests_total": 128
+        "num_reports": 6,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 375.4,
+        "subtests_passed": 24,
+        "subtests_failed": 0,
+        "subtests_total": 24
       },
       {
         "tc_id": "TC-06",
-        "num_reports": 27,
-        "all_passed": false,
-        "total_elapsed_s": 4725.3,
-        "subtests_passed": 280,
-        "subtests_failed": 8,
-        "subtests_total": 288
+        "num_reports": 9,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 166.9,
+        "subtests_passed": 79,
+        "subtests_failed": 0,
+        "subtests_total": 79
       },
       {
         "tc_id": "TC-07",
-        "num_reports": 18,
-        "all_passed": false,
-        "total_elapsed_s": 2038.0,
-        "subtests_passed": 93,
+        "num_reports": 9,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 109.1,
+        "subtests_passed": 43,
         "subtests_failed": 0,
-        "subtests_total": 93
+        "subtests_total": 43
       },
       {
         "tc_id": "TC-08",
-        "num_reports": 9,
+        "num_reports": 7,
         "all_passed": true,
-        "total_elapsed_s": 1327.1,
-        "subtests_passed": 92,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 7,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 149.3,
+        "subtests_passed": 56,
         "subtests_failed": 0,
-        "subtests_total": 92
+        "subtests_total": 56
       },
       {
         "tc_id": "TC-09",
-        "num_reports": 22,
+        "num_reports": 7,
         "all_passed": true,
-        "total_elapsed_s": 5559.5,
-        "subtests_passed": 193,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 7,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 213.2,
+        "subtests_passed": 70,
         "subtests_failed": 0,
-        "subtests_total": 193
+        "subtests_total": 70
       },
       {
         "tc_id": "TC-10",
-        "num_reports": 32,
-        "all_passed": false,
-        "total_elapsed_s": 1539.9,
-        "subtests_passed": 151,
-        "subtests_failed": 10,
-        "subtests_total": 161
+        "num_reports": 11,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 11,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 98.4,
+        "subtests_passed": 55,
+        "subtests_failed": 0,
+        "subtests_total": 55
       },
       {
         "tc_id": "TC-11",
-        "num_reports": 31,
+        "num_reports": 16,
         "all_passed": true,
-        "total_elapsed_s": 1515.5,
-        "subtests_passed": 157,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 16,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 121.4,
+        "subtests_passed": 75,
         "subtests_failed": 0,
-        "subtests_total": 157
+        "subtests_total": 75
       },
       {
         "tc_id": "TC-12",
-        "num_reports": 20,
+        "num_reports": 10,
         "all_passed": true,
-        "total_elapsed_s": 382.8,
-        "subtests_passed": 80,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 82.2,
+        "subtests_passed": 40,
         "subtests_failed": 0,
-        "subtests_total": 80
+        "subtests_total": 40
       },
       {
         "tc_id": "TC-13",
-        "num_reports": 164,
-        "all_passed": false,
-        "total_elapsed_s": 4932.1,
-        "subtests_passed": 656,
+        "num_reports": 15,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 15,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 119.4,
+        "subtests_passed": 60,
         "subtests_failed": 0,
-        "subtests_total": 656
+        "subtests_total": 60
       },
       {
         "tc_id": "TC-14",
-        "num_reports": 47,
-        "all_passed": false,
-        "total_elapsed_s": 5379.6,
-        "subtests_passed": 611,
+        "num_reports": 10,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 249.1,
+        "subtests_passed": 136,
         "subtests_failed": 0,
-        "subtests_total": 611
+        "subtests_total": 136
       },
       {
         "tc_id": "TC-15",
-        "num_reports": 31,
+        "num_reports": 8,
         "all_passed": true,
-        "total_elapsed_s": 4797.9,
-        "subtests_passed": 465,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 225.0,
+        "subtests_passed": 120,
         "subtests_failed": 0,
-        "subtests_total": 465
+        "subtests_total": 120
       },
       {
         "tc_id": "TC-16",
-        "num_reports": 18,
+        "num_reports": 10,
         "all_passed": true,
-        "total_elapsed_s": 2726.8,
-        "subtests_passed": 281,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 323.1,
+        "subtests_passed": 128,
         "subtests_failed": 0,
-        "subtests_total": 281
+        "subtests_total": 128
       },
       {
         "tc_id": "TC-17",
-        "num_reports": 33,
+        "num_reports": 8,
         "all_passed": true,
-        "total_elapsed_s": 2145.4,
-        "subtests_passed": 198,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 83.3,
+        "subtests_passed": 43,
         "subtests_failed": 0,
-        "subtests_total": 198
+        "subtests_total": 43
       },
       {
         "tc_id": "TC-18",
-        "num_reports": 8,
+        "num_reports": 5,
         "all_passed": true,
-        "total_elapsed_s": 4975.6,
-        "subtests_passed": 32,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "resilience"
+        ],
+        "reports_by_status": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 6600.6,
+        "subtests_passed": 20,
         "subtests_failed": 0,
-        "subtests_total": 32
+        "subtests_total": 20
       },
       {
         "tc_id": "TC-19",
         "num_reports": 22,
-        "all_passed": false,
-        "total_elapsed_s": 2500.2,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 22,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 549.7,
         "subtests_passed": 88,
         "subtests_failed": 0,
         "subtests_total": 88
       },
       {
         "tc_id": "TC-20",
-        "num_reports": 5,
+        "num_reports": 8,
         "all_passed": true,
-        "total_elapsed_s": 792.6,
-        "subtests_passed": 34,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 97.0,
+        "subtests_passed": 39,
         "subtests_failed": 0,
-        "subtests_total": 34
+        "subtests_total": 39
       },
       {
         "tc_id": "TC-21",
-        "num_reports": 9,
+        "num_reports": 10,
         "all_passed": true,
-        "total_elapsed_s": 943.8,
-        "subtests_passed": 99,
-        "subtests_failed": 0,
-        "subtests_total": 99
-      },
-      {
-        "tc_id": "TC-22",
-        "num_reports": 17,
-        "all_passed": false,
-        "total_elapsed_s": 1026.7,
-        "subtests_passed": 68,
-        "subtests_failed": 0,
-        "subtests_total": 68
-      },
-      {
-        "tc_id": "TC-23",
-        "num_reports": 9,
-        "all_passed": true,
-        "total_elapsed_s": 787.0,
-        "subtests_passed": 36,
-        "subtests_failed": 0,
-        "subtests_total": 36
-      },
-      {
-        "tc_id": "TC-24",
-        "num_reports": 8,
-        "all_passed": true,
-        "total_elapsed_s": 806.9,
-        "subtests_passed": 88,
-        "subtests_failed": 0,
-        "subtests_total": 88
-      },
-      {
-        "tc_id": "TC-25",
-        "num_reports": 12,
-        "all_passed": true,
-        "total_elapsed_s": 3396.2,
-        "subtests_passed": 251,
-        "subtests_failed": 0,
-        "subtests_total": 251
-      },
-      {
-        "tc_id": "TC-26",
-        "num_reports": 16,
-        "all_passed": true,
-        "total_elapsed_s": 12645.8,
-        "subtests_passed": 64,
-        "subtests_failed": 0,
-        "subtests_total": 64
-      },
-      {
-        "tc_id": "TC-27",
-        "num_reports": 13,
-        "all_passed": false,
-        "total_elapsed_s": 441.1,
-        "subtests_passed": 52,
-        "subtests_failed": 0,
-        "subtests_total": 52
-      },
-      {
-        "tc_id": "TC-28",
-        "num_reports": 113,
-        "all_passed": false,
-        "total_elapsed_s": 12002.0,
-        "subtests_passed": 157,
-        "subtests_failed": 73,
-        "subtests_total": 230
-      },
-      {
-        "tc_id": "TC-29",
-        "num_reports": 6,
-        "all_passed": true,
-        "total_elapsed_s": 494.2,
-        "subtests_passed": 38,
-        "subtests_failed": 0,
-        "subtests_total": 38
-      },
-      {
-        "tc_id": "TC-30",
-        "num_reports": 12,
-        "all_passed": false,
-        "total_elapsed_s": 2035.5,
-        "subtests_passed": 55,
-        "subtests_failed": 0,
-        "subtests_total": 55
-      },
-      {
-        "tc_id": "TC-31",
-        "num_reports": 43,
-        "all_passed": false,
-        "total_elapsed_s": 3672.8,
-        "subtests_passed": 320,
-        "subtests_failed": 1,
-        "subtests_total": 321
-      },
-      {
-        "tc_id": "TC-32",
-        "num_reports": 11,
-        "all_passed": false,
-        "total_elapsed_s": 1246.4,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 208.4,
         "subtests_passed": 89,
         "subtests_failed": 0,
         "subtests_total": 89
       },
       {
-        "tc_id": "TC-33",
-        "num_reports": 20,
+        "tc_id": "TC-22",
+        "num_reports": 12,
         "all_passed": true,
-        "total_elapsed_s": 2035.8,
-        "subtests_passed": 206,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "resilience"
+        ],
+        "reports_by_status": {
+          "passed": 12,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 666.3,
+        "subtests_passed": 48,
         "subtests_failed": 0,
-        "subtests_total": 206
+        "subtests_total": 48
+      },
+      {
+        "tc_id": "TC-23",
+        "num_reports": 10,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 281.4,
+        "subtests_passed": 40,
+        "subtests_failed": 0,
+        "subtests_total": 40
+      },
+      {
+        "tc_id": "TC-24",
+        "num_reports": 7,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 7,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 175.2,
+        "subtests_passed": 56,
+        "subtests_failed": 0,
+        "subtests_total": 56
+      },
+      {
+        "tc_id": "TC-25",
+        "num_reports": 4,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 272.7,
+        "subtests_passed": 86,
+        "subtests_failed": 0,
+        "subtests_total": 86
+      },
+      {
+        "tc_id": "TC-26",
+        "num_reports": 4,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 619.4,
+        "subtests_passed": 16,
+        "subtests_failed": 0,
+        "subtests_total": 16
+      },
+      {
+        "tc_id": "TC-27",
+        "num_reports": 4,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 52.7,
+        "subtests_passed": 16,
+        "subtests_failed": 0,
+        "subtests_total": 16
+      },
+      {
+        "tc_id": "TC-28",
+        "num_reports": 32,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "accessibility",
+          "pipeline_e2e",
+          "ui_e2e",
+          "visual_regression"
+        ],
+        "reports_by_status": {
+          "passed": 32,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 2800.9,
+        "subtests_passed": 68,
+        "subtests_failed": 0,
+        "subtests_total": 68
+      },
+      {
+        "tc_id": "TC-29",
+        "num_reports": 8,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 138.7,
+        "subtests_passed": 39,
+        "subtests_failed": 0,
+        "subtests_total": 39
+      },
+      {
+        "tc_id": "TC-30",
+        "num_reports": 3,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "resilience"
+        ],
+        "reports_by_status": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 163.2,
+        "subtests_passed": 14,
+        "subtests_failed": 0,
+        "subtests_total": 14
+      },
+      {
+        "tc_id": "TC-31",
+        "num_reports": 11,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 11,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 244.4,
+        "subtests_passed": 93,
+        "subtests_failed": 0,
+        "subtests_total": 93
+      },
+      {
+        "tc_id": "TC-32",
+        "num_reports": 5,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 117.0,
+        "subtests_passed": 41,
+        "subtests_failed": 0,
+        "subtests_total": 41
+      },
+      {
+        "tc_id": "TC-33",
+        "num_reports": 10,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 324.5,
+        "subtests_passed": 103,
+        "subtests_failed": 0,
+        "subtests_total": 103
       },
       {
         "tc_id": "TC-34",
-        "num_reports": 28,
-        "all_passed": false,
-        "total_elapsed_s": 497.6,
-        "subtests_passed": 112,
+        "num_reports": 11,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 11,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 171.7,
+        "subtests_passed": 44,
         "subtests_failed": 0,
-        "subtests_total": 112
+        "subtests_total": 44
       },
       {
-        "tc_id": "TC-KPI-01",
-        "num_reports": 6,
-        "all_passed": false,
-        "total_elapsed_s": 1039.2,
-        "subtests_passed": 65,
-        "subtests_failed": 1,
-        "subtests_total": 66
+        "tc_id": "TC-35",
+        "num_reports": 17,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 17,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 295.9,
+        "subtests_passed": 68,
+        "subtests_failed": 0,
+        "subtests_total": 68
       },
       {
-        "tc_id": "TC-KPI-02",
-        "num_reports": 14,
-        "all_passed": false,
-        "total_elapsed_s": 7268.6,
-        "subtests_passed": 468,
-        "subtests_failed": 4,
-        "subtests_total": 472
+        "tc_id": "TC-36",
+        "num_reports": 10,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "resilience"
+        ],
+        "reports_by_status": {
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 421.2,
+        "subtests_passed": 40,
+        "subtests_failed": 0,
+        "subtests_total": 40
       },
       {
-        "tc_id": "TC-KPI-03",
+        "tc_id": "TC-37",
+        "num_reports": 10,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "resilience"
+        ],
+        "reports_by_status": {
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 163.5,
+        "subtests_passed": 40,
+        "subtests_failed": 0,
+        "subtests_total": 40
+      },
+      {
+        "tc_id": "TC-38",
         "num_reports": 8,
-        "all_passed": false,
-        "total_elapsed_s": 178.6,
-        "subtests_passed": 28,
-        "subtests_failed": 4,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 77.6,
+        "subtests_passed": 32,
+        "subtests_failed": 0,
         "subtests_total": 32
       },
       {
+        "tc_id": "TC-39",
+        "num_reports": 4,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 135.6,
+        "subtests_passed": 16,
+        "subtests_failed": 0,
+        "subtests_total": 16
+      },
+      {
+        "tc_id": "TC-40",
+        "num_reports": 20,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "security"
+        ],
+        "reports_by_status": {
+          "passed": 20,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 275.7,
+        "subtests_passed": 80,
+        "subtests_failed": 0,
+        "subtests_total": 80
+      },
+      {
+        "tc_id": "TC-41",
+        "num_reports": 9,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 65.8,
+        "subtests_passed": 36,
+        "subtests_failed": 0,
+        "subtests_total": 36
+      },
+      {
+        "tc_id": "TC-KPI-01",
+        "num_reports": 1,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 42.7,
+        "subtests_passed": 11,
+        "subtests_failed": 0,
+        "subtests_total": 11
+      },
+      {
+        "tc_id": "TC-KPI-02",
+        "num_reports": 5,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 217.5,
+        "subtests_passed": 55,
+        "subtests_failed": 0,
+        "subtests_total": 55
+      },
+      {
+        "tc_id": "TC-KPI-03",
+        "num_reports": 1,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 13.9,
+        "subtests_passed": 4,
+        "subtests_failed": 0,
+        "subtests_total": 4
+      },
+      {
         "tc_id": "TC-KPI-04",
-        "num_reports": 14,
-        "all_passed": false,
-        "total_elapsed_s": 899.8,
-        "subtests_passed": 104,
-        "subtests_failed": 1,
-        "subtests_total": 105
+        "num_reports": 2,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 2,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 38.0,
+        "subtests_passed": 15,
+        "subtests_failed": 0,
+        "subtests_total": 15
       },
       {
         "tc_id": "TC-KPI-05",
-        "num_reports": 10,
-        "all_passed": false,
-        "total_elapsed_s": 966.7,
-        "subtests_passed": 70,
-        "subtests_failed": 1,
-        "subtests_total": 71
+        "num_reports": 2,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 2,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 65.9,
+        "subtests_passed": 15,
+        "subtests_failed": 0,
+        "subtests_total": 15
       },
       {
         "tc_id": "TC-KPI-06",
-        "num_reports": 86,
-        "all_passed": false,
-        "total_elapsed_s": 5253.3,
-        "subtests_passed": 355,
-        "subtests_failed": 5,
-        "subtests_total": 360
+        "num_reports": 9,
+        "all_passed": true,
+        "has_evidence_gap": false,
+        "has_skip": false,
+        "test_types": [
+          "pipeline_e2e"
+        ],
+        "reports_by_status": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0,
+          "evidence_incomplete": 0,
+          "evidence_invalid": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        },
+        "total_elapsed_s": 166.8,
+        "subtests_passed": 37,
+        "subtests_failed": 0,
+        "subtests_total": 37
       }
     ],
-    "total_cases": 41
+    "total_cases": 48,
+    "campaign_id": "e2e-20261201-151942-dde3f3d2",
+    "excluded_artifacts": 2,
+    "status_totals": {
+      "passed": 440,
+      "failed": 0,
+      "skipped": 0,
+      "evidence_incomplete": 0,
+      "evidence_invalid": 0,
+      "not_applicable": 0,
+      "unknown": 0
+    },
+    "junit_unreported": 0,
+    "warnings": [],
+    "malformed_count": 0
   },
   "es_indices": {
-    "indices": [
-      {
-        "name": "alerts",
-        "docs_count": "14747",
-        "store_size": "764.4kb"
-      },
-      {
-        "name": "cortex",
-        "docs_count": "0",
-        "store_size": "208b"
-      },
-      {
-        "name": "soar-metrics",
-        "docs_count": "1509",
-        "store_size": "893kb"
-      },
-      {
-        "name": "cortex_6",
-        "docs_count": "28609",
-        "store_size": "234.5mb"
-      },
-      {
-        "name": "the_hive",
-        "docs_count": "0",
-        "store_size": "208b"
-      },
-      {
-        "name": "the_hive_17",
-        "docs_count": "7208",
-        "store_size": "3.1mb"
-      },
-      {
-        "name": "soar-alerts",
-        "docs_count": "1511",
-        "store_size": "474.7kb"
-      }
-    ]
+    "error": "401 Client Error: Unauthorized for url: https://elasticsearch:9200/_cat/indices?format=json",
+    "indices": []
   },
   "soar_metrics": {
     "metric_types": [
       {
         "type": "workflow_execution",
-        "count": 1505
+        "count": 365
       },
       {
-        "type": "node_timings",
-        "count": 4
+        "type": "contract_test",
+        "count": 1
       }
     ],
     "mttr": {
-      "count": 1450,
-      "mean_s": 215.77,
+      "count": 359,
+      "mean_s": 29.71,
       "min_s": 0.01,
-      "max_s": 2467.26,
-      "p50_s": 85.95,
-      "p75_s": 273.11,
-      "p90_s": 535.82,
-      "p95_s": 739.66,
-      "p99_s": 1919.22,
-      "std_s": 336.04,
+      "max_s": 274.44,
+      "p50_s": 14.21,
+      "p75_s": 33.36,
+      "p90_s": 72.57,
+      "p95_s": 134.57,
+      "p99_s": 206.73,
+      "std_s": 42.86,
       "by_type": {
+        "auth_failed": {
+          "count": 1,
+          "mean_s": 26.88,
+          "p50_s": 26.88,
+          "p95_s": 26.88
+        },
         "c2_communication": {
-          "count": 6,
-          "mean_s": 64.74,
-          "p50_s": 66.23,
-          "p95_s": 68.52
+          "count": 3,
+          "mean_s": 14.84,
+          "p50_s": 14.17,
+          "p95_s": 16.02
         },
         "canary": {
-          "count": 3,
-          "mean_s": 0.58,
-          "p50_s": 0.6,
-          "p95_s": 0.83
+          "count": 1,
+          "mean_s": 0.17,
+          "p50_s": 0.17,
+          "p95_s": 0.17
         },
         "cryptominer": {
-          "count": 2,
-          "mean_s": 64.62,
-          "p50_s": 64.62,
-          "p95_s": 65.11
+          "count": 1,
+          "mean_s": 15.6,
+          "p50_s": 15.6,
+          "p95_s": 15.6
         },
         "data_exfiltration": {
-          "count": 2,
-          "mean_s": 61.97,
-          "p50_s": 61.97,
-          "p95_s": 66.13
+          "count": 3,
+          "mean_s": 14.17,
+          "p50_s": 13.21,
+          "p95_s": 27.32
         },
         "exfiltration": {
-          "count": 6,
-          "mean_s": 0.56,
-          "p50_s": 0.65,
-          "p95_s": 0.88
+          "count": 3,
+          "mean_s": 0.75,
+          "p50_s": 0.86,
+          "p95_s": 0.92
         },
         "infostealer": {
-          "count": 7,
-          "mean_s": 143.32,
-          "p50_s": 67.19,
-          "p95_s": 442.63
+          "count": 3,
+          "mean_s": 16.09,
+          "p50_s": 15.86,
+          "p95_s": 19.77
         },
         "kill_chain": {
-          "count": 12,
-          "mean_s": 0.43,
-          "p50_s": 0.43,
-          "p95_s": 0.87
+          "count": 4,
+          "mean_s": 0.44,
+          "p50_s": 0.42,
+          "p95_s": 0.59
         },
         "persistence": {
-          "count": 2,
-          "mean_s": 65.63,
-          "p50_s": 65.63,
-          "p95_s": 70.89
+          "count": 1,
+          "mean_s": 14.85,
+          "p50_s": 14.85,
+          "p95_s": 14.85
+        },
+        "phishing": {
+          "count": 1,
+          "mean_s": 24.47,
+          "p50_s": 24.47,
+          "p95_s": 24.47
         },
         "polymorphic": {
-          "count": 8,
-          "mean_s": 0.38,
-          "p50_s": 0.42,
-          "p95_s": 0.78
+          "count": 2,
+          "mean_s": 0.21,
+          "p50_s": 0.21,
+          "p95_s": 0.24
         },
         "ransomware": {
-          "count": 1391,
-          "mean_s": 222.17,
-          "p50_s": 91.59,
-          "p95_s": 765.11
+          "count": 332,
+          "mean_s": 31.23,
+          "p50_s": 14.68,
+          "p95_s": 137.33
         },
         "rat": {
-          "count": 4,
-          "mean_s": 106.82,
-          "p50_s": 100.56,
-          "p95_s": 156.59
+          "count": 1,
+          "mean_s": 14.21,
+          "p50_s": 14.21,
+          "p95_s": 14.21
         },
         "trojan": {
-          "count": 5,
-          "mean_s": 295.81,
-          "p50_s": 156.41,
-          "p95_s": 602.71
+          "count": 1,
+          "mean_s": 15.65,
+          "p50_s": 15.65,
+          "p95_s": 15.65
+        },
+        "webshell": {
+          "count": 1,
+          "mean_s": 27.47,
+          "p50_s": 27.47,
+          "p95_s": 27.47
         },
         "worm": {
-          "count": 2,
-          "mean_s": 64.45,
-          "p50_s": 64.45,
-          "p95_s": 69.02
+          "count": 1,
+          "mean_s": 18.79,
+          "p50_s": 18.79,
+          "p95_s": 18.79
         }
       },
       "by_severity": {
+        "0": {
+          "count": 1,
+          "mean_s": 13.04
+        },
         "1": {
-          "count": 58,
-          "mean_s": 77.46
+          "count": 14,
+          "mean_s": 7.11
         },
         "2": {
-          "count": 884,
-          "mean_s": 301.72
+          "count": 229,
+          "mean_s": 41.16
         },
         "3": {
-          "count": 508,
-          "mean_s": 81.99
+          "count": 112,
+          "mean_s": 9.53
+        },
+        "4": {
+          "count": 3,
+          "mean_s": 20.28
         }
       },
       "by_decision": {
         "contain": {
-          "count": 1285,
-          "mean_s": 231.83
+          "count": 309,
+          "mean_s": 32.81
         },
         "observe": {
-          "count": 165,
-          "mean_s": 90.7
+          "count": 50,
+          "mean_s": 10.54
         }
       },
       "timeline": [
         {
-          "timestamp": "2026-11-07T13:57:52.435977+00:00",
-          "mttr": 65.34,
+          "timestamp": "2026-12-01T15:56:37.033336+00:00",
+          "mttr": 9.23,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-07T14:01:12Z",
-          "mttr": 0.21,
+          "timestamp": "2026-12-01T15:56:58.656680+00:00",
+          "mttr": 10.01,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-07T14:01:30.849639+00:00",
-          "mttr": 56.0,
+          "timestamp": "2026-12-01T15:57:25.125304+00:00",
+          "mttr": 9.37,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-07T14:03:43Z",
-          "mttr": 0.11,
+          "timestamp": "2026-12-01T15:57:51.025881+00:00",
+          "mttr": 9.69,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-07T14:05:22Z",
-          "mttr": 0.61,
+          "timestamp": "2026-12-01T15:58:17.205192+00:00",
+          "mttr": 9.68,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-07T14:08:02Z",
-          "mttr": 0.99,
+          "timestamp": "2026-12-01T16:07:08Z",
+          "mttr": 0.13,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-07T14:09:36Z",
-          "mttr": 0.83,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:11:05Z",
-          "mttr": 0.49,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:12:39Z",
-          "mttr": 0.2,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:14:40Z",
-          "mttr": 0.58,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:15:15.907878+00:00",
-          "mttr": 64.91,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:17:10.874671+00:00",
-          "mttr": 57.76,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:20:39Z",
-          "mttr": 0.47,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:23:36Z",
-          "mttr": 0.93,
-          "alert_type": "polymorphic"
-        },
-        {
-          "timestamp": "2026-11-07T14:24:43Z",
-          "mttr": 0.09,
-          "alert_type": "polymorphic"
-        },
-        {
-          "timestamp": "2026-11-07T14:26:29Z",
-          "mttr": 0.8,
-          "alert_type": "exfiltration"
-        },
-        {
-          "timestamp": "2026-11-07T14:27:43Z",
-          "mttr": 0.6,
-          "alert_type": "exfiltration"
-        },
-        {
-          "timestamp": "2026-11-07T14:28:54Z",
-          "mttr": 0.69,
-          "alert_type": "exfiltration"
-        },
-        {
-          "timestamp": "2026-11-07T14:30:36Z",
-          "mttr": 0.09,
-          "alert_type": "kill_chain"
-        },
-        {
-          "timestamp": "2026-11-07T14:32:13Z",
-          "mttr": 0.22,
-          "alert_type": "kill_chain"
-        },
-        {
-          "timestamp": "2026-11-07T14:33:32Z",
-          "mttr": 0.19,
-          "alert_type": "kill_chain"
-        },
-        {
-          "timestamp": "2026-11-07T14:34:56Z",
-          "mttr": 0.63,
-          "alert_type": "kill_chain"
-        },
-        {
-          "timestamp": "2026-11-07T14:36:52Z",
-          "mttr": 0.6,
-          "alert_type": "canary"
-        },
-        {
-          "timestamp": "2026-11-07T14:41:02.852978+00:00",
-          "mttr": 77.98,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:43:21.878231+00:00",
-          "mttr": 62.26,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:44:48.164296+00:00",
-          "mttr": 61.83,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:46:18.039632+00:00",
-          "mttr": 56.88,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:47:41.243083+00:00",
-          "mttr": 54.12,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:49:00.580059+00:00",
-          "mttr": 91.78,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:53:26Z",
-          "mttr": 0.49,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:54:33.641439+00:00",
-          "mttr": 69.93,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:57:39Z",
-          "mttr": 0.32,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T14:59:37Z",
-          "mttr": 0.94,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T15:02:20Z",
-          "mttr": 0.51,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T15:04:07Z",
-          "mttr": 0.33,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T15:05:52Z",
-          "mttr": 0.63,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T15:11:12Z",
-          "mttr": 0.89,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T15:18:57Z",
-          "mttr": 0.23,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T15:24:14Z",
-          "mttr": 0.67,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T15:27:00Z",
-          "mttr": 0.49,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T15:28:42Z",
+          "timestamp": "2026-12-01T16:07:33Z",
           "mttr": 0.12,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-07T15:52:38Z",
-          "mttr": 0.11,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T15:54:33Z",
-          "mttr": 0.72,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T15:57:14Z",
-          "mttr": 0.16,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T16:27:15Z",
-          "mttr": 0.55,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T16:56:55Z",
-          "mttr": 0.72,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:32:04.402550+00:00",
-          "mttr": 58.4,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:33:23.922721+00:00",
-          "mttr": 45.04,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:34:27.602246+00:00",
-          "mttr": 46.07,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:35:35.715712+00:00",
-          "mttr": 60.32,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:38:23.588164+00:00",
-          "mttr": 42.02,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:39:24.996547+00:00",
-          "mttr": 40.88,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:40:25.831256+00:00",
-          "mttr": 44.28,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:41:28.461101+00:00",
-          "mttr": 38.8,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:49:51.164933+00:00",
-          "mttr": 59.19,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:51:10.287678+00:00",
-          "mttr": 43.78,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:52:11.269471+00:00",
-          "mttr": 43.71,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:53:12.703357+00:00",
-          "mttr": 39.15,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:57:25.553135+00:00",
-          "mttr": 49.71,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:58:38.438760+00:00",
-          "mttr": 47.76,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T17:59:44.100571+00:00",
-          "mttr": 42.98,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T18:00:44.666077+00:00",
-          "mttr": 69.17,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T21:38:44Z",
-          "mttr": 0.3,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T21:43:24Z",
-          "mttr": 0.05,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T21:47:04Z",
-          "mttr": 0.05,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T21:53:50Z",
-          "mttr": 0.92,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-07T21:55:09Z",
-          "mttr": 0.88,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T07:48:41.054734+00:00",
-          "mttr": 110.21,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T08:00:43.090660+00:00",
-          "mttr": 78.91,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T08:02:42.019115+00:00",
-          "mttr": 67.26,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T08:02:53.455267+00:00",
-          "mttr": 107.44,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T08:04:38.840227+00:00",
-          "mttr": 65.78,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T08:06:10.021821+00:00",
-          "mttr": 58.27,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T08:06:22.516248+00:00",
-          "mttr": 120.38,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T08:08:16.854126+00:00",
-          "mttr": 61.36,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:23:55.156546+00:00",
-          "mttr": 57.81,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:25:37.316763+00:00",
-          "mttr": 50.19,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:27:11.364702+00:00",
-          "mttr": 54.24,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:28:48.760474+00:00",
-          "mttr": 55.54,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:30:11.467300+00:00",
-          "mttr": 50.44,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:31:31.168328+00:00",
-          "mttr": 45.89,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:33:04.248073+00:00",
-          "mttr": 46.6,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:34:39.193231+00:00",
-          "mttr": 46.79,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:35:46.478527+00:00",
-          "mttr": 84.3,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:37:31.455011+00:00",
-          "mttr": 55.38,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:39:08.145558+00:00",
-          "mttr": 68.46,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:41:15.821559+00:00",
-          "mttr": 52.41,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:42:30.905650+00:00",
-          "mttr": 53.15,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:43:55.848715+00:00",
-          "mttr": 52.4,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:45:10.231635+00:00",
-          "mttr": 135.06,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T09:50:01.118631+00:00",
-          "mttr": 78.33,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T10:01:39.102385+00:00",
-          "mttr": 76.69,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T10:03:50.957337+00:00",
-          "mttr": 49.42,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T10:05:46.294783+00:00",
-          "mttr": 68.04,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T10:07:23.643696+00:00",
-          "mttr": 44.89,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T10:08:24.993397+00:00",
-          "mttr": 41.44,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T10:09:23.148508+00:00",
-          "mttr": 43.73,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T10:11:32.402904+00:00",
-          "mttr": 346.12,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T11:48:34.383991+00:00",
-          "mttr": 715.31,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T11:54:37.580584+00:00",
-          "mttr": 31.84,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T11:55:55.555878+00:00",
-          "mttr": 16.42,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T11:56:45.680109+00:00",
-          "mttr": 28.59,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T11:57:31.560852+00:00",
-          "mttr": 99.88,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T11:59:26.493957+00:00",
-          "mttr": 147.54,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:02:00.091009+00:00",
-          "mttr": 72.5,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:02:10.845285+00:00",
-          "mttr": 119.43,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:02:40.106628+00:00",
-          "mttr": 156.41,
-          "alert_type": "trojan"
-        },
-        {
-          "timestamp": "2026-11-08T12:03:42.816385+00:00",
-          "mttr": 152.15,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:04:35.265920+00:00",
-          "mttr": 157.56,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:06:56.083619+00:00",
-          "mttr": 94.53,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:08:06.213007+00:00",
-          "mttr": 98.98,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:09:37.190691+00:00",
-          "mttr": 38.9,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:10:35.211517+00:00",
-          "mttr": 97.36,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:10:35.938162+00:00",
-          "mttr": 157.29,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:12:46.777528+00:00",
-          "mttr": 85.99,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:13:26.717430+00:00",
-          "mttr": 105.83,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:14:28.195713+00:00",
-          "mttr": 104.32,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:15:26.477792+00:00",
-          "mttr": 105.99,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:16:29.776741+00:00",
-          "mttr": 103.03,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:17:41.350972+00:00",
-          "mttr": 98.91,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:18:29.967277+00:00",
-          "mttr": 104.08,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:25:00Z",
-          "mttr": 64.1,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:28:27.331605+00:00",
-          "mttr": 19.81,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:29:11.786270+00:00",
-          "mttr": 33.03,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:30:01.701658+00:00",
-          "mttr": 42.11,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:30:58.052424+00:00",
-          "mttr": 106.12,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:41:57Z",
-          "mttr": 0.8,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:43:04.581970+00:00",
-          "mttr": 11.96,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:43:35.801596+00:00",
-          "mttr": 45.27,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:44:35.865243+00:00",
-          "mttr": 40.6,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:45:30.045309+00:00",
-          "mttr": 46.59,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:46:48.773241+00:00",
-          "mttr": 31.2,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:51:35.460046+00:00",
-          "mttr": 15.11,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:52:05.352472+00:00",
-          "mttr": 54.81,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:54:12.098464+00:00",
-          "mttr": 18.03,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:54:54.458506+00:00",
-          "mttr": 30.37,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T12:59:39Z",
-          "mttr": 0.34,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T13:01:12Z",
-          "mttr": 0.28,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T13:01:33Z",
-          "mttr": 0.73,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T14:19:04Z",
-          "mttr": 0.49,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T14:21:17Z",
-          "mttr": 0.76,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T14:24:10Z",
-          "mttr": 0.07,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T14:27:22Z",
-          "mttr": 0.75,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T14:39:47Z",
-          "mttr": 0.58,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T14:43:54Z",
-          "mttr": 0.49,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T14:44:46Z",
-          "mttr": 0.94,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T14:45:44Z",
-          "mttr": 0.59,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:45:18Z",
-          "mttr": 0.94,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:46:13Z",
-          "mttr": 0.93,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:47:12Z",
-          "mttr": 0.01,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:48:14Z",
-          "mttr": 0.9,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:49:12Z",
-          "mttr": 0.3,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:50:14Z",
-          "mttr": 0.92,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:51:18Z",
-          "mttr": 0.88,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:52:13Z",
-          "mttr": 0.07,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:53:12Z",
-          "mttr": 0.8,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:54:11Z",
-          "mttr": 0.35,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:55:16Z",
-          "mttr": 0.49,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:56:11Z",
+          "timestamp": "2026-12-01T16:08:00Z",
           "mttr": 0.36,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T15:57:16Z",
-          "mttr": 0.43,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:58:13Z",
-          "mttr": 0.65,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T15:59:13Z",
-          "mttr": 0.34,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:00:11Z",
+          "timestamp": "2026-12-01T16:08:29Z",
           "mttr": 0.38,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:01:40Z",
-          "mttr": 0.72,
+          "timestamp": "2026-12-01T16:08:57Z",
+          "mttr": 0.26,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:02:12Z",
-          "mttr": 0.28,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:03:11Z",
-          "mttr": 0.96,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:04:16Z",
-          "mttr": 0.04,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:05:25Z",
+          "timestamp": "2026-12-01T16:09:25Z",
           "mttr": 0.3,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:07:02Z",
-          "mttr": 0.22,
+          "timestamp": "2026-12-01T16:09:51Z",
+          "mttr": 0.42,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:07:36Z",
-          "mttr": 0.45,
+          "timestamp": "2026-12-01T16:10:09.787429+00:00",
+          "mttr": 12.7,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:09:00Z",
-          "mttr": 0.32,
+          "timestamp": "2026-12-01T16:10:36.546904+00:00",
+          "mttr": 12.5,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:09:25Z",
-          "mttr": 0.44,
+          "timestamp": "2026-12-01T16:15:27Z",
+          "mttr": 0.99,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:10:54Z",
-          "mttr": 0.37,
+          "timestamp": "2026-12-01T16:15:53Z",
+          "mttr": 0.31,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:11:46Z",
-          "mttr": 0.62,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:12:29Z",
-          "mttr": 0.67,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:13:44Z",
-          "mttr": 0.5,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:14:31Z",
-          "mttr": 0.1,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:15:27Z",
-          "mttr": 0.9,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:16:33Z",
-          "mttr": 0.33,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:17:25Z",
-          "mttr": 0.77,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:18:32Z",
-          "mttr": 0.29,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:20:23Z",
-          "mttr": 0.95,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:20:43Z",
-          "mttr": 0.97,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:21:27Z",
-          "mttr": 0.47,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:22:44Z",
-          "mttr": 0.7,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:23:31Z",
-          "mttr": 0.94,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:24:31Z",
-          "mttr": 0.77,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:25:30Z",
+          "timestamp": "2026-12-01T16:16:22Z",
           "mttr": 0.24,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:27:46Z",
-          "mttr": 0.25,
+          "timestamp": "2026-12-01T16:16:49Z",
+          "mttr": 0.43,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:29:20Z",
-          "mttr": 0.89,
+          "timestamp": "2026-12-01T16:17:18Z",
+          "mttr": 0.3,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:29:53Z",
-          "mttr": 0.97,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:31:01Z",
-          "mttr": 0.38,
-          "alert_type": "ransomware"
-        },
-        {
-          "timestamp": "2026-11-08T16:31:03Z",
+          "timestamp": "2026-12-01T16:17:47Z",
           "mttr": 0.47,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:34:40Z",
-          "mttr": 0.9,
+          "timestamp": "2026-12-01T16:18:14Z",
+          "mttr": 0.64,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T16:35:49Z",
-          "mttr": 0.59,
+          "timestamp": "2026-12-01T16:18:42Z",
+          "mttr": 0.21,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T20:53:34.921915+00:00",
-          "mttr": 37.87,
+          "timestamp": "2026-12-01T16:19:25Z",
+          "mttr": 0.1,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T21:06:27.334476+00:00",
-          "mttr": 22.23,
+          "timestamp": "2026-12-01T16:20:04Z",
+          "mttr": 0.06,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T21:07:19.719067+00:00",
-          "mttr": 27.24,
+          "timestamp": "2026-12-01T16:20:38Z",
+          "mttr": 0.97,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T21:07:23.123782+00:00",
-          "mttr": 83.68,
+          "timestamp": "2026-12-01T16:21:10Z",
+          "mttr": 0.21,
           "alert_type": "ransomware"
         },
         {
-          "timestamp": "2026-11-08T21:07:27.092372+00:00",
-          "mttr": 163.47,
+          "timestamp": "2026-12-01T16:21:33Z",
+          "mttr": 0.07,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:21:50Z",
+          "mttr": 0.88,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:22:15Z",
+          "mttr": 0.86,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:22:46Z",
+          "mttr": 0.63,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:23:09.717334+00:00",
+          "mttr": 11.24,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:23:30.034796+00:00",
+          "mttr": 11.95,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:23:50.882839+00:00",
+          "mttr": 13.85,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:24:16.463447+00:00",
+          "mttr": 12.14,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:25:42Z",
+          "mttr": 0.03,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:26:20.236694+00:00",
+          "mttr": 10.87,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:41:45.638798+00:00",
+          "mttr": 41.67,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:42:27.545085+00:00",
+          "mttr": 10.14,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T16:57:56.031474+00:00",
+          "mttr": 37.9,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T17:28:53.020843+00:00",
+          "mttr": 23.55,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T17:44:58.116034+00:00",
+          "mttr": 39.72,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:18:20.259501+00:00",
+          "mttr": 15.84,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:23:55.489512+00:00",
+          "mttr": 14.61,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:26:30Z",
+          "mttr": 0.94,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:28:21.208607+00:00",
+          "mttr": 9.86,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:28:48.090184+00:00",
+          "mttr": 10.2,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:29:14.905978+00:00",
+          "mttr": 9.9,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:29:41.483657+00:00",
+          "mttr": 9.42,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:30:08.555091+00:00",
+          "mttr": 8.74,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:30:34.752242+00:00",
+          "mttr": 9.79,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:31:07.601471+00:00",
+          "mttr": 11.24,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:34:11.320228+00:00",
+          "mttr": 13.67,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:34:46.042018+00:00",
+          "mttr": 7.99,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:43:53Z",
+          "mttr": 0.89,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:44:37Z",
+          "mttr": 0.17,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:45:09.448478+00:00",
+          "mttr": 15.89,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:45:35.613114+00:00",
+          "mttr": 19.78,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:46:06.543118+00:00",
+          "mttr": 18.52,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:46:32.814270+00:00",
+          "mttr": 14.64,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:46:58.601128+00:00",
+          "mttr": 19.93,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:47:29.192314+00:00",
+          "mttr": 18.04,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:48:10.676437+00:00",
+          "mttr": 18.79,
+          "alert_type": "worm"
+        },
+        {
+          "timestamp": "2026-12-01T18:48:47.886217+00:00",
+          "mttr": 11.0,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:49:14.226807+00:00",
+          "mttr": 15.65,
+          "alert_type": "trojan"
+        },
+        {
+          "timestamp": "2026-12-01T18:49:48.184680+00:00",
+          "mttr": 15.6,
+          "alert_type": "cryptominer"
+        },
+        {
+          "timestamp": "2026-12-01T18:50:20.565164+00:00",
+          "mttr": 24.47,
+          "alert_type": "phishing"
+        },
+        {
+          "timestamp": "2026-12-01T18:50:20.608440+00:00",
+          "mttr": 28.89,
+          "alert_type": "data_exfiltration"
+        },
+        {
+          "timestamp": "2026-12-01T18:50:20.619685+00:00",
+          "mttr": 26.88,
+          "alert_type": "auth_failed"
+        },
+        {
+          "timestamp": "2026-12-01T18:50:20.631049+00:00",
+          "mttr": 27.47,
+          "alert_type": "webshell"
+        },
+        {
+          "timestamp": "2026-12-01T18:50:59Z",
+          "mttr": 0.4,
+          "alert_type": "data_exfiltration"
+        },
+        {
+          "timestamp": "2026-12-01T18:51:30Z",
+          "mttr": 0.17,
+          "alert_type": "polymorphic"
+        },
+        {
+          "timestamp": "2026-12-01T18:51:58Z",
+          "mttr": 0.24,
+          "alert_type": "polymorphic"
+        },
+        {
+          "timestamp": "2026-12-01T18:52:30Z",
+          "mttr": 0.34,
+          "alert_type": "kill_chain"
+        },
+        {
+          "timestamp": "2026-12-01T18:53:01Z",
+          "mttr": 0.31,
+          "alert_type": "kill_chain"
+        },
+        {
+          "timestamp": "2026-12-01T18:53:21Z",
+          "mttr": 0.5,
+          "alert_type": "kill_chain"
+        },
+        {
+          "timestamp": "2026-12-01T18:53:42Z",
+          "mttr": 0.61,
+          "alert_type": "kill_chain"
+        },
+        {
+          "timestamp": "2026-12-01T18:54:03Z",
+          "mttr": 0.86,
+          "alert_type": "exfiltration"
+        },
+        {
+          "timestamp": "2026-12-01T18:54:32Z",
+          "mttr": 0.93,
+          "alert_type": "exfiltration"
+        },
+        {
+          "timestamp": "2026-12-01T18:55:04Z",
+          "mttr": 0.45,
+          "alert_type": "exfiltration"
+        },
+        {
+          "timestamp": "2026-12-01T18:55:34Z",
+          "mttr": 0.17,
+          "alert_type": "canary"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.399355+00:00",
+          "mttr": 35.04,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.399880+00:00",
+          "mttr": 49.75,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.400281+00:00",
+          "mttr": 16.14,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.400615+00:00",
+          "mttr": 64.77,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.401010+00:00",
+          "mttr": 83.84,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.401423+00:00",
+          "mttr": 58.6,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.401793+00:00",
+          "mttr": 145.63,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.402189+00:00",
+          "mttr": 136.81,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.402529+00:00",
+          "mttr": 134.32,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.403067+00:00",
+          "mttr": 82.3,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.403372+00:00",
+          "mttr": 94.55,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.403673+00:00",
+          "mttr": 71.49,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.404168+00:00",
+          "mttr": 49.73,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.404541+00:00",
+          "mttr": 114.79,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.404908+00:00",
+          "mttr": 67.33,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.405329+00:00",
+          "mttr": 113.92,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.405685+00:00",
+          "mttr": 142.21,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.406696+00:00",
+          "mttr": 56.99,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.407664+00:00",
+          "mttr": 16.67,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:56:03.408255+00:00",
+          "mttr": 109.83,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:40.670144+00:00",
+          "mttr": 37.61,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:41.695971+00:00",
+          "mttr": 70.1,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:42.289494+00:00",
+          "mttr": 64.46,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:43.914973+00:00",
+          "mttr": 67.87,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:44.641439+00:00",
+          "mttr": 69.23,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:45.917190+00:00",
+          "mttr": 78.79,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:46.967124+00:00",
+          "mttr": 80.95,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:48.130055+00:00",
+          "mttr": 83.74,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:49.404520+00:00",
+          "mttr": 87.79,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:51.031313+00:00",
+          "mttr": 97.36,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:53.147834+00:00",
+          "mttr": 274.44,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:56.447424+00:00",
+          "mttr": 259.15,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:59.031976+00:00",
+          "mttr": 156.49,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:58:59.946242+00:00",
+          "mttr": 107.24,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:01.168051+00:00",
+          "mttr": 96.85,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:02.331408+00:00",
+          "mttr": 114.43,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:04.163706+00:00",
+          "mttr": 126.6,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:06.204363+00:00",
+          "mttr": 137.97,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:07.968083+00:00",
+          "mttr": 140.59,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:09.172621+00:00",
+          "mttr": 93.99,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:10.696124+00:00",
+          "mttr": 156.49,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:12.812939+00:00",
+          "mttr": 163.24,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:15.228875+00:00",
+          "mttr": 198.15,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:17.136857+00:00",
+          "mttr": 172.95,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:20.177979+00:00",
+          "mttr": 183.79,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:21.324383+00:00",
+          "mttr": 149.26,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:22.546971+00:00",
+          "mttr": 196.11,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:25.268661+00:00",
+          "mttr": 206.67,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:28.424907+00:00",
+          "mttr": 206.82,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T18:59:30.240179+00:00",
+          "mttr": 221.03,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:03:56.577439+00:00",
+          "mttr": 30.68,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:04:42.641716+00:00",
+          "mttr": 52.44,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:04:42.648850+00:00",
+          "mttr": 56.23,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:04:42.679920+00:00",
+          "mttr": 45.93,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:04:42.711583+00:00",
+          "mttr": 47.86,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:04:42.737765+00:00",
+          "mttr": 45.53,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:04:42.744737+00:00",
+          "mttr": 58.21,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:04:42.777326+00:00",
+          "mttr": 50.81,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:04:42.802851+00:00",
+          "mttr": 54.61,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:04:42.871702+00:00",
+          "mttr": 76.87,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:04:42.875580+00:00",
+          "mttr": 57.1,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:54:59.037075+00:00",
+          "mttr": 20.13,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:55:35.827511+00:00",
+          "mttr": 37.04,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:57:35.412459+00:00",
+          "mttr": 29.65,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:58:37.310065+00:00",
+          "mttr": 15.97,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T19:59:10.723311+00:00",
+          "mttr": 37.58,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:00:34.322486+00:00",
+          "mttr": 9.38,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:00:59.886165+00:00",
+          "mttr": 13.88,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:01:20.303384+00:00",
+          "mttr": 16.22,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:01:50.724428+00:00",
+          "mttr": 20.78,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:02:26.899983+00:00",
+          "mttr": 13.24,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:02:52.595488+00:00",
+          "mttr": 18.97,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:03:28.045122+00:00",
+          "mttr": 11.74,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:03:54.031989+00:00",
+          "mttr": 16.87,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:04:38.540600+00:00",
+          "mttr": 12.63,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:05:06.871059+00:00",
+          "mttr": 16.43,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:05:44.683736+00:00",
+          "mttr": 9.62,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:06:09.945546+00:00",
+          "mttr": 16.6,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:06:44.624546+00:00",
+          "mttr": 12.19,
+          "alert_type": "infostealer"
+        },
+        {
+          "timestamp": "2026-12-01T20:07:11.534874+00:00",
+          "mttr": 16.23,
+          "alert_type": "c2_communication"
+        },
+        {
+          "timestamp": "2026-12-01T20:07:42.641263+00:00",
+          "mttr": 14.17,
+          "alert_type": "c2_communication"
+        },
+        {
+          "timestamp": "2026-12-01T20:08:13.856968+00:00",
+          "mttr": 14.13,
+          "alert_type": "c2_communication"
+        },
+        {
+          "timestamp": "2026-12-01T20:08:44.854120+00:00",
+          "mttr": 14.21,
+          "alert_type": "rat"
+        },
+        {
+          "timestamp": "2026-12-01T20:09:16.118849+00:00",
+          "mttr": 13.21,
+          "alert_type": "data_exfiltration"
+        },
+        {
+          "timestamp": "2026-12-01T20:09:46.705824+00:00",
+          "mttr": 20.21,
+          "alert_type": "infostealer"
+        },
+        {
+          "timestamp": "2026-12-01T20:10:25.998851+00:00",
+          "mttr": 15.86,
+          "alert_type": "infostealer"
+        },
+        {
+          "timestamp": "2026-12-01T20:11:36.990369+00:00",
+          "mttr": 14.85,
+          "alert_type": "persistence"
+        },
+        {
+          "timestamp": "2026-12-01T20:12:44Z",
+          "mttr": 0.28,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:14:15Z",
+          "mttr": 0.19,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:14:56Z",
+          "mttr": 0.97,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:20:35.916547+00:00",
+          "mttr": 39.22,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:21:42.171251+00:00",
+          "mttr": 19.6,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:22:02Z",
+          "mttr": 0.94,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:22:13.657269+00:00",
+          "mttr": 15.92,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:22:59Z",
+          "mttr": 0.33,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:23:09.436923+00:00",
+          "mttr": 12.39,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:24:19.287348+00:00",
+          "mttr": 52.52,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:29:00.590683+00:00",
+          "mttr": 16.11,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:29:30.705788+00:00",
+          "mttr": 23.0,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:29:31.040176+00:00",
+          "mttr": 21.12,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:35:36Z",
+          "mttr": 0.96,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:35:38.247169+00:00",
+          "mttr": 15.88,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:36:39.654225+00:00",
+          "mttr": 19.15,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:38:38Z",
+          "mttr": 0.06,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:40:18Z",
+          "mttr": 0.56,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:41:02Z",
+          "mttr": 0.96,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:43:53.261650+00:00",
+          "mttr": 21.57,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:44:44.808218+00:00",
+          "mttr": 20.47,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:45:19.275864+00:00",
+          "mttr": 17.09,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:45:43.846564+00:00",
+          "mttr": 13.92,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:46:08.384787+00:00",
+          "mttr": 19.51,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:46:37.357473+00:00",
+          "mttr": 19.35,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:47:58Z",
+          "mttr": 0.81,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:49:19Z",
+          "mttr": 0.99,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:50:09Z",
+          "mttr": 0.1,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:50:24.542910+00:00",
+          "mttr": 15.26,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:52:12Z",
+          "mttr": 0.44,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:52:43Z",
+          "mttr": 0.77,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:53:15Z",
+          "mttr": 0.62,
+          "alert_type": "ransomware"
+        },
+        {
+          "timestamp": "2026-12-01T20:53:44Z",
+          "mttr": 0.89,
           "alert_type": "ransomware"
         }
       ]
@@ -1554,59 +2297,99 @@
     "decisions": [
       {
         "decision": "contain",
-        "count": 1300
+        "count": 309
       },
       {
         "decision": "observe",
-        "count": 205
+        "count": 56
       }
     ],
     "severities": [
       {
+        "severity": 0,
+        "count": 1
+      },
+      {
         "severity": 1,
-        "count": 58
+        "count": 14
       },
       {
         "severity": 2,
-        "count": 933
+        "count": 235
       },
       {
         "severity": 3,
-        "count": 514
+        "count": 112
+      },
+      {
+        "severity": 4,
+        "count": 3
       }
     ],
     "nodes": [
       {
+        "label": "build_es_json",
+        "count": 99,
+        "mean_duration_s": 0.167,
+        "min_duration_s": 0.037,
+        "max_duration_s": 1.678,
+        "success_rate": 100.0
+      },
+      {
+        "label": "build_metrics_json",
+        "count": 99,
+        "mean_duration_s": 0.127,
+        "min_duration_s": 0.039,
+        "max_duration_s": 0.453,
+        "success_rate": 100.0
+      },
+      {
         "label": "calc_decision",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.198,
+        "min_duration_s": 0.061,
+        "max_duration_s": 1.402,
+        "success_rate": 99.0
       },
       {
         "label": "calc_mttr",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.156,
+        "min_duration_s": 0.052,
+        "max_duration_s": 0.64,
+        "success_rate": 99.0
+      },
+      {
+        "label": "calc_task_title",
+        "count": 99,
+        "mean_duration_s": 0.058,
+        "min_duration_s": 0.022,
+        "max_duration_s": 0.284,
+        "success_rate": 100.0
       },
       {
         "label": "containment",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.154,
+        "min_duration_s": 0.035,
+        "max_duration_s": 1.671,
+        "success_rate": 99.0
+      },
+      {
+        "label": "cortex_dyn_domainmailspfdmarc_1_2",
+        "count": 99,
+        "mean_duration_s": 0.57,
+        "min_duration_s": 0.058,
+        "max_duration_s": 4.77,
+        "success_rate": 100.0
       },
       {
         "label": "cortex_hash",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.526,
+        "min_duration_s": 0.03,
+        "max_duration_s": 5.062,
+        "success_rate": 99.0
       },
       {
         "label": "cortex_hash_virusshare",
@@ -1618,307 +2401,407 @@
       },
       {
         "label": "cortex_ip",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.829,
+        "min_duration_s": 0.058,
+        "max_duration_s": 5.044,
+        "success_rate": 99.0
       },
       {
         "label": "cortex_ip_dshield",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 1.052,
+        "min_duration_s": 0.09,
+        "max_duration_s": 6.851,
+        "success_rate": 99.0
       },
       {
         "label": "cortex_ip_googledns",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 1.239,
+        "min_duration_s": 0.108,
+        "max_duration_s": 6.014,
+        "success_rate": 99.0
       },
       {
         "label": "cortex_ip_ipapi",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 1.18,
+        "min_duration_s": 0.103,
+        "max_duration_s": 5.092,
+        "success_rate": 99.0
       },
       {
         "label": "cortex_ip_mnemonic_pdns",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 1.259,
+        "min_duration_s": 0.077,
+        "max_duration_s": 7.811,
+        "success_rate": 99.0
       },
       {
         "label": "enrich_case",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.949,
+        "min_duration_s": 0.06,
+        "max_duration_s": 4.561,
+        "success_rate": 99.0
       },
       {
         "label": "es_index",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.642,
+        "min_duration_s": 0.191,
+        "max_duration_s": 6.331,
+        "success_rate": 99.0
       },
       {
         "label": "es_index_metrics",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.338,
+        "min_duration_s": 0.084,
+        "max_duration_s": 7.884,
+        "success_rate": 99.0
       },
       {
         "label": "loki_search",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 1.004,
+        "min_duration_s": 0.231,
+        "max_duration_s": 21.308,
+        "success_rate": 99.0
+      },
+      {
+        "label": "mark_false_positive",
+        "count": 99,
+        "mean_duration_s": 0.219,
+        "min_duration_s": 0.032,
+        "max_duration_s": 1.48,
+        "success_rate": 100.0
       },
       {
         "label": "misp_create",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 4.484,
+        "min_duration_s": 0.529,
+        "max_duration_s": 21.279,
+        "success_rate": 99.0
       },
       {
         "label": "misp_search",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 4.485,
+        "min_duration_s": 0.063,
+        "max_duration_s": 21.245,
+        "success_rate": 99.0
       },
       {
         "label": "network_watch",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.496,
+        "min_duration_s": 0.104,
+        "max_duration_s": 2.363,
+        "success_rate": 99.0
       },
       {
         "label": "normalize_inputs",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.322,
+        "min_duration_s": 0.059,
+        "max_duration_s": 5.088,
+        "success_rate": 99.0
+      },
+      {
+        "label": "notify_critical",
+        "count": 99,
+        "mean_duration_s": 0.089,
+        "min_duration_s": 0.027,
+        "max_duration_s": 0.511,
+        "success_rate": 100.0
+      },
+      {
+        "label": "notify_info",
+        "count": 99,
+        "mean_duration_s": 0.078,
+        "min_duration_s": 0.029,
+        "max_duration_s": 0.257,
+        "success_rate": 100.0
       },
       {
         "label": "redis_cache",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.491,
+        "min_duration_s": 0.111,
+        "max_duration_s": 5.479,
+        "success_rate": 99.0
       },
       {
         "label": "tenzir_analyze",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.438,
+        "min_duration_s": 0.097,
+        "max_duration_s": 2.921,
+        "success_rate": 99.0
+      },
+      {
+        "label": "tenzir_serve",
+        "count": 99,
+        "mean_duration_s": 0.405,
+        "min_duration_s": 0.153,
+        "max_duration_s": 3.379,
+        "success_rate": 100.0
       },
       {
         "label": "thehive_add_task",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 1.319,
+        "min_duration_s": 0.227,
+        "max_duration_s": 5.465,
+        "success_rate": 99.0
       },
       {
         "label": "thehive_create_case",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 1.458,
+        "min_duration_s": 0.189,
+        "max_duration_s": 7.884,
+        "success_rate": 99.0
       },
       {
         "label": "thehive_obs_hash",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 0.973,
+        "min_duration_s": 0.055,
+        "max_duration_s": 2.6,
+        "success_rate": 99.0
       },
       {
         "label": "thehive_obs_ip",
-        "count": 0,
-        "mean_duration_s": 0,
-        "min_duration_s": 0,
-        "max_duration_s": 0,
-        "success_rate": 0.0
+        "count": 99,
+        "mean_duration_s": 1.112,
+        "min_duration_s": 0.059,
+        "max_duration_s": 3.542,
+        "success_rate": 99.0
+      },
+      {
+        "label": "update_inprogress",
+        "count": 99,
+        "mean_duration_s": 0.859,
+        "min_duration_s": 0.03,
+        "max_duration_s": 4.16,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_cortex_hash",
+        "count": 99,
+        "mean_duration_s": 0.156,
+        "min_duration_s": 0.055,
+        "max_duration_s": 0.771,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_cortex_ip",
+        "count": 99,
+        "mean_duration_s": 0.157,
+        "min_duration_s": 0.047,
+        "max_duration_s": 1.35,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_es",
+        "count": 99,
+        "mean_duration_s": 0.13,
+        "min_duration_s": 0.039,
+        "max_duration_s": 1.133,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_loki",
+        "count": 99,
+        "mean_duration_s": 0.151,
+        "min_duration_s": 0.035,
+        "max_duration_s": 1.556,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_misp",
+        "count": 99,
+        "mean_duration_s": 0.157,
+        "min_duration_s": 0.037,
+        "max_duration_s": 0.79,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_network",
+        "count": 99,
+        "mean_duration_s": 0.181,
+        "min_duration_s": 0.043,
+        "max_duration_s": 0.941,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_obs_hash",
+        "count": 99,
+        "mean_duration_s": 0.155,
+        "min_duration_s": 0.038,
+        "max_duration_s": 0.717,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_obs_ip",
+        "count": 99,
+        "mean_duration_s": 0.177,
+        "min_duration_s": 0.048,
+        "max_duration_s": 1.552,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_redis",
+        "count": 99,
+        "mean_duration_s": 0.156,
+        "min_duration_s": 0.044,
+        "max_duration_s": 1.997,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_task",
+        "count": 99,
+        "mean_duration_s": 0.114,
+        "min_duration_s": 0.028,
+        "max_duration_s": 0.847,
+        "success_rate": 100.0
+      },
+      {
+        "label": "verify_tenzir",
+        "count": 99,
+        "mean_duration_s": 0.12,
+        "min_duration_s": 0.031,
+        "max_duration_s": 0.927,
+        "success_rate": 100.0
       }
     ],
-    "total_nodes": 24,
+    "total_nodes": 44,
     "workflow_duration": {
-      "avg_s": 204.7,
-      "max_s": 2467.3,
-      "min_s": -1844.6
+      "avg_s": 29.2,
+      "max_s": 274.4,
+      "min_s": 0
     }
   },
   "soar_alerts": {
     "by_type": [
       {
         "type": "ransomware",
-        "count": 1450
+        "count": 341
       },
       {
         "type": "kill_chain",
-        "count": 12
-      },
-      {
-        "type": "polymorphic",
-        "count": 8
-      },
-      {
-        "type": "infostealer",
-        "count": 7
-      },
-      {
-        "type": "c2_communication",
-        "count": 6
-      },
-      {
-        "type": "exfiltration",
-        "count": 6
-      },
-      {
-        "type": "trojan",
-        "count": 5
-      },
-      {
-        "type": "rat",
         "count": 4
       },
       {
-        "type": "canary",
+        "type": "c2_communication",
         "count": 3
       },
       {
-        "type": "cryptominer",
-        "count": 2
-      },
-      {
         "type": "data_exfiltration",
+        "count": 3
+      },
+      {
+        "type": "exfiltration",
+        "count": 3
+      },
+      {
+        "type": "infostealer",
+        "count": 3
+      },
+      {
+        "type": "polymorphic",
         "count": 2
       },
       {
-        "type": "malware",
-        "count": 2
+        "type": "auth_failed",
+        "count": 1
+      },
+      {
+        "type": "canary",
+        "count": 1
+      },
+      {
+        "type": "cryptominer",
+        "count": 1
       },
       {
         "type": "persistence",
-        "count": 2
+        "count": 1
+      },
+      {
+        "type": "phishing",
+        "count": 1
+      },
+      {
+        "type": "rat",
+        "count": 1
+      },
+      {
+        "type": "trojan",
+        "count": 1
+      },
+      {
+        "type": "webshell",
+        "count": 1
       },
       {
         "type": "worm",
-        "count": 2
+        "count": 1
       }
     ],
     "by_severity": [
       {
         "severity": 1,
-        "count": 60
+        "count": 14
       },
       {
         "severity": 2,
-        "count": 936
+        "count": 240
       },
       {
         "severity": 3,
-        "count": 515
+        "count": 114
       }
     ],
     "by_status": [
       {
         "status": "processed",
-        "count": 1511
+        "count": 368
       }
     ],
-    "total": 1511,
+    "total": 368,
     "by_mitre_tactics": [
       {
         "tactic": "TA0040",
-        "count": 116
-      },
-      {
-        "tactic": "Impact",
-        "count": 36
-      },
-      {
-        "tactic": "Execution",
-        "count": 20
-      },
-      {
-        "tactic": "Exfiltration",
-        "count": 14
-      },
-      {
-        "tactic": "Defense Evasion",
-        "count": 11
-      },
-      {
-        "tactic": "Initial Access",
-        "count": 9
-      },
-      {
-        "tactic": "Persistence",
-        "count": 8
-      },
-      {
-        "tactic": "Credential Access",
-        "count": 6
-      },
-      {
-        "tactic": "Discovery",
-        "count": 4
-      },
-      {
-        "tactic": "Lateral Movement",
-        "count": 4
-      },
-      {
-        "tactic": "Command and Control",
-        "count": 1
+        "count": 16
       }
     ]
   },
   "thehive_cases": {
-    "total": 6,
-    "total_raw": 6,
+    "total": 376,
+    "total_raw": 376,
     "duplicates_removed": 0,
     "by_status": [
       {
-        "status": "New",
-        "count": 2
+        "status": "InProgress",
+        "count": 313
       },
       {
         "status": "FalsePositive",
-        "count": 2
+        "count": 57
       },
       {
-        "status": "InProgress",
-        "count": 2
+        "status": "New",
+        "count": 5
+      },
+      {
+        "status": "TruePositive",
+        "count": 1
       }
     ],
     "source": "api"
@@ -1927,757 +2810,910 @@
     "by_status": [
       {
         "status": "Success",
-        "count": 10409
+        "count": 639
       },
       {
         "status": "Failure",
-        "count": 5398
-      },
-      {
-        "status": "InProgress",
-        "count": 3
+        "count": 35
       }
-    ],
-    "total": 15810
+    ]
   },
   "cortex_job_details": {
     "by_worker": [
       {
-        "worker": "Virusshare",
-        "count": 1480
-      },
-      {
-        "worker": "IP-API",
-        "count": 1478
-      },
-      {
-        "worker": "DShield_lookup_1_0",
-        "count": 997
-      },
-      {
-        "worker": "MaxMind_GeoIP",
-        "count": 988
-      },
-      {
-        "worker": "GoogleDNS_resolve_1_0_0",
-        "count": 957
-      },
-      {
-        "worker": "Robtex_Reverse_PDNS_Query",
-        "count": 819
-      },
-      {
-        "worker": "GoogleDNS_resolve",
-        "count": 773
-      },
-      {
-        "worker": "Mnemonic_pDNS_Public",
-        "count": 753
-      },
-      {
-        "worker": "Crt_sh_Transparency_Logs",
-        "count": 729
-      },
-      {
-        "worker": "TeamCymruMHR",
-        "count": 563
-      },
-      {
-        "worker": "Hashdd_Status",
-        "count": 538
-      },
-      {
-        "worker": "Robtex_IP_Query",
-        "count": 509
-      },
-      {
         "worker": "IP-API_1_1",
-        "count": 451
-      },
-      {
-        "worker": "DomainMailSPFDMARC_1_2",
-        "count": 346
-      },
-      {
-        "worker": "CyberCrime-Tracker",
-        "count": 338
-      },
-      {
-        "worker": "Cyberprotect_ThreatScore",
-        "count": 332
-      },
-      {
-        "worker": "Abuse_Finder",
-        "count": 330
-      },
-      {
-        "worker": "ValidateObservable_1_0",
-        "count": 328
+        "count": 220
       },
       {
         "worker": "Mnemonic_pDNS_Public_3_0",
-        "count": 325
+        "count": 124
+      },
+      {
+        "worker": "DShield_lookup_1_0",
+        "count": 118
+      },
+      {
+        "worker": "GoogleDNS_resolve_1_0_0",
+        "count": 118
       },
       {
         "worker": "Hashdd_Status_2_0",
-        "count": 320
+        "count": 68
+      },
+      {
+        "worker": "DomainMailSPFDMARC_1_2",
+        "count": 18
+      },
+      {
+        "worker": "FileInfo",
+        "count": 2
+      },
+      {
+        "worker": "Robtex_IP_Query",
+        "count": 2
+      },
+      {
+        "worker": "Virusshare",
+        "count": 2
+      },
+      {
+        "worker": "UnshortenLink",
+        "count": 1
+      },
+      {
+        "worker": "ValidateObservable_1_0",
+        "count": 1
       }
     ],
     "by_status": [
       {
         "status": "Success",
-        "count": 10409
+        "count": 639
       },
       {
         "status": "Failure",
-        "count": 5398
-      },
-      {
-        "status": "InProgress",
-        "count": 3
+        "count": 35
       }
     ],
     "by_data_type": [
       {
         "type": "ip",
-        "count": 7108
-      },
-      {
-        "type": "domain",
-        "count": 5275
+        "count": 582
       },
       {
         "type": "hash",
-        "count": 3141
+        "count": 72
+      },
+      {
+        "type": "domain",
+        "count": 19
       },
       {
         "type": "url",
-        "count": 286
+        "count": 1
       }
     ],
     "recent_failures": [
       {
-        "worker": "RDAP",
-        "error": "No observable given.",
-        "data_type": "domain"
+        "worker": "UnshortenLink",
+        "error": "URL resolves to a private or reserved address not allowed.",
+        "data_type": "url"
       },
       {
-        "worker": "FileInfo_8_0",
-        "error": "File parameter is missing.",
+        "worker": "Mnemonic_pDNS_Public_3_0",
+        "error": "com.github.dockerjava.zerodep.shaded.org.apache.hc.core5.http.NoHttpResponseException: docker-socket-proxy:2375 failed to respond",
+        "data_type": "ip"
+      },
+      {
+        "worker": "IP-API_1_1",
+        "error": "com.github.dockerjava.zerodep.shaded.org.apache.hc.core5.http.NoHttpResponseException: docker-socket-proxy:2375 failed to respond",
+        "data_type": "ip"
+      },
+      {
+        "worker": "Hashdd_Status_2_0",
+        "error": "com.github.dockerjava.zerodep.shaded.org.apache.hc.core5.http.NoHttpResponseException: docker-socket-proxy:2375 failed to respond",
         "data_type": "hash"
       },
       {
-        "worker": "Virusshare",
-        "error": "No path to virusshare hash directory given.",
-        "data_type": "hash"
-      },
-      {
-        "worker": "RDAP",
-        "error": "No observable given.",
-        "data_type": "domain"
-      },
-      {
-        "worker": "FileInfo_8_0",
-        "error": "File parameter is missing.",
-        "data_type": "hash"
+        "worker": "Mnemonic_pDNS_Public_3_0",
+        "error": "Traceback (most recent call last):\n  File \"/root/.local/lib/python3.15/site-packages/requests/models.py\", line 937, in generate\n    yield from self.ra",
+        "data_type": "ip"
       }
     ]
   },
   "mttr_by_phase": {
-    "reception_s": 97.7,
-    "analysis_s": 3161.04,
-    "case_creation_s": 2726.32,
-    "containment_s": 499.84,
-    "total_mttr_s": 204.7,
-    "source": "workflowexecution_node_timings"
+    "reception_s": 19.71,
+    "analysis_s": 5.47,
+    "case_creation_s": 7.33,
+    "containment_s": 30.17,
+    "total_mttr_s": 29.22
   },
   "workflow_executions": {
-    "status_distribution": [],
-    "total": 1720,
+    "status_distribution": [
+      {
+        "status": "FINISHED",
+        "count": 432
+      }
+    ],
+    "total": 432,
     "recent_executions": [
       {
-        "execution_id": "af25fef0-01c8-4d4d-b68c-5c36fd7f4a6a",
-        "status": "ABORTED",
-        "node_count": 0,
-        "duration_s": 0,
-        "started_at": "2026-11-08 16:14:48"
+        "execution_id": "717be5cb-64fc-4a4b-b7c0-958eee7a993d",
+        "status": "FINISHED",
+        "node_count": 43,
+        "duration_s": 18,
+        "started_at": "2026-12-01 20:53:27"
       },
       {
-        "execution_id": "ee58edea-8273-4efa-bfb0-b6e70eb63fe3",
-        "status": "ABORTED",
-        "node_count": 0,
-        "duration_s": 0,
-        "started_at": "2026-11-08 16:14:38"
+        "execution_id": "c35b8a85-3c45-4695-b01b-9a6766b343bb",
+        "status": "FINISHED",
+        "node_count": 43,
+        "duration_s": 20,
+        "started_at": "2026-12-01 20:52:55"
       },
       {
-        "execution_id": "9d697203-9a0d-418b-b2bb-dd804b8b5beb",
-        "status": "ABORTED",
-        "node_count": 0,
-        "duration_s": 0,
-        "started_at": "2026-11-08 16:14:29"
+        "execution_id": "550d05c1-84df-48e7-9028-bfc48138ed71",
+        "status": "FINISHED",
+        "node_count": 43,
+        "duration_s": 17,
+        "started_at": "2026-12-01 20:52:26"
       },
       {
-        "execution_id": "9d7e1ee2-80a6-47c5-8f49-8c7b36ef6179",
-        "status": "ABORTED",
-        "node_count": 0,
-        "duration_s": 0,
-        "started_at": "2026-11-08 16:14:18"
+        "execution_id": "f575ba01-9523-4dc1-81e4-24820436c5bc",
+        "status": "FINISHED",
+        "node_count": 43,
+        "duration_s": 17,
+        "started_at": "2026-12-01 20:51:56"
       },
       {
-        "execution_id": "75658796-01d0-4f5e-ae7c-55ba4ea4f838",
-        "status": "ABORTED",
-        "node_count": 0,
-        "duration_s": 0,
-        "started_at": "2026-11-08 16:14:08"
+        "execution_id": "6d595099-5117-4d34-af68-e8b05da823ca",
+        "status": "FINISHED",
+        "node_count": 43,
+        "duration_s": 17,
+        "started_at": "2026-12-01 20:50:24"
       },
       {
-        "execution_id": "812de538-8dcb-49a1-8e5d-85c436ae5773",
-        "status": "ABORTED",
-        "node_count": 0,
-        "duration_s": 0,
-        "started_at": "2026-11-08 16:13:58"
+        "execution_id": "657f4bb8-c6c4-424c-9a5c-94cac565a763",
+        "status": "FINISHED",
+        "node_count": 43,
+        "duration_s": 20,
+        "started_at": "2026-12-01 20:49:50"
       },
       {
-        "execution_id": "8e833bc1-ba67-4956-832e-8d29a89fe592",
-        "status": "ABORTED",
-        "node_count": 0,
-        "duration_s": 0,
-        "started_at": "2026-11-08 16:13:48"
+        "execution_id": "531121c8-e096-4247-94c6-a8dcee3bbccf",
+        "status": "FINISHED",
+        "node_count": 43,
+        "duration_s": 13,
+        "started_at": "2026-12-01 20:49:07"
       },
       {
-        "execution_id": "0601b9a2-c10c-427c-9e93-3508caf659e5",
-        "status": "ABORTED",
-        "node_count": 0,
-        "duration_s": 0,
-        "started_at": "2026-11-08 16:13:38"
+        "execution_id": "1d7c5b89-024e-4f7a-a92e-33550010dbd2",
+        "status": "FINISHED",
+        "node_count": 43,
+        "duration_s": 23,
+        "started_at": "2026-12-01 20:47:36"
       },
       {
-        "execution_id": "1b3764c5-b622-41bc-a1d4-6ab5464eb6e0",
-        "status": "ABORTED",
-        "node_count": 0,
-        "duration_s": 0,
-        "started_at": "2026-11-08 16:13:28"
+        "execution_id": "1441dd01-0aa3-49e7-a956-16896e9ebea7",
+        "status": "FINISHED",
+        "node_count": 43,
+        "duration_s": 21,
+        "started_at": "2026-12-01 20:46:37"
       },
       {
-        "execution_id": "d33208f8-8828-4505-af24-1dfff1e05c02",
-        "status": "ABORTED",
-        "node_count": 0,
-        "duration_s": 0,
-        "started_at": "2026-11-08 16:13:18"
+        "execution_id": "f4c1f9b2-8358-4b08-b9eb-7ac3de65d49c",
+        "status": "FINISHED",
+        "node_count": 43,
+        "duration_s": 21,
+        "started_at": "2026-12-01 20:46:08"
       }
     ],
-    "avg_duration_s": 0
+    "avg_duration_s": 18.7
   },
-  "workflow_notifications": {
-    "total": 76,
-    "by_node": [
-      {
-        "node": "build_metrics_json",
-        "count": 5
-      },
-      {
-        "node": "cortex_dyn_rdap",
-        "count": 4
-      },
-      {
-        "node": "calc_mttr",
-        "count": 3
-      },
-      {
-        "node": "cortex_dyn_abuse_finder",
-        "count": 3
-      },
-      {
-        "node": "cortex_dyn_cybercrime_tracker",
-        "count": 3
-      },
-      {
-        "node": "cortex_dyn_cyberprotect_threatscore",
-        "count": 3
-      },
-      {
-        "node": "cortex_dyn_domainmailspfdmarc",
-        "count": 3
-      },
-      {
-        "node": "cortex_dyn_domainmailspfdmarc_1_2",
-        "count": 3
-      },
-      {
-        "node": "cortex_dyn_maltiverse_report",
-        "count": 3
-      },
-      {
-        "node": "cortex_dyn_msdefenderoffice365_safelinksdecoder",
-        "count": 3
-      },
-      {
-        "node": "cortex_dyn_scanmalware",
-        "count": 3
-      },
-      {
-        "node": "cortex_dyn_validateobservable",
-        "count": 3
-      },
-      {
-        "node": "cortex_dyn_validateobservable_1_0",
-        "count": 3
-      },
-      {
-        "node": "normalize_inputs",
-        "count": 3
-      },
-      {
-        "node": "build_es_json",
-        "count": 2
-      },
-      {
-        "node": "enrich_case",
-        "count": 2
-      },
-      {
-        "node": "es_index_metrics",
-        "count": 2
-      },
-      {
-        "node": "misp_create",
-        "count": 2
-      },
-      {
-        "node": "containment",
-        "count": 1
-      },
-      {
-        "node": "cortex_dyn_fileinfo_8_0",
-        "count": 1
-      },
-      {
-        "node": "cortex_dyn_teamcymrumhr",
-        "count": 1
-      },
-      {
-        "node": "cortex_ip",
-        "count": 1
-      },
-      {
-        "node": "cortex_ip_dshield",
-        "count": 1
-      },
-      {
-        "node": "cortex_ip_googledns",
-        "count": 1
-      },
-      {
-        "node": "cortex_ip_ipapi",
-        "count": 1
-      }
-    ],
-    "recent": [
-      {
-        "title": "App error for node build_metrics_json in Workflow SOAR-Ransomware-Response: shuffle_variable_error",
-        "description": "The node build_metrics_json (act_build_metrics_json) in workflow SOAR-Ransomware-Response (4e366056-8d6e-4f17-a2ba-9ecce373cde5) had the error: 'Failed finding 'var'' based on error 'shuffle_variable_",
-        "node_label": "build_metrics_json",
-        "failure_reason": "The node build_metrics_json (act_build_metrics_json) in workflow SOAR-Ransomware-Response (4e366056-8d6e-4f17-a2ba-9ecce373cde5) had the error: 'Failed finding 'var'' based on error 'shuffle_variable_",
-        "action_name": "execute_python",
-        "execution_id": "8ca7d1ac-fdb7-48d6-a"
-      },
-      {
-        "title": "App error for node calc_mttr in Workflow SOAR-Ransomware-Response: shuffle_variable_error",
-        "description": "The node calc_mttr (act_calc_mttr) in workflow SOAR-Ransomware-Response (4e366056-8d6e-4f17-a2ba-9ecce373cde5) had the error: 'Failed finding 'calc_mttr . message . mttr_seconds'' based on error 'shuf",
-        "node_label": "calc_mttr",
-        "failure_reason": "The node calc_mttr (act_calc_mttr) in workflow SOAR-Ransomware-Response (4e366056-8d6e-4f17-a2ba-9ecce373cde5) had the error: 'Failed finding 'calc_mttr . message . mttr_seconds'' based on error 'shuf",
-        "action_name": "execute_python",
-        "execution_id": "8ca7d1ac-fdb7-48d6-a"
-      },
-      {
-        "title": "App error for node cortex_dyn_msdefenderoffice365_safelinksdecoder in Workflow SOAR-Ransomware-Response: shuffle_variable_error",
-        "description": "The node cortex_dyn_msdefenderoffice365_safelinksdecoder (act_cortex_dyn_msdefenderoffice365_safelinksdecoder) in workflow SOAR-Ransomware-Response (4e366056-8d6e-4f17-a2ba-9ecce373cde5) had the error",
-        "node_label": "cortex_dyn_msdefenderoffice365_safelinksdecoder",
-        "failure_reason": "The node cortex_dyn_msdefenderoffice365_safelinksdecoder (act_cortex_dyn_msdefenderoffice365_safelinksdecoder) in workflow SOAR-Ransomware-Response (4e366056-8d6e-4f17-a2ba-9ecce373cde5) had the error",
-        "action_name": "POST",
-        "execution_id": "8ca7d1ac-fdb7-48d6-a"
-      },
-      {
-        "title": "App error for node cortex_dyn_validateobservable_1_0 in Workflow SOAR-Ransomware-Response: shuffle_variable_error",
-        "description": "The node cortex_dyn_validateobservable_1_0 (act_cortex_dyn_validateobservable_1_0) in workflow SOAR-Ransomware-Response (4e366056-8d6e-4f17-a2ba-9ecce373cde5) had the error: 'Failed finding 'exec . do",
-        "node_label": "cortex_dyn_validateobservable_1_0",
-        "failure_reason": "The node cortex_dyn_validateobservable_1_0 (act_cortex_dyn_validateobservable_1_0) in workflow SOAR-Ransomware-Response (4e366056-8d6e-4f17-a2ba-9ecce373cde5) had the error: 'Failed finding 'exec . do",
-        "action_name": "POST",
-        "execution_id": "8ca7d1ac-fdb7-48d6-a"
-      },
-      {
-        "title": "App error for node cortex_dyn_cybercrime_tracker in Workflow SOAR-Ransomware-Response: shuffle_variable_error",
-        "description": "The node cortex_dyn_cybercrime_tracker (act_cortex_dyn_cybercrime_tracker) in workflow SOAR-Ransomware-Response (4e366056-8d6e-4f17-a2ba-9ecce373cde5) had the error: 'Failed finding 'exec . domain'' b",
-        "node_label": "cortex_dyn_cybercrime_tracker",
-        "failure_reason": "The node cortex_dyn_cybercrime_tracker (act_cortex_dyn_cybercrime_tracker) in workflow SOAR-Ransomware-Response (4e366056-8d6e-4f17-a2ba-9ecce373cde5) had the error: 'Failed finding 'exec . domain'' b",
-        "action_name": "POST",
-        "execution_id": "8ca7d1ac-fdb7-48d6-a"
-      }
-    ]
-  },
-  "org_statistics": {
-    "org_name": "default",
-    "daily_stats": [
-      {
-        "date": "2026-10-08",
-        "app_executions": 0,
-        "app_executions_failed": 0,
-        "workflow_executions": 0,
-        "workflow_executions_finished": 0,
-        "workflow_executions_failed": 0,
-        "onprem_executions": 0,
-        "api_usage": 2367
-      },
-      {
-        "date": "2026-10-11",
-        "app_executions": 0,
-        "app_executions_failed": 0,
-        "workflow_executions": 0,
-        "workflow_executions_finished": 0,
-        "workflow_executions_failed": 0,
-        "onprem_executions": 0,
-        "api_usage": 2232
-      },
-      {
-        "date": "2026-11-03",
-        "app_executions": 0,
-        "app_executions_failed": 0,
-        "workflow_executions": 0,
-        "workflow_executions_finished": 0,
-        "workflow_executions_failed": 0,
-        "onprem_executions": 0,
-        "api_usage": 333
-      },
-      {
-        "date": "2026-11-04",
-        "app_executions": 39578,
-        "app_executions_failed": 45,
-        "workflow_executions": 504,
-        "workflow_executions_finished": 486,
-        "workflow_executions_failed": 81,
-        "onprem_executions": 423,
-        "api_usage": 4788
-      },
-      {
-        "date": "2026-11-05",
-        "app_executions": 32872,
-        "app_executions_failed": 81,
-        "workflow_executions": 414,
-        "workflow_executions_finished": 396,
-        "workflow_executions_failed": 171,
-        "onprem_executions": 297,
-        "api_usage": 5454
-      },
-      {
-        "date": "2026-11-06",
-        "app_executions": 17797,
-        "app_executions_failed": 0,
-        "workflow_executions": 216,
-        "workflow_executions_finished": 216,
-        "workflow_executions_failed": 9,
-        "onprem_executions": 207,
-        "api_usage": 2790
-      },
-      {
-        "date": "2026-11-07",
-        "app_executions": 15267,
-        "app_executions_failed": 0,
-        "workflow_executions": 198,
-        "workflow_executions_finished": 198,
-        "workflow_executions_failed": 0,
-        "onprem_executions": 162,
-        "api_usage": 4653
-      },
-      {
-        "date": "2026-11-08",
-        "app_executions": 14355,
-        "app_executions_failed": 0,
-        "workflow_executions": 1720,
-        "workflow_executions_finished": 1573,
-        "workflow_executions_failed": 273,
-        "onprem_executions": 1017,
-        "api_usage": 6867
-      }
-    ]
-  },
+  "workflow_notifications": {},
+  "org_statistics": {},
   "loki_metrics": {
-    "url": "http://loki:3100",
+    "url": "https://loki:3100",
     "ready": "ready",
     "labels": [
       "compose_project",
       "compose_service",
       "container",
+      "e2e_tc13",
       "filename",
       "job",
-      "network"
+      "network",
+      "source"
     ],
     "log_volume_by_service": [
       {
-        "service": "misp",
-        "logs_1h": 97132
-      },
-      {
         "service": "loki",
-        "logs_1h": 4562
-      },
-      {
-        "service": "docker-socket-proxy",
-        "logs_1h": 1962
-      },
-      {
-        "service": "cortex",
-        "logs_1h": 907
-      },
-      {
-        "service": "thehive",
-        "logs_1h": 720
-      },
-      {
-        "service": "grafana",
-        "logs_1h": 530
-      },
-      {
-        "service": "shuffle-backend",
-        "logs_1h": 421
-      },
-      {
-        "service": "promtail",
-        "logs_1h": 386
-      },
-      {
-        "service": "opensearch",
-        "logs_1h": 376
-      },
-      {
-        "service": "shuffle-frontend",
-        "logs_1h": 241
-      },
-      {
-        "service": "api",
-        "logs_1h": 136
-      },
-      {
-        "service": "docs-site",
-        "logs_1h": 124
-      },
-      {
-        "service": "opensearch-dashboards",
-        "logs_1h": 119
-      },
-      {
-        "service": "elasticsearch",
-        "logs_1h": 88
-      },
-      {
-        "service": "orborus",
-        "logs_1h": 41
-      },
-      {
-        "service": "grafana-db",
-        "logs_1h": 6
-      },
-      {
-        "service": "nginx",
-        "logs_1h": 4
-      },
-      {
-        "service": "web-management",
-        "logs_1h": 4
+        "logs_1h": 104893
       },
       {
         "service": "tenzir-node",
-        "logs_1h": 2
+        "logs_1h": 9920
+      },
+      {
+        "service": "docker-socket-proxy",
+        "logs_1h": 2349
+      },
+      {
+        "service": "grafana",
+        "logs_1h": 1944
+      },
+      {
+        "service": "api",
+        "logs_1h": 1533
+      },
+      {
+        "service": "nginx",
+        "logs_1h": 1338
+      },
+      {
+        "service": "cortex",
+        "logs_1h": 719
+      },
+      {
+        "service": "thehive",
+        "logs_1h": 707
+      },
+      {
+        "service": "s3",
+        "logs_1h": 640
+      },
+      {
+        "service": "opensearch",
+        "logs_1h": 468
+      },
+      {
+        "service": "otel-collector",
+        "logs_1h": 429
+      },
+      {
+        "service": "tempo",
+        "logs_1h": 389
+      },
+      {
+        "service": "shuffle-frontend",
+        "logs_1h": 341
+      },
+      {
+        "service": "docs-site",
+        "logs_1h": 243
+      },
+      {
+        "service": "misp-db",
+        "logs_1h": 240
+      },
+      {
+        "service": "misp-modules",
+        "logs_1h": 237
+      },
+      {
+        "service": "promtail",
+        "logs_1h": 131
+      },
+      {
+        "service": "opensearch-dashboards",
+        "logs_1h": 126
+      },
+      {
+        "service": "prometheus",
+        "logs_1h": 125
+      },
+      {
+        "service": "elasticsearch-exporter",
+        "logs_1h": 120
+      },
+      {
+        "service": "redis",
+        "logs_1h": 41
+      },
+      {
+        "service": "cadvisor",
+        "logs_1h": 36
+      },
+      {
+        "service": "orborus",
+        "logs_1h": 24
+      },
+      {
+        "service": "shuffle-backend",
+        "logs_1h": 20
+      },
+      {
+        "service": "s3-vol2",
+        "logs_1h": 8
+      },
+      {
+        "service": "elasticsearch",
+        "logs_1h": 3
       }
     ],
     "log_volume_by_container": [
       {
-        "container": "soar_misp",
-        "logs_1h": 97132
+        "container": "soar_loki",
+        "logs_1h": 104893
       },
       {
-        "container": "soar_loki",
-        "logs_1h": 4562
+        "container": "soar_tenzir_node",
+        "logs_1h": 9920
       },
       {
         "container": "soar_docker_proxy",
-        "logs_1h": 1962
-      },
-      {
-        "container": "worker-8ca7d1ac-fdb7-48d6-afd2-25f80d86b6aa",
-        "logs_1h": 1094
-      },
-      {
-        "container": "soar_cortex",
-        "logs_1h": 907
-      },
-      {
-        "container": "soar_thehive",
-        "logs_1h": 720
+        "logs_1h": 2349
       },
       {
         "container": "soar_grafana",
-        "logs_1h": 530
-      },
-      {
-        "container": "soar_shuffle_backend",
-        "logs_1h": 421
-      },
-      {
-        "container": "soar_promtail",
-        "logs_1h": 386
-      },
-      {
-        "container": "soar_opensearch",
-        "logs_1h": 376
-      },
-      {
-        "container": "soar_shuffle_frontend",
-        "logs_1h": 241
+        "logs_1h": 1944
       },
       {
         "container": "soar_api",
-        "logs_1h": 136
-      },
-      {
-        "container": "soar_docs_site",
-        "logs_1h": 124
-      },
-      {
-        "container": "soar_opensearch_dashboards",
-        "logs_1h": 119
-      },
-      {
-        "container": "soar_elasticsearch",
-        "logs_1h": 88
-      },
-      {
-        "container": "brave_brahmagupta",
-        "logs_1h": 42
-      },
-      {
-        "container": "soar_orborus",
-        "logs_1h": 41
-      },
-      {
-        "container": "soar_grafana_db",
-        "logs_1h": 6
+        "logs_1h": 1533
       },
       {
         "container": "soar_nginx",
-        "logs_1h": 4
+        "logs_1h": 1338
       },
       {
-        "container": "soar_web_management",
-        "logs_1h": 4
+        "container": "soar_cortex",
+        "logs_1h": 719
+      },
+      {
+        "container": "soar_thehive",
+        "logs_1h": 707
+      },
+      {
+        "container": "soar_s3",
+        "logs_1h": 640
+      },
+      {
+        "container": "soar_opensearch",
+        "logs_1h": 468
+      },
+      {
+        "container": "soar_otel_collector",
+        "logs_1h": 429
+      },
+      {
+        "container": "soar_tempo",
+        "logs_1h": 389
+      },
+      {
+        "container": "soar_shuffle_frontend",
+        "logs_1h": 341
+      },
+      {
+        "container": "soar_docs_site",
+        "logs_1h": 243
+      },
+      {
+        "container": "soar_misp_db",
+        "logs_1h": 240
+      },
+      {
+        "container": "soar_misp_modules",
+        "logs_1h": 237
+      },
+      {
+        "container": "soar_promtail",
+        "logs_1h": 131
+      },
+      {
+        "container": "soar_opensearch_dashboards",
+        "logs_1h": 126
+      },
+      {
+        "container": "soar_prometheus",
+        "logs_1h": 125
+      },
+      {
+        "container": "soar_elasticsearch_exporter",
+        "logs_1h": 120
       }
     ],
     "error_logs_by_container": [
       {
         "container": "soar_loki",
-        "errors_1h": 198
-      },
-      {
-        "container": "worker-8ca7d1ac-fdb7-48d6-afd2-25f80d86b6aa",
-        "errors_1h": 1
+        "errors_1h": 66
       }
     ],
-    "total_errors_1h": 199,
+    "total_errors_1h": 66,
     "warning_logs_by_container": [
       {
-        "container": "soar_misp",
-        "warnings_1h": 36107
+        "container": "soar_loki",
+        "warnings_1h": 66
+      },
+      {
+        "container": "soar_opensearch",
+        "warnings_1h": 9
+      },
+      {
+        "container": "soar_api",
+        "warnings_1h": 2
       },
       {
         "container": "soar_shuffle_backend",
-        "warnings_1h": 350
-      },
-      {
-        "container": "soar_loki",
-        "warnings_1h": 198
-      },
-      {
-        "container": "soar_elasticsearch",
-        "warnings_1h": 5
-      },
-      {
-        "container": "worker-8ca7d1ac-fdb7-48d6-afd2-25f80d86b6aa",
         "warnings_1h": 2
       }
     ],
-    "total_warnings_1h": 36662,
+    "total_warnings_1h": 79,
     "log_volume_24h": [
       {
-        "hour": "13:00",
-        "lines": 3
-      },
-      {
         "hour": "14:00",
-        "lines": 2
+        "lines": 2060
       },
       {
         "hour": "15:00",
-        "lines": 89163
+        "lines": 132729
       },
       {
         "hour": "16:00",
-        "lines": 144607
+        "lines": 463058
       },
       {
         "hour": "17:00",
-        "lines": 116831
+        "lines": 266779
       },
       {
         "hour": "18:00",
-        "lines": 98450
+        "lines": 193834
       },
       {
         "hour": "19:00",
-        "lines": 118515
+        "lines": 323454
       },
       {
         "hour": "20:00",
-        "lines": 121446
+        "lines": 210770
       },
       {
         "hour": "21:00",
-        "lines": 102901
+        "lines": 230160
       },
       {
         "hour": "22:00",
-        "lines": 114466
+        "lines": 158286
       },
       {
         "hour": "23:00",
-        "lines": 18504
+        "lines": 132399
+      },
+      {
+        "hour": "00:00",
+        "lines": 14660
       }
     ],
     "ingestion_metrics": {
-      "total_bytes_ingested": 123035756.0,
-      "total_lines_ingested": 1018512.0,
+      "total_bytes_ingested": 267579967.0,
+      "total_lines_ingested": 642550.0,
       "dropped_entries_total": 0
     }
   },
   "promtail_metrics": {
     "url": "http://promtail:9080",
     "metrics": {
-      "total_entries_collected": 603174.0,
-      "total_bytes_encoded": 23471681.0,
-      "active_files": 3.0,
-      "dropped_entries_total": 8161.0
+      "total_entries_collected": 1224572.0,
+      "total_bytes_encoded": 80067958.0,
+      "active_files": 1.0,
+      "dropped_entries_total": 42311.0
     }
   },
   "grafana_info": {
-    "url": "http://grafana:3000",
+    "url": "https://grafana:3000",
     "health": {
       "commit": "5bde27379c62c22183dd5e9deb7e66d90fada639",
       "database": "ok",
       "version": "10.3.4"
-    }
+    },
+    "datasources": [
+      {
+        "name": "Elasticsearch",
+        "type": "elasticsearch",
+        "url": "https://elasticsearch:9200"
+      },
+      {
+        "name": "Loki",
+        "type": "loki",
+        "url": "https://loki:3100"
+      },
+      {
+        "name": "Prometheus",
+        "type": "prometheus",
+        "url": "https://prometheus:9090"
+      },
+      {
+        "name": "SOAR API",
+        "type": "marcusolsson-json-datasource",
+        "url": "http://api:8000"
+      },
+      {
+        "name": "Tempo",
+        "type": "tempo",
+        "url": "https://tempo:3200"
+      },
+      {
+        "name": "Tempo Search",
+        "type": "marcusolsson-json-datasource",
+        "url": "https://tempo:3200"
+      },
+      {
+        "name": "Workflow Executions",
+        "type": "marcusolsson-json-datasource",
+        "url": "https://opensearch:9200"
+      }
+    ],
+    "dashboards": [
+      {
+        "uid": "soar-e2e-quality",
+        "title": "E2E Quality Gate",
+        "panel_count": 8,
+        "panels": [
+          {
+            "title": "Latest run: TCs passed",
+            "type": "stat"
+          },
+          {
+            "title": "Latest run: TCs failed",
+            "type": "stat"
+          },
+          {
+            "title": "Subtests passed (latest)",
+            "type": "stat"
+          },
+          {
+            "title": "Report runs indexed",
+            "type": "stat"
+          },
+          {
+            "title": "TC pass trend (30d)",
+            "type": "timeseries"
+          },
+          {
+            "title": "KPI trend — success / containment / automation (%)",
+            "type": "timeseries"
+          },
+          {
+            "title": "MTTR trend (s)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Node mean duration (latest 100 execs)",
+            "type": "timeseries"
+          }
+        ]
+      },
+      {
+        "uid": "soar-kpi-main",
+        "title": "SOAR KPI Dashboard",
+        "panel_count": 15,
+        "panels": [
+          {
+            "title": "Total Alerts Processed",
+            "type": "stat"
+          },
+          {
+            "title": "MTTR Medio (s) — Grafico 4.4",
+            "type": "stat"
+          },
+          {
+            "title": "Alertas Criticas (severity=3)",
+            "type": "stat"
+          },
+          {
+            "title": "MTTR p50 (Mediana) — Grafico 4.4",
+            "type": "stat"
+          },
+          {
+            "title": "MTTR p90 — Grafico 4.4",
+            "type": "stat"
+          },
+          {
+            "title": "Grafico 4.4 — Analisis de Percentiles MTTR (distribucion completa)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Grafico 5.3 — Evolucion MTTR (tendencia diaria)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Grafico 4.5 — Tasa de Exito por Tipo de Alerta",
+            "type": "piechart"
+          },
+          {
+            "title": "Grafico 4.3 — Alertas por Severidad (distribucion SOAR)",
+            "type": "piechart"
+          },
+          {
+            "title": "Grafico 4.5 — Tasa de Exito Servicios (TheHive / Cortex / MISP)",
+            "type": "timeseries"
+          },
+          {
+            "title": "MTTR Max / Min — Rango de variabilidad",
+            "type": "stat"
+          },
+          {
+            "title": "Grafico 5.4 — Alertas procesadas por hora (throughput SOAR)",
+            "type": "timeseries"
+          },
+          {
+            "title": "MTTR por Tipo de Alerta",
+            "type": "barchart"
+          },
+          {
+            "title": "Tasa de Éxito por Severidad",
+            "type": "piechart"
+          },
+          {
+            "title": "Evolución de Alertas por Tipo",
+            "type": "timeseries"
+          }
+        ]
+      },
+      {
+        "uid": "soar-logs",
+        "title": "SOAR Logs & Errors",
+        "panel_count": 10,
+        "panels": [
+          {
+            "title": "Log volume by service",
+            "type": "timeseries"
+          },
+          {
+            "title": "Error rate by service (errors/s)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Errors in range",
+            "type": "stat"
+          },
+          {
+            "title": "Warnings in range",
+            "type": "stat"
+          },
+          {
+            "title": "Workflow events in range",
+            "type": "stat"
+          },
+          {
+            "title": "Alert ingest events in range",
+            "type": "stat"
+          },
+          {
+            "title": "Recent errors ($service)",
+            "type": "logs"
+          },
+          {
+            "title": "Workflow / alert pipeline events",
+            "type": "logs"
+          },
+          {
+            "title": "ES auth failures in range (noise class)",
+            "type": "stat"
+          },
+          {
+            "title": "Workflow executions (exec-by-exec)",
+            "type": "table"
+          }
+        ]
+      },
+      {
+        "uid": "soar-saturation",
+        "title": "SOAR Saturation (Golden Signals)",
+        "panel_count": 25,
+        "panels": [
+          {
+            "title": "Scrape Targets Up",
+            "type": "stat"
+          },
+          {
+            "title": "Admission Queue Depth",
+            "type": "stat"
+          },
+          {
+            "title": "Grafana Alerts Received (API)",
+            "type": "stat"
+          },
+          {
+            "title": "Container CPU Usage %",
+            "type": "timeseries"
+          },
+          {
+            "title": "Container Memory Working Set",
+            "type": "timeseries"
+          },
+          {
+            "title": "Memory Usage vs Limit (saturation)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Container Network I/O",
+            "type": "timeseries"
+          },
+          {
+            "title": "Loki Ingest Rate",
+            "type": "timeseries"
+          },
+          {
+            "title": "Service Graph Request Rate (Tempo)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Span Latency p90 (span-metrics)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Span Calls by Operation (span-metrics)",
+            "type": "timeseries"
+          },
+          {
+            "title": "DLQ Depth",
+            "type": "stat"
+          },
+          {
+            "title": "Stream Consumer Lag",
+            "type": "stat"
+          },
+          {
+            "title": "Stream Pending",
+            "type": "stat"
+          },
+          {
+            "title": "Alerts Firing",
+            "type": "stat"
+          },
+          {
+            "title": "Alerts Error/NoData",
+            "type": "stat"
+          },
+          {
+            "title": "ES Cluster Status",
+            "type": "stat"
+          },
+          {
+            "title": "Redis Streams / DLQ (pipeline admission)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Alert rules by state (metamonitoring)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Span latency p50 / p95 / p99 (span-metrics)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Admission retries & dead-letter rate",
+            "type": "timeseries"
+          },
+          {
+            "title": "ES unassigned shards & health color",
+            "type": "timeseries"
+          },
+          {
+            "title": "ES disk / heap pressure",
+            "type": "timeseries"
+          },
+          {
+            "title": "Alert rules state (live)",
+            "type": "alertlist"
+          },
+          {
+            "title": "Loki process saturation (goroutines / fds / rss)",
+            "type": "timeseries"
+          }
+        ]
+      },
+      {
+        "uid": "soar-slo",
+        "title": "SOAR SLOs (Golden Signals)",
+        "panel_count": 10,
+        "panels": [
+          {
+            "title": "Alerts processed (24h)",
+            "type": "stat"
+          },
+          {
+            "title": "Mean MTTR",
+            "type": "stat"
+          },
+          {
+            "title": "Containment rate",
+            "type": "stat"
+          },
+          {
+            "title": "Admission DLQ",
+            "type": "stat"
+          },
+          {
+            "title": "Workflow executions/h",
+            "type": "timeseries"
+          },
+          {
+            "title": "MTTR p50 vs p95 (mttr_seconds)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Admission throughput (alerts/s)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Queue depth & consumer lag",
+            "type": "timeseries"
+          },
+          {
+            "title": "Score distribution (decision score)",
+            "type": "timeseries"
+          },
+          {
+            "title": "Decisions over time",
+            "type": "timeseries"
+          }
+        ]
+      },
+      {
+        "uid": "soar-traces",
+        "title": "SOAR Traces (Tempo)",
+        "panel_count": 1,
+        "panels": [
+          {
+            "title": "Recent traces — soar-api",
+            "type": "table"
+          }
+        ]
+      }
+    ]
   },
   "grafana_panel_images": {
-    "panels": {},
-    "count": 0,
-    "error": "Dashboard API returned 401"
+    "panels": {
+      "5": {
+        "title": "Grafico 4.4 — Analisis de Percentiles MTTR (distribucion completa)",
+        "path": "./charts/grafana_panel_5_Grafico_4_4___Analisis_de_Percentiles_MTTR__distri.png",
+        "size": 24058
+      },
+      "10": {
+        "title": "Grafico 5.3 — Evolucion MTTR (tendencia diaria)",
+        "path": "./charts/grafana_panel_10_Grafico_5_3___Evolucion_MTTR__tendencia_diaria_.png",
+        "size": 27996
+      },
+      "4": {
+        "title": "Grafico 4.5 — Tasa de Exito por Tipo de Alerta",
+        "path": "./charts/grafana_panel_4_Grafico_4_5___Tasa_de_Exito_por_Tipo_de_Alerta.png",
+        "size": 86149
+      },
+      "7": {
+        "title": "Grafico 4.3 — Alertas por Severidad (distribucion SOAR)",
+        "path": "./charts/grafana_panel_7_Grafico_4_3___Alertas_por_Severidad__distribucion_.png",
+        "size": 78046
+      },
+      "6": {
+        "title": "Grafico 4.5 — Tasa de Exito Servicios (TheHive / Cortex / MISP)",
+        "path": "./charts/grafana_panel_6_Grafico_4_5___Tasa_de_Exito_Servicios__TheHive___C.png",
+        "size": 26003
+      },
+      "12": {
+        "title": "Grafico 5.4 — Alertas procesadas por hora (throughput SOAR)",
+        "path": "./charts/grafana_panel_12_Grafico_5_4___Alertas_procesadas_por_hora__through.png",
+        "size": 24179
+      },
+      "13": {
+        "title": "MTTR por Tipo de Alerta",
+        "path": "./charts/grafana_panel_13_MTTR_por_Tipo_de_Alerta.png",
+        "size": 25821
+      },
+      "14": {
+        "title": "Tasa de Éxito por Severidad",
+        "path": "./charts/grafana_panel_14_Tasa_de__xito_por_Severidad.png",
+        "size": 71233
+      },
+      "15": {
+        "title": "Evolución de Alertas por Tipo",
+        "path": "./charts/grafana_panel_15_Evoluci_n_de_Alertas_por_Tipo.png",
+        "size": 12507
+      }
+    },
+    "count": 9
   },
   "service_health": {
     "api": {
@@ -2687,33 +3723,32 @@
       "state": "HEALTHY"
     },
     "thehive": {
-      "url": "http://thehive:9000/api/status",
+      "url": "https://thehive:9443/api/status",
       "status_code": 200,
       "healthy": true,
       "state": "HEALTHY"
     },
     "shuffle": {
-      "url": "http://shuffle-backend:5001/api/v1/health",
+      "url": "https://shuffle-backend:5443/api/v1/health",
       "status_code": 200,
       "healthy": true,
       "state": "HEALTHY"
     },
     "elasticsearch": {
-      "url": "http://elasticsearch:9200/_cluster/health",
+      "url": "https://elasticsearch:9200/_cluster/health",
       "status_code": 200,
       "healthy": true,
       "cluster_status": "green",
       "state": "HEALTHY"
     },
     "opensearch": {
-      "url": "http://opensearch:9200/_cluster/health",
-      "status_code": 200,
-      "healthy": true,
-      "cluster_status": "yellow",
+      "url": "https://opensearch:9200/_cluster/health",
+      "status_code": 401,
+      "healthy": false,
       "state": "DEGRADED"
     },
     "cortex": {
-      "url": "http://cortex:9001",
+      "url": "https://cortex:9443",
       "status_code": 200,
       "healthy": true,
       "state": "HEALTHY"
@@ -2725,13 +3760,13 @@
       "state": "HEALTHY"
     },
     "grafana": {
-      "url": "http://grafana:3000/api/health",
+      "url": "https://grafana:3000/api/health",
       "status_code": 200,
       "healthy": true,
       "state": "HEALTHY"
     },
     "loki": {
-      "url": "http://loki:3100/ready",
+      "url": "https://loki:3100/ready",
       "status_code": 200,
       "healthy": true,
       "state": "HEALTHY"
@@ -2753,577 +3788,511 @@
   },
   "security_metrics": {
     "decision_distribution": {
-      "contain": 1300,
-      "observe": 205
+      "contain": 309,
+      "observe": 56
     },
-    "total": 1505,
-    "containment_rate": 86.4,
-    "observe_rate": 13.6,
+    "total": 365,
+    "containment_rate": 84.7,
+    "observe_rate": 15.3,
     "success_distribution": {
-      "1": 1505
+      "1": 366
     },
     "containment_executed_distribution": {
-      "1": 1182,
-      "0": 323
+      "1": 308,
+      "0": 57
     },
     "mttr_by_severity": [
       {
+        "severity": 0,
+        "count": 1,
+        "avg": 13.0,
+        "p50": 13.0,
+        "p90": 13.0,
+        "p95": 13.0
+      },
+      {
         "severity": 1,
-        "count": 58,
-        "avg": 77.5,
-        "p50": 62.4,
-        "p90": 103.3,
-        "p95": 155.2
+        "count": 14,
+        "avg": 7.1,
+        "p50": 9.0,
+        "p90": 14.3,
+        "p95": 17.4
       },
       {
         "severity": 2,
-        "count": 933,
-        "avg": 285.4,
-        "p50": 156.6,
-        "p90": 626.9,
-        "p95": 1032.9
+        "count": 235,
+        "avg": 40.1,
+        "p50": 21.3,
+        "p90": 109.8,
+        "p95": 154.7
       },
       {
         "severity": 3,
-        "count": 514,
-        "avg": 72.6,
-        "p50": 53.7,
-        "p90": 178.2,
-        "p95": 348.5
+        "count": 112,
+        "avg": 9.5,
+        "p50": 8.8,
+        "p90": 20.4,
+        "p95": 26.6
+      },
+      {
+        "severity": 4,
+        "count": 3,
+        "avg": 20.3,
+        "p50": 19.5,
+        "p90": 27.5,
+        "p95": 27.5
       }
     ],
     "mttr_by_decision": [
       {
         "decision": "contain",
-        "count": 1300,
-        "avg_mttr": 225.5,
-        "p50": 99.0,
-        "p90": 549.7
+        "count": 309,
+        "avg_mttr": 32.8,
+        "p50": 15.9,
+        "p90": 83.8
       },
       {
         "decision": "observe",
-        "count": 205,
-        "avg_mttr": 73.0,
-        "p50": 45.0,
-        "p90": 156.4
+        "count": 56,
+        "avg_mttr": 9.4,
+        "p50": 9.8,
+        "p90": 20.1
       }
     ],
     "decision_severity_crosstab": [
       {
         "decision": "contain",
-        "count": 1300,
+        "count": 309,
         "by_severity": {
-          "1": 2,
-          "2": 816,
-          "3": 482
+          "1": 1,
+          "2": 212,
+          "3": 96
         }
       },
       {
         "decision": "observe",
-        "count": 205,
+        "count": 56,
         "by_severity": {
-          "1": 56,
-          "2": 117,
-          "3": 32
+          "0": 1,
+          "1": 13,
+          "2": 23,
+          "3": 16,
+          "4": 3
         }
       }
     ],
     "mitre_tactics": [
       {
         "tactic": "TA0040",
-        "count": 116
-      },
-      {
-        "tactic": "Impact",
-        "count": 36
-      },
-      {
-        "tactic": "Execution",
-        "count": 20
-      },
-      {
-        "tactic": "Exfiltration",
-        "count": 14
-      },
-      {
-        "tactic": "Defense Evasion",
-        "count": 11
-      },
-      {
-        "tactic": "Initial Access",
-        "count": 9
-      },
-      {
-        "tactic": "Persistence",
-        "count": 8
-      },
-      {
-        "tactic": "Credential Access",
-        "count": 6
-      },
-      {
-        "tactic": "Discovery",
-        "count": 4
-      },
-      {
-        "tactic": "Lateral Movement",
-        "count": 4
-      },
-      {
-        "tactic": "Command and Control",
-        "count": 1
+        "count": 16
       }
     ],
     "mitre_techniques": [
       {
         "technique": "T1486",
-        "count": 490
+        "count": 129
       },
       {
         "technique": "T1059",
-        "count": 56
-      },
-      {
-        "technique": "T1059.001",
-        "count": 17
-      },
-      {
-        "technique": "T1567",
-        "count": 17
-      },
-      {
-        "technique": "T1041",
-        "count": 16
-      },
-      {
-        "technique": "T1547.001",
-        "count": 16
+        "count": 21
       },
       {
         "technique": "T1102",
-        "count": 15
-      },
-      {
-        "technique": "T1027",
-        "count": 11
-      },
-      {
-        "technique": "T1567.002",
-        "count": 11
-      },
-      {
-        "technique": "T1068",
-        "count": 9
-      },
-      {
-        "technique": "T1562.001",
-        "count": 9
-      },
-      {
-        "technique": "T1078",
-        "count": 8
-      },
-      {
-        "technique": "T1566.002",
-        "count": 8
-      },
-      {
-        "technique": "T1056.001",
         "count": 7
       },
       {
-        "technique": "T1190",
-        "count": 7
-      },
-      {
-        "technique": "T1021",
+        "technique": "T1041",
         "count": 5
       },
       {
-        "technique": "T1003",
+        "technique": "T1567.002",
+        "count": 5
+      },
+      {
+        "technique": "T1547.001",
         "count": 4
       },
       {
-        "technique": "T1018",
-        "count": 4
+        "technique": "T1056.001",
+        "count": 3
       },
       {
-        "technique": "T1021.001",
-        "count": 4
+        "technique": "T1059.001",
+        "count": 3
       },
       {
-        "technique": "T1046",
-        "count": 4
+        "technique": "T1566.002",
+        "count": 3
       },
       {
-        "technique": "T1098",
-        "count": 4
+        "technique": "T1021",
+        "count": 2
       },
       {
-        "technique": "T1110.003",
-        "count": 4
+        "technique": "T1027",
+        "count": 2
       },
       {
-        "technique": "T1136",
-        "count": 4
-      },
-      {
-        "technique": "T1219",
-        "count": 4
+        "technique": "T1562.001",
+        "count": 2
       },
       {
         "technique": "T1005",
-        "count": 3
+        "count": 1
       },
       {
-        "technique": "T1021.004",
-        "count": 3
+        "technique": "T1068",
+        "count": 1
       },
       {
-        "technique": "T1491",
-        "count": 3
-      },
-      {
-        "technique": "T1566.001",
-        "count": 3
-      },
-      {
-        "technique": "T1572",
-        "count": 3
-      },
-      {
-        "technique": "T1590",
-        "count": 3
-      },
-      {
-        "technique": "T1491.001",
-        "count": 2
+        "technique": "T1078",
+        "count": 1
       },
       {
         "technique": "T1496",
-        "count": 2
+        "count": 1
       },
       {
         "technique": "T1548.002",
-        "count": 2
-      },
-      {
-        "technique": "T1133",
         "count": 1
       },
       {
-        "technique": "T1539",
+        "technique": "T1567",
         "count": 1
       },
       {
-        "technique": "T1556.006",
-        "count": 1
-      },
-      {
-        "technique": "T1563",
+        "technique": "T1590",
         "count": 1
       }
     ],
     "alert_sources": [
       {
         "source": "shuffle-soar",
-        "count": 266
-      },
-      {
-        "source": "concurrent-test",
-        "count": 206
+        "count": 86
       },
       {
         "source": "extreme-load-test",
-        "count": 179
+        "count": 61
       },
       {
-        "source": "performance-test",
-        "count": 161
-      },
-      {
-        "source": "siem-ransomware-detection",
-        "count": 116
-      },
-      {
-        "source": "kpi-percentile-test",
-        "count": 60
-      },
-      {
-        "source": "windows_defender_sim",
-        "count": 50
-      },
-      {
-        "source": "admission-load-probe",
+        "source": "concurrent-test",
         "count": 48
       },
       {
-        "source": "simulated-siem",
+        "source": "performance-test",
         "count": 30
       },
       {
-        "source": "compliance-test",
-        "count": 27
-      },
-      {
-        "source": "siem-file-monitoring",
-        "count": 25
-      },
-      {
-        "source": "edge-case-test",
-        "count": 22
-      },
-      {
-        "source": "gminst4ll-forensics",
-        "count": 18
-      },
-      {
-        "source": "load_test",
+        "source": "siem-ransomware-detection",
         "count": 16
       },
       {
-        "source": "chaos-lite",
-        "count": 12
+        "source": "simulated-siem",
+        "count": 10
       },
       {
-        "source": "locust-load",
-        "count": 12
+        "source": "compliance-test",
+        "count": 9
       },
       {
-        "source": "ransomware-sim",
-        "count": 12
+        "source": "gminst4ll-forensics",
+        "count": 9
       },
       {
         "source": "forensic-test",
-        "count": 9
+        "count": 7
       },
       {
-        "source": "no-blocking-test",
-        "count": 9
+        "source": "privacy-test",
+        "count": 6
       },
       {
-        "source": "no-isolation-test",
-        "count": 9
+        "source": "resilience-test",
+        "count": 6
+      },
+      {
+        "source": "kpi-percentile-test",
+        "count": 5
+      },
+      {
+        "source": "edge-case-test",
+        "count": 4
+      },
+      {
+        "source": "malware-specific-test",
+        "count": 4
+      },
+      {
+        "source": "tc24",
+        "count": 4
+      },
+      {
+        "source": "contract-matrix",
+        "count": 3
+      },
+      {
+        "source": "ransomware-sim",
+        "count": 3
+      },
+      {
+        "source": "siem-file-monitoring",
+        "count": 3
+      },
+      {
+        "source": "persistence-test",
+        "count": 2
+      },
+      {
+        "source": "recovery-test",
+        "count": 2
       }
     ],
     "event_types": [
       {
         "event_type": "ransomware_detection",
-        "count": 1095
+        "count": 248
       },
       {
         "event_type": "ransomware",
-        "count": 297
+        "count": 86
       },
       {
         "event_type": "file_monitoring",
-        "count": 55
+        "count": 7
       },
       {
         "event_type": "kill_chain",
-        "count": 12
-      },
-      {
-        "event_type": "polymorphic",
-        "count": 8
+        "count": 4
       },
       {
         "event_type": "exfiltration",
-        "count": 6
-      },
-      {
-        "event_type": "trojan_detection",
-        "count": 5
-      },
-      {
-        "event_type": "canary",
         "count": 3
       },
       {
         "event_type": "data_exfiltration",
-        "count": 3
+        "count": 2
       },
       {
-        "event_type": "infostealer_detection",
-        "count": 3
+        "event_type": "polymorphic",
+        "count": 2
       },
       {
-        "event_type": "rat_detection",
-        "count": 3
+        "event_type": "auth_failed",
+        "count": 1
       },
       {
         "event_type": "c2_communication",
-        "count": 2
+        "count": 1
       },
       {
         "event_type": "c2_domain_lookup",
-        "count": 2
+        "count": 1
       },
       {
         "event_type": "c2_ip_connection",
-        "count": 2
+        "count": 1
+      },
+      {
+        "event_type": "canary",
+        "count": 1
       },
       {
         "event_type": "cryptominer_detection",
-        "count": 2
+        "count": 1
       },
       {
-        "event_type": "detection",
-        "count": 2
+        "event_type": "infostealer_detection",
+        "count": 1
       },
       {
         "event_type": "mitre_attack_mapping",
-        "count": 2
+        "count": 1
       },
       {
         "event_type": "multi_ioc_infostealer",
-        "count": 2
+        "count": 1
+      },
+      {
+        "event_type": "phishing",
+        "count": 1
+      },
+      {
+        "event_type": "rat_detection",
+        "count": 1
       },
       {
         "event_type": "registry_persistence",
-        "count": 2
+        "count": 1
       },
       {
         "event_type": "telegram_exfiltration",
-        "count": 2
+        "count": 1
       }
     ],
     "confidence_distribution": [
       {
         "confidence": 20,
-        "count": 55
+        "count": 7
       },
       {
         "confidence": 95,
-        "count": 119
+        "count": 17
       }
     ],
     "hostname_distribution": [
       {
         "hostname": "WORKSTATION-001",
-        "count": 266
+        "count": 72
+      },
+      {
+        "hostname": "WIN-TC09-001",
+        "count": 9
       },
       {
         "hostname": "WIN-TC01-001",
-        "count": 43
+        "count": 7
       },
       {
         "hostname": "tc14-integration-host",
-        "count": 34
-      },
-      {
-        "hostname": "WIN-TC19-001",
-        "count": 33
-      },
-      {
-        "hostname": "WIN-TC02-001",
-        "count": 30
-      },
-      {
-        "hostname": "WIN-TC06-001",
-        "count": 28
+        "count": 7
       },
       {
         "hostname": "WIN-TC05-000",
-        "count": 27
+        "count": 6
       },
       {
         "hostname": "WIN-TC05-001",
-        "count": 27
+        "count": 6
       },
       {
         "hostname": "WIN-TC05-002",
-        "count": 27
+        "count": 6
       },
       {
         "hostname": "WIN-TC05-003",
-        "count": 27
+        "count": 6
+      },
+      {
+        "hostname": "WIN-TC05-004",
+        "count": 6
+      },
+      {
+        "hostname": "WIN-TC06-001",
+        "count": 6
       }
     ],
+    "alerts_timeline": [
+      {
+        "hour": "2026-12-01T15:00:00.000Z",
+        "count": 165
+      },
+      {
+        "hour": "2026-12-01T16:00:00.000Z",
+        "count": 39
+      },
+      {
+        "hour": "2026-12-01T17:00:00.000Z",
+        "count": 2
+      },
+      {
+        "hour": "2026-12-01T18:00:00.000Z",
+        "count": 89
+      },
+      {
+        "hour": "2026-12-01T19:00:00.000Z",
+        "count": 16
+      },
+      {
+        "hour": "2026-12-01T20:00:00.000Z",
+        "count": 55
+      }
+    ],
+    "timeline_peak": 165,
+    "timeline_avg_per_hour": 61.0,
     "mttd_count": 100,
-    "mttd_mean": 110.66,
-    "mttd_median": 35.0,
+    "mttd_mean": 9.62,
+    "mttd_median": 7.0,
     "mttd_min": 0.0,
-    "mttd_max": 598.0,
+    "mttd_max": 39.0,
     "thehive_tags": [
       {
         "tag": "analyzed",
-        "count": 5
+        "count": 369
       },
       {
         "tag": "loki",
-        "count": 5
+        "count": 369
       },
       {
         "tag": "mttr-calculated",
-        "count": 5
+        "count": 369
       },
       {
         "tag": "network-watcher",
-        "count": 5
+        "count": 369
       },
       {
         "tag": "ransomware",
-        "count": 5
+        "count": 369
       },
       {
         "tag": "redis",
-        "count": 5
+        "count": 369
       },
       {
         "tag": "soar-lab",
-        "count": 5
+        "count": 369
       },
       {
         "tag": "tenzir",
-        "count": 5
+        "count": 369
       },
       {
-        "tag": "e2e-test",
-        "count": 1
+        "tag": "trace_id:",
+        "count": 288
       },
       {
-        "tag": "tc-28",
-        "count": 1
+        "tag": "trace_id:01a232f32cb17d8a88a7516f9fd22485",
+        "count": 4
       },
       {
-        "tag": "alert_id:ALERT-1794171214-9297",
-        "count": 1
+        "tag": "fp-closure",
+        "count": 3
       },
       {
-        "tag": "trace_id:16dc6bc78a2749458f5b9fdacc81bbd5",
-        "count": 1
+        "tag": "tc02",
+        "count": 3
       },
       {
-        "tag": "alert_id:ALERT-1794171987-8959",
-        "count": 1
+        "tag": "trace_id:01a23268caaa7ac1a80a34caf57c71a2",
+        "count": 3
       },
       {
-        "tag": "trace_id:d8879dbe649445beb7e382e7dd3bbb50",
-        "count": 1
+        "tag": "trace_id:01a232f4b2ea7424b5ee8f333e2c244a",
+        "count": 3
       },
       {
-        "tag": "alert_id:ALERT-1794172039-8069",
-        "count": 1
+        "tag": "trace_id:01a232f2562c79c1b289b5747ebc6974",
+        "count": 2
       },
       {
-        "tag": "trace_id:5bffe1acca3f480caa68f0123e75198c",
-        "count": 1
+        "tag": "TC-29",
+        "count": 2
       },
       {
-        "tag": "alert_id:ALERT-1794172043-8070",
-        "count": 1
+        "tag": "trace_id:01a2334522937d1685886e4f9498ea21",
+        "count": 2
       },
       {
-        "tag": "trace_id:3ec192874d874aab8a3aa8ce8d70cea7",
-        "count": 1
+        "tag": "trace_id:01a2334c482074149f8574d49e621097",
+        "count": 2
       },
       {
-        "tag": "alert_id:ALERT-1794172047-8071",
-        "count": 1
+        "tag": "trace_id:01a2334f515a7ac79b5240bfda53ef8a",
+        "count": 2
       },
       {
-        "tag": "trace_id:8a49c6700ed64566879f111716774df8",
+        "tag": "alert_id:TC00-CONSIST-0-6bf2b5eb-1",
         "count": 1
       }
     ],
@@ -3332,228 +4301,356 @@
   "docker_resources": {
     "containers": [
       {
+        "name": "docs_site",
+        "cpu_percent": "0.00",
+        "mem_used": "13.36MiB",
+        "mem_limit": "128MiB",
+        "net_io": "266kB / 13.8MB",
+        "block_io": "659kB / 0B"
+      },
+      {
+        "name": "shuffle_backend_tls",
+        "cpu_percent": "0.00",
+        "mem_used": "5.477MiB",
+        "mem_limit": "128MiB",
+        "net_io": "1.37GB / 1.39GB",
+        "block_io": "3.48MB / 0B"
+      },
+      {
+        "name": "api_egress_guard",
+        "cpu_percent": "0.00",
+        "mem_used": "696KiB",
+        "mem_limit": "21.5GiB",
+        "net_io": "16.7GB / 213MB",
+        "block_io": "279kB / 0B"
+      },
+      {
         "name": "api",
-        "cpu_percent": "2.12",
-        "mem_used": "207.9MiB",
-        "mem_limit": "2GiB",
-        "net_io": "197MB / 11.5MB",
-        "block_io": "104MB / 4.61MB"
-      },
-      {
-        "name": "elasticsearch",
-        "cpu_percent": "0.14",
-        "mem_used": "2.359GiB",
+        "cpu_percent": "25.54",
+        "mem_used": "485.1MiB",
         "mem_limit": "4GiB",
-        "net_io": "15.3MB / 12.3MB",
-        "block_io": "24.6MB / 10.6MB"
+        "net_io": "16.7GB / 213MB",
+        "block_io": "950MB / 972MB"
       },
       {
-        "name": "redis",
-        "cpu_percent": "3.27",
-        "mem_used": "11.45MiB",
+        "name": "grafana",
+        "cpu_percent": "0.08",
+        "mem_used": "81.24MiB",
         "mem_limit": "1GiB",
-        "net_io": "66MB / 49.4MB",
-        "block_io": "10.4MB / 0B"
+        "net_io": "81.8MB / 303MB",
+        "block_io": "2.75MB / 397kB"
       },
       {
-        "name": "thehive",
-        "cpu_percent": "4.09",
-        "mem_used": "904MiB",
-        "mem_limit": "4GiB",
-        "net_io": "824kB / 31.8MB",
-        "block_io": "14.3MB / 38.8MB"
+        "name": "promtail",
+        "cpu_percent": "1.51",
+        "mem_used": "63.23MiB",
+        "mem_limit": "512MiB",
+        "net_io": "1.32GB / 104MB",
+        "block_io": "2.05MB / 0B"
       },
       {
-        "name": "oauth2_shuffle",
-        "cpu_percent": "0.00",
-        "mem_used": "5.355MiB",
-        "mem_limit": "15.55GiB",
-        "net_io": "2.57MB / 2.57MB",
-        "block_io": "0B / 0B"
-      },
-      {
-        "name": "oauth2_web",
-        "cpu_percent": "0.02",
-        "mem_used": "9.898MiB",
-        "mem_limit": "15.55GiB",
-        "net_io": "138kB / 580kB",
-        "block_io": "5.73MB / 0B"
-      },
-      {
-        "name": "keycloak",
-        "cpu_percent": "0.25",
-        "mem_used": "576.1MiB",
-        "mem_limit": "1GiB",
-        "net_io": "115kB / 10.3MB",
-        "block_io": "22.4MB / 164MB"
-      },
-      {
-        "name": "shuffle_frontend",
-        "cpu_percent": "0.00",
-        "mem_used": "20.97MiB",
-        "mem_limit": "2GiB",
-        "net_io": "13.6MB / 7.47MB",
-        "block_io": "11.7MB / 8.19kB"
-      },
-      {
-        "name": "shuffle_backend",
-        "cpu_percent": "0.43",
-        "mem_used": "59.8MiB",
-        "mem_limit": "4GiB",
-        "net_io": "109MB / 375MB",
-        "block_io": "28.3MB / 16.4kB"
-      },
-      {
-        "name": "opensearch",
-        "cpu_percent": "3.42",
-        "mem_used": "2.66GiB",
-        "mem_limit": "4GiB",
-        "net_io": "39.5MB / 42.3MB",
-        "block_io": "29.6MB / 520MB"
-      },
-      {
-        "name": "web_management",
-        "cpu_percent": "0.00",
-        "mem_used": "14.71MiB",
+        "name": "otel_collector",
+        "cpu_percent": "0.15",
+        "mem_used": "26.53MiB",
         "mem_limit": "256MiB",
-        "net_io": "145kB / 278kB",
-        "block_io": "2.33MB / 8.19kB"
+        "net_io": "9.03MB / 4.35MB",
+        "block_io": "1.41MB / 0B"
       },
       {
-        "name": "misp",
-        "cpu_percent": "193.87",
-        "mem_used": "226.5MiB",
-        "mem_limit": "4GiB",
-        "net_io": "70.5MB / 82.4MB",
-        "block_io": "57.8MB / 55.6MB"
-      },
-      {
-        "name": "misp_db",
-        "cpu_percent": "3.15",
-        "mem_used": "137.2MiB",
-        "mem_limit": "2GiB",
-        "net_io": "2.02MB / 7.72MB",
-        "block_io": "18.2MB / 4.1kB"
-      },
-      {
-        "name": "misp_modules",
+        "name": "shuffle_backend_ingress_guard",
         "cpu_percent": "0.00",
-        "mem_used": "326.6MiB",
-        "mem_limit": "1GiB",
-        "net_io": "61kB / 7.15MB",
-        "block_io": "391MB / 69.6kB"
+        "mem_used": "848KiB",
+        "mem_limit": "64MiB",
+        "net_io": "1.37GB / 1.39GB",
+        "block_io": "606kB / 0B"
       },
       {
         "name": "nginx",
         "cpu_percent": "0.00",
-        "mem_used": "6.617MiB",
+        "mem_used": "42.16MiB",
         "mem_limit": "512MiB",
-        "net_io": "1.07MB / 976kB",
-        "block_io": "5.65MB / 0B"
+        "net_io": "79MB / 35.3MB",
+        "block_io": "426kB / 0B"
+      },
+      {
+        "name": "backup_agent",
+        "cpu_percent": "0.00",
+        "mem_used": "131.2MiB",
+        "mem_limit": "512MiB",
+        "net_io": "2.21MB / 461MB",
+        "block_io": "839MB / 0B"
+      },
+      {
+        "name": "tempo",
+        "cpu_percent": "0.66",
+        "mem_used": "243.8MiB",
+        "mem_limit": "512MiB",
+        "net_io": "15.8MB / 41.8MB",
+        "block_io": "385kB / 43.3MB"
+      },
+      {
+        "name": "loki",
+        "cpu_percent": "1.58",
+        "mem_used": "232.7MiB",
+        "mem_limit": "1GiB",
+        "net_io": "113MB / 46.4MB",
+        "block_io": "2.25MB / 422MB"
+      },
+      {
+        "name": "orborus",
+        "cpu_percent": "0.00",
+        "mem_used": "14.14MiB",
+        "mem_limit": "2GiB",
+        "net_io": "42MB / 6.43MB",
+        "block_io": "627kB / 0B"
+      },
+      {
+        "name": "shuffle_frontend",
+        "cpu_percent": "0.00",
+        "mem_used": "36.23MiB",
+        "mem_limit": "2GiB",
+        "net_io": "105MB / 55.6MB",
+        "block_io": "18.3MB / 12.3kB"
+      },
+      {
+        "name": "s3_vol2",
+        "cpu_percent": "0.19",
+        "mem_used": "84.01MiB",
+        "mem_limit": "256MiB",
+        "net_io": "527MB / 56.6MB",
+        "block_io": "35.7MB / 499MB"
+      },
+      {
+        "name": "shuffle_backend",
+        "cpu_percent": "0.00",
+        "mem_used": "115MiB",
+        "mem_limit": "4GiB",
+        "net_io": "1.37GB / 1.39GB",
+        "block_io": "2.14MB / 0B"
       },
       {
         "name": "opensearch_dashboards",
-        "cpu_percent": "0.12",
-        "mem_used": "185MiB",
+        "cpu_percent": "0.07",
+        "mem_used": "149.2MiB",
         "mem_limit": "2GiB",
-        "net_io": "5.82MB / 64.9MB",
-        "block_io": "92.6MB / 16.4kB"
+        "net_io": "5.28MB / 6.45MB",
+        "block_io": "3.63MB / 16.4kB"
       },
       {
         "name": "cortex",
-        "cpu_percent": "0.54",
-        "mem_used": "683.5MiB",
+        "cpu_percent": "2.90",
+        "mem_used": "614.9MiB",
         "mem_limit": "4GiB",
-        "net_io": "16.6MB / 117MB",
-        "block_io": "217MB / 16.1MB"
+        "net_io": "95.3MB / 142MB",
+        "block_io": "19.4MB / 17.8MB"
       },
       {
-        "name": "grafana",
-        "cpu_percent": "0.28",
-        "mem_used": "99.53MiB",
-        "mem_limit": "1GiB",
-        "net_io": "6.25MB / 80.7MB",
-        "block_io": "61.9MB / 0B"
+        "name": "misp",
+        "cpu_percent": "0.03",
+        "mem_used": "504.5MiB",
+        "mem_limit": "4GiB",
+        "net_io": "64.9MB / 69.2MB",
+        "block_io": "27MB / 6.29MB"
       },
       {
-        "name": "promtail",
-        "cpu_percent": "2.36",
-        "mem_used": "88.22MiB",
+        "name": "victim_ids",
+        "cpu_percent": "0.67",
+        "mem_used": "56.49MiB",
         "mem_limit": "512MiB",
-        "net_io": "2.59MB / 32.8MB",
-        "block_io": "52.9MB / 0B"
-      },
-      {
-        "name": "tenzir_node",
-        "cpu_percent": "8.90",
-        "mem_used": "942.7MiB",
-        "mem_limit": "1GiB",
-        "net_io": "14.6MB / 12.8MB",
-        "block_io": "217MB / 399MB"
+        "net_io": "113kB / 358B",
+        "block_io": "5.53MB / 20.5kB"
       },
       {
         "name": "network_watcher",
         "cpu_percent": "0.01",
-        "mem_used": "46.39MiB",
+        "mem_used": "26.32MiB",
         "mem_limit": "512MiB",
-        "net_io": "27.3MB / 88.7MB",
-        "block_io": "17MB / 77.8kB"
+        "net_io": "71.5MB / 5.42MB",
+        "block_io": "5.18MB / 77.8kB"
       },
       {
-        "name": "docs_site",
+        "name": "cert_renewer",
         "cpu_percent": "0.00",
-        "mem_used": "18.8MiB",
+        "mem_used": "932KiB",
+        "mem_limit": "64MiB",
+        "net_io": "114kB / 126B",
+        "block_io": "352kB / 4.1kB"
+      },
+      {
+        "name": "redis_exporter",
+        "cpu_percent": "0.00",
+        "mem_used": "14.29MiB",
         "mem_limit": "128MiB",
-        "net_io": "492kB / 24.2MB",
-        "block_io": "7.38MB / 4.1kB"
+        "net_io": "32MB / 14.6MB",
+        "block_io": "6.7MB / 0B"
       },
       {
-        "name": "orborus",
-        "cpu_percent": "0.37",
-        "mem_used": "35.44MiB",
-        "mem_limit": "2GiB",
-        "net_io": "24.5MB / 34.3MB",
-        "block_io": "25.9MB / 0B"
-      },
-      {
-        "name": "tenzir-node",
-        "cpu_percent": "15.70",
-        "mem_used": "522.8MiB",
-        "mem_limit": "15.55GiB",
-        "net_io": "914B / 126B",
-        "block_io": "752MB / 493MB"
-      },
-      {
-        "name": "loki",
-        "cpu_percent": "0.60",
-        "mem_used": "230.9MiB",
+        "name": "s3",
+        "cpu_percent": "0.38",
+        "mem_used": "164.5MiB",
         "mem_limit": "1GiB",
-        "net_io": "46.4MB / 4.09MB",
-        "block_io": "305MB / 429MB"
+        "net_io": "576MB / 643MB",
+        "block_io": "25.5MB / 506MB"
       },
       {
-        "name": "grafana_db",
-        "cpu_percent": "2.01",
-        "mem_used": "38.42MiB",
-        "mem_limit": "512MiB",
-        "net_io": "8.76MB / 11.2MB",
-        "block_io": "70.3MB / 7.24MB"
+        "name": "elasticsearch_exporter",
+        "cpu_percent": "0.00",
+        "mem_used": "14.46MiB",
+        "mem_limit": "128MiB",
+        "net_io": "19.2MB / 11.4MB",
+        "block_io": "6.4MB / 0B"
+      },
+      {
+        "name": "cadvisor",
+        "cpu_percent": "0.37",
+        "mem_used": "105.9MiB",
+        "mem_limit": "256MiB",
+        "net_io": "4.54MB / 307MB",
+        "block_io": "180kB / 0B"
+      },
+      {
+        "name": "misp_modules",
+        "cpu_percent": "13.00",
+        "mem_used": "276.3MiB",
+        "mem_limit": "1GiB",
+        "net_io": "511kB / 22MB",
+        "block_io": "6.55MB / 0B"
       },
       {
         "name": "grafana_renderer",
-        "cpu_percent": "0.00",
-        "mem_used": "81.76MiB",
+        "cpu_percent": "0.66",
+        "mem_used": "266.1MiB",
+        "mem_limit": "2GiB",
+        "net_io": "906MB / 9.65MB",
+        "block_io": "33.6MB / 0B"
+      },
+      {
+        "name": "opensearch",
+        "cpu_percent": "3.87",
+        "mem_used": "2.527GiB",
+        "mem_limit": "4GiB",
+        "net_io": "73.1MB / 10.6GB",
+        "block_io": "17.7MB / 249MB"
+      },
+      {
+        "name": "elasticsearch",
+        "cpu_percent": "0.23",
+        "mem_used": "2.392GiB",
+        "mem_limit": "4GiB",
+        "net_io": "45.1MB / 385MB",
+        "block_io": "13.1MB / 110MB"
+      },
+      {
+        "name": "tenzir_node",
+        "cpu_percent": "6.28",
+        "mem_used": "613.5MiB",
         "mem_limit": "1GiB",
-        "net_io": "26.9kB / 21.1kB",
-        "block_io": "251MB / 31.6MB"
+        "net_io": "6.86MB / 12.5MB",
+        "block_io": "33.6MB / 202MB"
+      },
+      {
+        "name": "web_management",
+        "cpu_percent": "0.00",
+        "mem_used": "14.55MiB",
+        "mem_limit": "256MiB",
+        "net_io": "3.15MB / 14.2MB",
+        "block_io": "1.56MB / 0B"
+      },
+      {
+        "name": "taxii",
+        "cpu_percent": "0.05",
+        "mem_used": "35.82MiB",
+        "mem_limit": "256MiB",
+        "net_io": "430kB / 492kB",
+        "block_io": "2.79MB / 0B"
+      },
+      {
+        "name": "victim_sim",
+        "cpu_percent": "0.00",
+        "mem_used": "1.582MiB",
+        "mem_limit": "256MiB",
+        "net_io": "113kB / 358B",
+        "block_io": "32.8kB / 0B"
+      },
+      {
+        "name": "prometheus",
+        "cpu_percent": "1.46",
+        "mem_used": "436.7MiB",
+        "mem_limit": "512MiB",
+        "net_io": "283MB / 20MB",
+        "block_io": "897MB / 934MB"
+      },
+      {
+        "name": "thehive",
+        "cpu_percent": "8.21",
+        "mem_used": "1.065GiB",
+        "mem_limit": "4GiB",
+        "net_io": "40.1MB / 922MB",
+        "block_io": "12.2MB / 5.96MB"
+      },
+      {
+        "name": "misp_db",
+        "cpu_percent": "3.32",
+        "mem_used": "136.9MiB",
+        "mem_limit": "2GiB",
+        "net_io": "16.3MB / 38.1MB",
+        "block_io": "1.52MB / 4.1kB"
+      },
+      {
+        "name": "nginx_exporter",
+        "cpu_percent": "0.00",
+        "mem_used": "16.53MiB",
+        "mem_limit": "64MiB",
+        "net_io": "1.09MB / 3.32MB",
+        "block_io": "7.73MB / 0B"
       },
       {
         "name": "docker_proxy",
-        "cpu_percent": "0.47",
-        "mem_used": "10.37MiB",
-        "mem_limit": "15.55GiB",
-        "net_io": "94.4MB / 125MB",
-        "block_io": "119MB / 13.1MB"
+        "cpu_percent": "1.26",
+        "mem_used": "23.41MiB",
+        "mem_limit": "64MiB",
+        "net_io": "49.4MB / 2.31GB",
+        "block_io": "5.5MB / 12.3kB"
+      },
+      {
+        "name": "grafana_db",
+        "cpu_percent": "0.01",
+        "mem_used": "31.57MiB",
+        "mem_limit": "512MiB",
+        "net_io": "22.3MB / 37.7MB",
+        "block_io": "4.12MB / 50.8MB"
+      },
+      {
+        "name": "redis",
+        "cpu_percent": "0.51",
+        "mem_used": "7.207MiB",
+        "mem_limit": "1GiB",
+        "net_io": "27.7MB / 53.7MB",
+        "block_io": "3.15MB / 0B"
+      },
+      {
+        "name": "blackbox_exporter",
+        "cpu_percent": "1.90",
+        "mem_used": "21.96MiB",
+        "mem_limit": "128MiB",
+        "net_io": "88.5MB / 53.9MB",
+        "block_io": "905kB / 0B"
+      },
+      {
+        "name": "netns_guardian",
+        "cpu_percent": "0.00",
+        "mem_used": "8.43MiB",
+        "mem_limit": "32MiB",
+        "net_io": "0B / 0B",
+        "block_io": "9.26MB / 0B"
+      },
+      {
+        "name": "test_runner",
+        "cpu_percent": "0.00",
+        "mem_used": "35.62MiB",
+        "mem_limit": "21.5GiB",
+        "net_io": "9.39MB / 399kB",
+        "block_io": "34.1MB / 73.7kB"
       }
     ]
   },

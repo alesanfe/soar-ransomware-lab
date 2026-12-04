@@ -1,7 +1,30 @@
+---
+id: ADR-0009
+title: "ADR-0009: Stack HTTP único (requests) y registro declarativo de adaptadores"
+description: "El proyecto mantenía dos stacks HTTP: `aiohttp` (health checks async,"
+type: explanation
+subtype: adr
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: high
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-05-31
+review_cycle_days: 180
+related: [ADR-0000, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007]
+tags: [explanation, adr]
+---
+
 # ADR-0009: Stack HTTP único (requests) y registro declarativo de adaptadores
 
-**Estado**: Aceptado · **Evidencia**: D2/D5/A2 de la auditoría — suite unit
-2268 verde tras la migración.
+## Índice
+
+- [Contexto](#contexto)
+- [Decisión](#decisión)
+- [Consecuencias](#consecuencias)
+- [Alternativas descartadas](#alternativas-descartadas)
 
 ## Contexto
 

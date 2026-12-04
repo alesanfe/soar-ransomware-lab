@@ -1,3 +1,22 @@
+---
+id: DOC-30-EVAL-VICTIM-STACK
+title: "Evaluación multi-marco — Stack Victim (victim-sim)"
+description: "Evaluación formal de `docker-compose.victim.yml` siguiendo la metodología de `docs/25`/`27`/`28`/`29`: cada hallazgo se verifica con evidencia viva y queda pineado con tests (`tests/architecture/test_victim_stack.py`, 12 gates). Revisión…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-50-EVAL-VICTIM-MITRE-CALDERA]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Stack Victim (victim-sim)
 
 > Evaluación formal de `docker-compose.victim.yml` siguiendo la
@@ -6,6 +25,20 @@
 > (`tests/architecture/test_victim_stack.py`, 12 gates). Revisión
 > 2026-11-11: **5 bugs** corregidos, 0 debilidades residuales.
 > Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia recolectada (live)](#evidencia-recolectada-live)
+- [Bugs encontrados — verificados y corregidos](#bugs-encontrados--verificados-y-corregidos)
+- [CIS Docker Benchmark — control a control](#cis-docker-benchmark--control-a-control)
+- [NIST CSF 2.0](#nist-csf-20)
+- [STRIDE — superficie real](#stride--superficie-real)
+- [OWASP ASVS](#owasp-asvs)
+- [SRE Golden Signals](#sre-golden-signals)
+- [Puntos positivos (evidencia)](#puntos-positivos-evidencia)
+- [Puntos negativos](#puntos-negativos)
+- [Nota por dimensión (ISO 25010)](#nota-por-dimensión-iso-25010)
 
 ## Marco de evaluación
 

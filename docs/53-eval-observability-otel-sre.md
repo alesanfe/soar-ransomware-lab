@@ -1,6 +1,31 @@
+---
+id: DOC-53-EVAL-OBSERVABILITY-OTEL-SRE
+title: "Evaluación Observabilidad — OpenTelemetry / SRE Golden Signals / ISO 27001 A.8"
+description: "**Fecha**: 2026-11-12 · **Resultado**: stack maduro verificado — SLO burn-rate + TLS-visibility ya implementados."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-19-EVAL-OBSERVABILITY-STACK, DOC-20-OBSERVABILITY-RUNBOOKS, DOC-24-OBSERVABILITY-BACKLOG-203, DOC-33-EVAL-OBSERVABILITY, DOC-46-EVAL-CORE-STACK-ISO-CIS-NIST, DOC-47-EVAL-MISP-ISO-CTI, DOC-48-EVAL-TAXII-ISO-CTI]
+tags: [explanation, evaluation]
+---
+
 # Evaluación Observabilidad — OpenTelemetry / SRE Golden Signals / ISO 27001 A.8
 
 > **Fecha**: 2026-11-12 · **Resultado**: stack maduro verificado — SLO burn-rate + TLS-visibility ya implementados.
+
+## Índice
+
+- [Matriz por dimensión](#matriz-por-dimensión)
+- [Positivos destacados](#positivos-destacados)
+- [Residuales (diseño lab)](#residuales-diseño-lab)
 
 ## Matriz por dimensión
 

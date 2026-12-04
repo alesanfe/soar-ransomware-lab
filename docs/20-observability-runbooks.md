@@ -1,8 +1,69 @@
+---
+id: DOC-20-OBSERVABILITY-RUNBOOKS
+title: "20 — Runbooks de Observabilidad"
+description: "Runbooks operativos del stack Grafana/Loki/Tempo/Prometheus/Elasticsearch. Cada regla de `infra/docker/compose/logging/alert-rules.yml` referencia el runbook que le corresponde mediante la anotación `runbook`."
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [DOC-INDEX, ADR-0014, DOC-19-EVAL-OBSERVABILITY-STACK, DOC-24-OBSERVABILITY-BACKLOG-203, DOC-33-EVAL-OBSERVABILITY, DOC-53-EVAL-OBSERVABILITY-OTEL-SRE, RB-README, DOC-OBSERVABILITY]
+tags: [how-to, runbook]
+---
+
 # 20 — Runbooks de Observabilidad
 
 > Runbooks operativos del stack Grafana/Loki/Tempo/Prometheus/Elasticsearch.
 > Cada regla de `infra/docker/compose/logging/alert-rules.yml` referencia el
 > runbook que le corresponde mediante la anotación `runbook`.
+
+## Índice
+
+- [1. Resumen](#1-resumen)
+  - [1.1 Objetivo](#11-objetivo)
+  - [1.2 Contexto](#12-contexto)
+- [2. Alcance](#2-alcance)
+  - [2.1 Qué cubre](#21-qué-cubre)
+  - [2.2 Estrategia de severidades (GRAF-049)](#22-estrategia-de-severidades-graf-049)
+- [3. Runbooks](#3-runbooks)
+  - [RB-01 — `soar_dlq_not_empty` (critical)](#rb-01--soar_dlq_not_empty-critical)
+  - [RB-02 — `soar_stream_lag_high` / `soar_queue_backlog` (warning)](#rb-02--soar_stream_lag_high--soar_queue_backlog-warning)
+  - [RB-03 — `es_cluster_red` / `es_unassigned_shards` (critical/warning)](#rb-03--es_cluster_red--es_unassigned_shards-criticalwarning)
+  - [RB-04 — `soar_high_error_log_rate` / `soar_api_error_burst` (warning/info)](#rb-04--soar_high_error_log_rate--soar_api_error_burst-warninginfo)
+  - [RB-05 — `soar_admission_dead_rate` / `grafana_rule_eval_error` (info)](#rb-05--soar_admission_dead_rate--grafana_rule_eval_error-info)
+  - [RB-06 — Self-match en consultas de logs (no es una alerta, es un bug de query)](#rb-06--self-match-en-consultas-de-logs-no-es-una-alerta-es-un-bug-de-query)
+  - [RB-07 — Pipeline de render roto (TC-35 falla en `test_every_panel_renders_real_png`)](#rb-07--pipeline-de-render-roto-tc-35-falla-en-test_every_panel_renders_real_png)
+  - [RB-08 — Disco de datos (ES/Docker) saturado](#rb-08--disco-de-datos-esdocker-saturado)
+  - [RB-09 — Object storage S3 (SeaweedFS) caído o corrupto](#rb-09--object-storage-s3-seaweedfs-caído-o-corrupto)
+  - [RB-10 — Migración bind-mount → named volume (procedimiento)](#rb-10--migración-bind-mount--named-volume-procedimiento)
+  - [RB-11 — Diagnóstico de 5xx upstream en Shuffle](#rb-11--diagnóstico-de-5xx-upstream-en-shuffle)
+  - [RB-12 — Acceso TLS a Grafana (:8444)](#rb-12--acceso-tls-a-grafana-8444)
+  - [RB-13 — TLS interno del stack de observabilidad (GRAF-D10)](#rb-13--tls-interno-del-stack-de-observabilidad-graf-d10)
+  - [RB-14 — Replicación S3 (SeaweedFS 2 racks, placement 010)](#rb-14--replicación-s3-seaweedfs-2-racks-placement-010)
+  - [RB-15 — Datos legacy y compactación VHDX](#rb-15--datos-legacy-y-compactación-vhdx)
+  - [RB-16 — `obs_probe_down` (blackbox probe failing)](#rb-16--obs_probe_down-blackbox-probe-failing)
+  - [RB-17 — `obs_prometheus_target_down`](#rb-17--obs_prometheus_target_down)
+  - [RB-18 — `obs_cert_expiry_30d` / `obs_cert_expiry_14d`](#rb-18--obs_cert_expiry_30d--obs_cert_expiry_14d)
+  - [RB-19 — `obs_container_restart_loop`](#rb-19--obs_container_restart_loop)
+  - [RB-20 — `obs_s3_objectstore_errors`](#rb-20--obs_s3_objectstore_errors)
+  - [RB-21 — `obs_otel_spans_dropped`](#rb-21--obs_otel_spans_dropped)
+  - [RB-22 — `obs_iscm_watchdog` (siempre firing — NIST 800-137 ISCM)](#rb-22--obs_iscm_watchdog-siempre-firing--nist-800-137-iscm)
+  - [RB-23 — `obs_alert_channel_silent`](#rb-23--obs_alert_channel_silent)
+- [4. Validación](#4-validación)
+  - [4.1 Verificación](#41-verificación)
+  - [4.2 Matriz temporal (GRAF-010)](#42-matriz-temporal-graf-010)
+  - [4.3 Ownership, retención y seguridad (GRAF-059/060/053..055)](#43-ownership-retención-y-seguridad-graf-059060053055)
+- [5. Problemas y consideraciones](#5-problemas-y-consideraciones)
+  - [5.1 Limitaciones](#51-limitaciones)
+  - [5.2 Riesgos](#52-riesgos)
+  - [5.3 Entorno](#53-entorno)
+- [6. Referencias](#6-referencias)
 
 ## 1. Resumen
 

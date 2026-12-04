@@ -1,4 +1,31 @@
+---
+id: RB-REDIS-DOWN
+title: "Runbook: Redis caído o no alcanzable"
+description: "con `Rate-limit store failed … allowing request` ≤1/min en logs."
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-ANALYST-APPROVAL, RB-DLQ-BACKLOG, RB-DLQ-DISASTER-RECOVERY, RB-ELASTICSEARCH-ISSUES, RB-MISP-DEGRADED, RB-RESTORE, RB-SERVICE-TOKEN-ROTATION]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook: Redis caído o no alcanzable
+
+## Índice
+
+- [Síntomas](#síntomas)
+- [Diagnóstico](#diagnóstico)
+- [Acción](#acción)
+- [Verificación](#verificación)
+- [Notas](#notas)
 
 ## Síntomas
 

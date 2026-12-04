@@ -1,8 +1,33 @@
+---
+id: DOC-RBAC-MATRIX
+title: "Matriz común de roles y permisos (UI-GLOBAL-002)"
+description: "Modelo objetivo RBAC del laboratorio. La columna \"implementación actual\" muestra cómo se aproxima hoy cada rol; la columna \"objetivo\" el estado deseado tras UI-GLOBAL-003 (SSO) y OSD-001."
+type: reference
+subtype: catalog
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-09-TRACEABILITY-MATRIX, DOC-26-E2E-OPS-RUNBOOK, DOC-70-SMART-OBJECTIVES-EVIDENCE-MATRIX, BCK-001, CTRL-MAP-001, ADR-0002, DOC-VERSION-MATRIX]
+tags: [reference, catalog]
+---
+
 # Matriz común de roles y permisos (UI-GLOBAL-002)
 
 > Modelo objetivo RBAC del laboratorio. La columna "implementación actual"
 > muestra cómo se aproxima hoy cada rol; la columna "objetivo" el estado
 > deseado tras UI-GLOBAL-003 (SSO) y OSD-001.
+
+## Índice
+
+- [Roles](#roles)
+- [Permisos por vista/acción](#permisos-por-vistaacción)
+- [Controles exigidos (verificables)](#controles-exigidos-verificables)
 
 ## Roles
 

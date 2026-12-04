@@ -1,6 +1,29 @@
+---
+id: RB-CORE-SERVICE-DOWN
+title: "Runbook: Core SOAR service unreachable (blackbox)"
+description: "Runbook de servicio core SOAR inalcanzable (blackbox): diagnóstico de contenedor, red y healthchecks."
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-CORE-REDIS-MEMORY-PRESSURE, RB-CORE-TENZIR-BACKPRESSURE, DOC-33-EVAL-OBSERVABILITY, RB-SERVICE-TOKEN-ROTATION, RB-REDIS-DOWN, RB-THEHIVE-DOWN]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook: Core SOAR service unreachable (blackbox)
 
-Alertas cubiertas: `core_service_down` (P0), `core_metrics_scrape_failing` (P1).
+## Índice
+
+- [Síntomas](#síntomas)
+- [Diagnóstico](#diagnóstico)
+- [Acción](#acción)
 
 ## Síntomas
 

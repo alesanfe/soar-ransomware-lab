@@ -1,3 +1,22 @@
+---
+id: DOC-34-EVAL-FRONTEND
+title: "Evaluación multi-marco — Superficie frontend (web-management, docs-site, edge nginx)"
+description: "Evaluación formal de las apps frontend y su capa de servicio (`apps/web-management/`, `apps/docs-site/`, `infra/docker/config/nginx/nginx.conf`, `docker-compose.api.yml`, `docker-compose.sso.yml`, overlay hardened) siguiendo la metodología…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, CTRL-MAP-001, WEB-HARD-001, DOC-54-EVAL-FRONTEND-CIS-ASVS-800190, ADR-0011, CHG-WEB-001, CTR-HARD-001, LOG-001]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Superficie frontend (web-management, docs-site, edge nginx)
 
 > Evaluación formal de las apps frontend y su capa de servicio
@@ -10,6 +29,17 @@
 > esta evalúa la **infraestructura de servicio y seguridad**, no el UX.
 > Revisión 2026-11-11: **8 hallazgos** corregidos, superficie XSS
 > auditada limpia. Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia de runtime (post-fix)](#evidencia-de-runtime-post-fix)
+- [Bugs encontrados — verificados y corregidos](#bugs-encontrados--verificados-y-corregidos)
+- [Puntos positivos (verificados)](#puntos-positivos-verificados)
+- [Puntos negativos residuales (aceptados, justificados)](#puntos-negativos-residuales-aceptados-justificados)
+- [STRIDE](#stride)
+- [Regresión](#regresión)
+- [Nota por ámbito](#nota-por-ámbito)
 
 ## Marco de evaluación
 

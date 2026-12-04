@@ -1,7 +1,48 @@
+---
+id: DOC-26-E2E-OPS-RUNBOOK
+title: "26. E2E Ops Runbook — Runner, Guard, Recuperación y Matriz de Configuración"
+description: "Documento operativo para las suites E2E estabilizadas (TC-11, TC-20, TC-36, TC-40). Complementa `docs/20-observability-runbooks.md` con la parte de ejecución de tests."
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [DOC-INDEX, CTRL-MAP-001, DOC-09-TRACEABILITY-MATRIX, DOC-39-EVAL-NETWORK-PERIMETER, DOC-70-SMART-OBJECTIVES-EVIDENCE-MATRIX, BCK-001, DOC-RBAC-MATRIX, DOC-18-E2E-SUITE-BACKLOG-9OF10]
+tags: [how-to, runbook]
+---
+
 # 26. E2E Ops Runbook — Runner, Guard, Recuperación y Matriz de Configuración
 
 > Documento operativo para las suites E2E estabilizadas (TC-11, TC-20, TC-36, TC-40).
 > Complementa `docs/20-observability-runbooks.md` con la parte de ejecución de tests.
+
+## Índice
+
+- [1. Resumen](#1-resumen)
+  - [1.1 Objetivo](#11-objetivo)
+  - [1.2 Contexto](#12-contexto)
+- [2. Alcance](#2-alcance)
+- [3. Contenido](#3-contenido)
+  - [3.1 Egress-guard: arquitectura (E10-05)](#31-egress-guard-arquitectura-e10-05)
+  - [3.2 Runner dedicado `soar_test_runner` (E7-02/03/04)](#32-runner-dedicado-soar_test_runner-e7-020304)
+  - [3.3 Runbook TC-11 — watcher precision (E10-02)](#33-runbook-tc-11--watcher-precision-e10-02)
+  - [3.4 Runbook TC-36 — observability outage recovery (E10-03)](#34-runbook-tc-36--observability-outage-recovery-e10-03)
+  - [3.5 Runbook general de recuperación/OPS (E10-04)](#35-runbook-general-de-recuperaciónops-e10-04)
+  - [3.6 Matriz de configuración (E3-04)](#36-matriz-de-configuración-e3-04)
+  - [3.7 Clasificación de fallos → JUnit (E6-03/E12-05)](#37-clasificación-de-fallos--junit-e6-03e12-05)
+  - [3.8 Metadata de reproducibilidad en JUnit (E9-04)](#38-metadata-de-reproducibilidad-en-junit-e9-04)
+  - [3.9 Cleanup transaccional (E12-04)](#39-cleanup-transaccional-e12-04)
+  - [3.10 Gate de cierre (E9-05)](#310-gate-de-cierre-e9-05)
+  - [3.11 Rotación de artifacts (E11-03)](#311-rotación-de-artifacts-e11-03)
+- [4. Validación](#4-validación)
+- [5. Problemas y consideraciones](#5-problemas-y-consideraciones)
+- [6. Referencias](#6-referencias)
 
 ## 1. Resumen
 

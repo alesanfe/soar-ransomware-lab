@@ -1,7 +1,31 @@
+---
+id: RB-DLQ-DISASTER-RECOVERY
+title: "Runbook — DR de la Dead-Letter Queue (IR3)"
+description: "`reason=decode_failed` → la entrada es irrecuperable (payload"
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-ANALYST-APPROVAL, RB-DLQ-BACKLOG, RB-ELASTICSEARCH-ISSUES, RB-MISP-DEGRADED, RB-REDIS-DOWN, RB-RESTORE, RB-SERVICE-TOKEN-ROTATION]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook — DR de la Dead-Letter Queue (IR3)
 
-La DLQ (`soar:dlq` en Redis, o la lista en memoria cuando Redis está
-ausente) retiene alertas que agotaron reintentos o fallaron al decodificar.
+## Índice
+
+- [Diagnóstico](#diagnóstico)
+- [Auto-redrive (R2)](#auto-redrive-r2)
+- [Redrive manual](#redrive-manual)
+- [Purga (destructiva — solo tras exportar si se necesita evidencia)](#purga-destructiva--solo-tras-exportar-si-se-necesita-evidencia)
+- [Verificación](#verificación)
 
 ## Diagnóstico
 

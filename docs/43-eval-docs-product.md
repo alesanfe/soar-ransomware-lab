@@ -1,8 +1,36 @@
+---
+id: DOC-43-EVAL-DOCS-PRODUCT
+title: "43 — Evaluación: documentación como producto"
+description: "**Área**: `docs/` (52 md), `apps/docs-site/` (Docusaurus), `docs_quality.py`, `export_openapi.py`, Vale/lychee/markdownlint, `make docs-*`. **Marcos**: ISO 25010 (usabilidad, mantenibilidad), docs-as-code (Diátaxis-light), SRE…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-62-EVAL-DOCS-PRODUCT-ISO9001-DEVOPS, DOC-41-EVAL-TEST-SUITE, DOC-README, DOC-C-README]
+tags: [explanation, evaluation]
+---
+
 # 43 — Evaluación: documentación como producto
 
 > **Área**: `docs/` (52 md), `apps/docs-site/` (Docusaurus), `docs_quality.py`, `export_openapi.py`, Vale/lychee/markdownlint, `make docs-*`.
 > **Marcos**: ISO 25010 (usabilidad, mantenibilidad), docs-as-code (Diátaxis-light), SRE (documentación fresca = contrato operativo).
 > **Resultado**: ~9,5/10 (antes ~8,5/10). 3 defectos corregidos, 9 gates nuevos, índice al 100%.
+
+## Índice
+
+- [1. Resumen](#1-resumen)
+- [2. Hallazgos corregidos](#2-hallazgos-corregidos)
+- [3. Verificación](#3-verificación)
+- [4. Positivos confirmados](#4-positivos-confirmados)
+- [5. Residuales aceptados](#5-residuales-aceptados)
+- [6. Gates](#6-gates)
 
 ## 1. Resumen
 

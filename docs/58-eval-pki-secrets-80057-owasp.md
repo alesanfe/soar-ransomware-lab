@@ -1,6 +1,34 @@
+---
+id: DOC-58-EVAL-PKI-SECRETS-80057-OWASP
+title: "Evaluación PKI / Secretos — ISO 27001 A.8 · NIST SP 800-57 · OWASP Secrets Management"
+description: "**Fecha**: 2026-11-12 · Re-evaluación bajo frameworks criptográficos (complementa `docs/38`, ISO 25010/RFC 5280). **Resultado**: 2 defectos corregidos + 1 hallazgo crítico **documentado como deuda aceptada de lab** (decisión del…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-18-EVAL-TC-ISO, DOC-38-EVAL-PKI-SECRETS, DOC-46-EVAL-CORE-STACK-ISO-CIS-NIST, DOC-47-EVAL-MISP-ISO-CTI, DOC-48-EVAL-TAXII-ISO-CTI, DOC-49-EVAL-SSO-80063-OIDC, DOC-52-EVAL-API-ASVS]
+tags: [explanation, evaluation]
+---
+
 # Evaluación PKI / Secretos — ISO 27001 A.8 · NIST SP 800-57 · OWASP Secrets Management
 
 > **Fecha**: 2026-11-12 · Re-evaluación bajo frameworks criptográficos (complementa `docs/38`, ISO 25010/RFC 5280). **Resultado**: 2 defectos corregidos + 1 hallazgo crítico **documentado como deuda aceptada de lab** (decisión del propietario). Score ~9.3/10.
+
+## Índice
+
+- [Hallazgo crítico — secretos reales trackeados en GitHub (ACEPTADO por decisión)](#hallazgo-crítico--secretos-reales-trackeados-en-github-aceptado-por-decisión)
+- [Defectos corregidos](#defectos-corregidos)
+- [Matriz por dimensión](#matriz-por-dimensión)
+- [Positivos adicionales (bajo estos marcos)](#positivos-adicionales-bajo-estos-marcos)
+- [Residuales (justificados / deuda aceptada)](#residuales-justificados--deuda-aceptada)
+- [Regresión](#regresión)
 
 ## Hallazgo crítico — secretos reales trackeados en GitHub (ACEPTADO por decisión)
 

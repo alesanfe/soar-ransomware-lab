@@ -1,8 +1,41 @@
+---
+id: DOC-46-EVAL-CORE-STACK-ISO-CIS-NIST
+title: "46 — Evaluación: core stack (ISO 27001 / CIS / NIST CSF)"
+description: "**Área**: Elasticsearch, OpenSearch, Redis, TheHive, Cortex, Shuffle (compose `core` + `main` + `opensearch` + overlay `hardened`). **Marcos**: ISO 27001:2022 A.8 (gestión de activos), A.12 (seguridad de operaciones), A.13 (seguridad en…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-47-EVAL-MISP-ISO-CTI, DOC-48-EVAL-TAXII-ISO-CTI, DOC-49-EVAL-SSO-80063-OIDC, DOC-53-EVAL-OBSERVABILITY-OTEL-SRE, DOC-58-EVAL-PKI-SECRETS-80057-OWASP, DOC-64-EVAL-RESIDUAL-HARDENING-CIS-80053, DOC-54-EVAL-FRONTEND-CIS-ASVS-800190]
+tags: [explanation, evaluation]
+---
+
 # 46 — Evaluación: core stack (ISO 27001 / CIS / NIST CSF)
 
 > **Área**: Elasticsearch, OpenSearch, Redis, TheHive, Cortex, Shuffle (compose `core` + `main` + `opensearch` + overlay `hardened`).
 > **Marcos**: ISO 27001:2022 A.8 (gestión de activos), A.12 (seguridad de operaciones), A.13 (seguridad en comunicaciones); CIS Controls v8 §4 (configuración segura), §5 (gestión de cuentas), §12 (infraestructura de red); NIST CSF PR.PS (Platform Security).
 > **Resultado**: **~9,6/10** (re-evaluación profunda; la eval inicial del core quedó en ~9,5). 17 gates nuevos, 0 defectos nuevos activos — solo residuales ya documentados y justificados.
+
+## Índice
+
+- [1. Matriz de cumplimiento](#1-matriz-de-cumplimiento)
+  - [TLS interno — ISO A.13.1 / CIS 12.3 / NIST PR.PS-1](#tls-interno--iso-a131--cis-123--nist-prps-1)
+  - [Cifrado de datos — ISO A.8.1/A.10 / CIS 3.11](#cifrado-de-datos--iso-a81a10--cis-311)
+  - [Segmentación — ISO A.13.1 / CIS 12.2/12.4 / NIST PR.PS-5](#segmentación--iso-a131--cis-122124--nist-prps-5)
+  - [Gestión de credenciales — ISO A.9.4/A.12.4 / CIS 5.1-5.3](#gestión-de-credenciales--iso-a94a124--cis-51-53)
+  - [Alta disponibilidad — ISO A.12.1 / NIST PR.PS-1](#alta-disponibilidad--iso-a121--nist-prps-1)
+  - [Healthchecks — ISO A.12.1.3 / NIST PR.PS-4](#healthchecks--iso-a1213--nist-prps-4)
+  - [Hardening de contenedores — CIS 4.1/4.8 / NIST PR.PS-3](#hardening-de-contenedores--cis-4148--nist-prps-3)
+  - [Gestión de vulnerabilidades — ISO A.12.6 / CIS 7.1-7.4](#gestión-de-vulnerabilidades--iso-a126--cis-71-74)
+- [2. Residuales cerrados en esta pasada](#2-residuales-cerrados-en-esta-pasada)
+- [3. Regresión](#3-regresión)
 
 ## 1. Matriz de cumplimiento
 

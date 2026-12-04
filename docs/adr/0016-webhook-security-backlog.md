@@ -1,8 +1,38 @@
-# ADR-001: Webhook security & reliability decisions (backlog 9.5)
+---
+id: ADR-0016
+title: "ADR-0016: Webhook security & reliability decisions (backlog 9.5)"
+description: "One table `src/soar_lab/domain/severity.py` (0..4 + names), mirrored in"
+type: explanation
+subtype: adr
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: high
+language: en
+created: 2026-08-25
+last_reviewed: 2026-12-02
+next_review: 2027-05-31
+review_cycle_days: 180
+related: [ADR-0000, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007]
+tags: [explanation, adr]
+---
 
-Status: accepted (2026-11). Scope: alert admission pipeline
-API ingest -> Redis Streams -> worker -> Shuffle hook, plus Grafana
-receiver and workflow callbacks.
+# ADR-0016: Webhook security & reliability decisions (backlog 9.5)
+
+## Índice
+
+- [Decisions](#decisions)
+  - [D1. Canonical severity contract (CONTRACT-001)](#d1-canonical-severity-contract-contract-001)
+  - [D2. Delivery vs processing (CONTRACT-004)](#d2-delivery-vs-processing-contract-004)
+  - [D3. Message signatures (HMAC-001)](#d3-message-signatures-hmac-001)
+  - [D4. Least-privilege service identities (AUTH-001/002)](#d4-least-privilege-service-identities-auth-001002)
+  - [D5. Admission atomicity — compensation, not Outbox (ADMISSION-001B)](#d5-admission-atomicity--compensation-not-outbox-admission-001b)
+  - [D6. Fail-safe vs fail-open table (DOS-003, WORKER-003)](#d6-fail-safe-vs-fail-open-table-dos-003-worker-003)
+  - [D7. Pre-parse resource limits (DOS-001/002)](#d7-pre-parse-resource-limits-dos-001002)
+  - [D8. Error redaction (ERROR-001/002)](#d8-error-redaction-error-001002)
+  - [D9. Log integrity (INPUT-003)](#d9-log-integrity-input-003)
+  - [D10. At-least-once semantics (WORKER-002)](#d10-at-least-once-semantics-worker-002)
+- [Consequences](#consequences)
 
 ## Decisions
 

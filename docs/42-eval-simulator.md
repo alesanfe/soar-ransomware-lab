@@ -1,8 +1,36 @@
+---
+id: DOC-42-EVAL-SIMULATOR
+title: "42 — Evaluación: simulador de alertas"
+description: "**Área**: `src/soar_lab/simulator/` (`simulate_alerts.py`, `dataset_replay.py`), `scripts/perf/locustfile.py`, targets `make simulate-*`. **Marcos**: ISO 25010 (corrección funcional, fiabilidad), contrato `AlertValidator`, SRE (datos de…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-61-EVAL-SIMULATOR-ATTACK-ART, DOC-50-EVAL-VICTIM-MITRE-CALDERA]
+tags: [explanation, evaluation]
+---
+
 # 42 — Evaluación: simulador de alertas
 
 > **Área**: `src/soar_lab/simulator/` (`simulate_alerts.py`, `dataset_replay.py`), `scripts/perf/locustfile.py`, targets `make simulate-*`.
 > **Marcos**: ISO 25010 (corrección funcional, fiabilidad), contrato `AlertValidator`, SRE (datos de prueba representativos).
 > **Resultado**: ~9,5/10 (antes ~8,2/10). 3 defectos corregidos, cobertura de tests de 0 → 5 unit + 7 gates, verificación viva end-to-end.
+
+## Índice
+
+- [1. Resumen](#1-resumen)
+- [2. Hallazgos corregidos](#2-hallazgos-corregidos)
+- [3. Verificación](#3-verificación)
+- [4. Positivos confirmados](#4-positivos-confirmados)
+- [5. Residuales aceptados](#5-residuales-aceptados)
+- [6. Gates](#6-gates)
 
 ## 1. Resumen
 

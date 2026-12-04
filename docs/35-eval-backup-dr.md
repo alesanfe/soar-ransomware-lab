@@ -1,3 +1,22 @@
+---
+id: DOC-35-EVAL-BACKUP-DR
+title: "Evaluación multi-marco — Sistema de backup/DR"
+description: "Evaluación formal del sistema de backup y recuperación (`scripts/maintenance/backup_{core,obs}_stack.sh`, `make backup/restore/backup-obs/drill-obs/backup-core/drill-core`, `preserve/restore_credentials.py`…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-55-EVAL-BACKUP-DR-ISO-22301, EVD-DR-2026-11-17-DRILL-REPORT, RB-RESTORE, DOC-65-EVAL-BACKUP-DR-ZERO-RESIDUAL, BCK-001, DOC-BACKUP-RESTORE]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Sistema de backup/DR
 
 > Evaluación formal del sistema de backup y recuperación
@@ -10,6 +29,18 @@
 > (`tests/architecture/test_backup_dr.py`, **16 gates**).
 > Revisión 2026-11-11: **6 hallazgos** corregidos, cobertura **100%**
 > del estado evaluado. Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Inventario y cobertura (post-fix)](#inventario-y-cobertura-post-fix)
+- [Bugs encontrados — verificados y corregidos](#bugs-encontrados--verificados-y-corregidos)
+- [Puntos positivos preexistentes](#puntos-positivos-preexistentes)
+- [Residuales aceptados (justificados)](#residuales-aceptados-justificados)
+- [STRIDE / NIST CSF](#stride--nist-csf)
+- [Evidencia viva (2026-11-11)](#evidencia-viva-2026-11-11)
+- [Regresión](#regresión)
+- [Nota por ámbito](#nota-por-ámbito)
 
 ## Marco de evaluación
 

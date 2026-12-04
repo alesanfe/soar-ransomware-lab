@@ -1,9 +1,33 @@
+---
+id: DOC-12-FRAMEWORK-VALIDATION-EXTENDED
+title: "Validación de marcos — segunda ronda (otras ISOs, patrones y marcos)"
+description: "Complementar `docs/10` (10 marcos primarios) con una **segunda ronda**"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-14-FRAMEWORK-VALIDATION-ISO-MODELS, DOC-10-FRAMEWORK-VALIDATION-EXHAUSTIVE, DOC-07-FRAMEWORK-EVALUATION, DOC-11-FINAL-VALIDATION-REPORT]
+tags: [explanation, evaluation]
+---
+
 # Validación de marcos — segunda ronda (otras ISOs, patrones y marcos)
 
 ## Índice
 
 - [1. Resumen](#1-resumen)
+  - [1.1 Objetivo](#11-objetivo)
+  - [1.2 Contexto](#12-contexto)
 - [2. Alcance](#2-alcance)
+  - [2.1 Qué cubre](#21-qué-cubre)
+  - [2.2 Límites](#22-límites)
+  - [2.3 Dependencias](#23-dependencias)
 - [3. Contenido principal](#3-contenido-principal)
   - [3.1 NIST IR 8374 — Ransomware Risk Management](#31-nist-ir-8374--ransomware-risk-management)
   - [3.2 ISO/IEC 27002:2022](#32-isoiec-270022022)
@@ -19,12 +43,40 @@
   - [3.12 FIRST TLP / PAP](#312-first-tlp--pap)
   - [3.13 OpenC2](#313-openc2)
   - [3.14 CWE Top 25](#314-cwe-top-25)
-  - [3.15 Patrones de diseño (SOLID / hexagonal / 12-factor resumen)](#315-patrones-de-diseño)
+  - [3.15 Patrones de diseño](#315-patrones-de-diseño)
 - [4. Validación](#4-validación)
+  - [4.1 Verificación](#41-verificación)
+  - [4.2 Criterios de aceptación](#42-criterios-de-aceptación)
+  - [4.3 Evidencias](#43-evidencias)
 - [5. Problemas](#5-problemas)
+  - [5.1 Limitaciones](#51-limitaciones)
+  - [5.2 Riesgos](#52-riesgos)
+  - [5.3 Recomendaciones](#53-recomendaciones)
 - [6. Referencias](#6-referencias)
-
----
+- [7. Addendum — Ronda 3 (STRIDE, LINDDUN, ISO 22301, NIST 800-92, OpenSSF, patrones)](#7-addendum--ronda-3-stride-linddun-iso-22301-nist-800-92-openssf-patrones)
+  - [7.1 STRIDE — modelo de amenazas del flujo de alerta](#71-stride--modelo-de-amenazas-del-flujo-de-alerta)
+  - [7.2 LINDDUN — amenazas de privacidad](#72-linddun--amenazas-de-privacidad)
+  - [7.3 ISO 22301 — continuidad de negocio](#73-iso-22301--continuidad-de-negocio)
+  - [7.4 NIST SP 800-92 — gestión de logs](#74-nist-sp-800-92--gestión-de-logs)
+  - [7.5 OpenSSF Scorecard (criterios aplicables)](#75-openssf-scorecard-criterios-aplicables)
+  - [7.6 Patrones de arquitectura y resiliencia (auditoría de diseño)](#76-patrones-de-arquitectura-y-resiliencia-auditoría-de-diseño)
+  - [7.7 Incidencias encontradas en esta ronda](#77-incidencias-encontradas-en-esta-ronda)
+  - [7.8 Resumen ronda 3](#78-resumen-ronda-3)
+- [8. Addendum — Ronda 4: auditoría estática exhaustiva archivo a archivo (bug hunt)](#8-addendum--ronda-4-auditoría-estática-exhaustiva-archivo-a-archivo-bug-hunt)
+  - [8.1 Bugs confirmados, reproducidos con test y corregidos](#81-bugs-confirmados-reproducidos-con-test-y-corregidos)
+  - [8.2 Deuda técnica documentada (no corregida — bajo impacto o por diseño)](#82-deuda-técnica-documentada-no-corregida--bajo-impacto-o-por-diseño)
+  - [8.3 Falsos positivos descartados tras verificación](#83-falsos-positivos-descartados-tras-verificación)
+- [9. Addendum — Ronda 5: técnicas §8.1/8.6/8.9/8.10 (valores límite, property-based, diferenciales, metamórficas)](#9-addendum--ronda-5-técnicas-818689810-valores-límite-property-based-diferenciales-metamórficas)
+  - [9.1 Bugs confirmados, reproducidos con test y corregidos](#91-bugs-confirmados-reproducidos-con-test-y-corregidos)
+  - [9.2 Property tests añadidos (`tests/unit/test_property_based.py`)](#92-property-tests-añadidos-testsunittest_property_basedpy)
+  - [9.3 Análisis histórico (§8.16) — hotspots validados](#93-análisis-histórico-816--hotspots-validados)
+  - [9.4 Descartado como diseño deliberado](#94-descartado-como-diseño-deliberado)
+  - [9.5 BUG-028 + incidente E2E 401 (INTERMITENTE)](#95-bug-028--incidente-e2e-401-intermitente)
+- [10. Addendum — Ronda 6: revisión fuera de `src/` (scripts/, tests/e2e infra, helpers)](#10-addendum--ronda-6-revisión-fuera-de-src-scripts-testse2e-infra-helpers)
+  - [10.1 Bugs confirmados, reproducidos con test y corregidos](#101-bugs-confirmados-reproducidos-con-test-y-corregidos)
+  - [10.2 Hardening preventivo (sin bug confirmado → no cuenta en el registro)](#102-hardening-preventivo-sin-bug-confirmado--no-cuenta-en-el-registro)
+  - [10.3 Verificado sin defecto (muestra representativa)](#103-verificado-sin-defecto-muestra-representativa)
+  - [10.4 Estado E2E (cadena relanzada tras clean-shuffle)](#104-estado-e2e-cadena-relanzada-tras-clean-shuffle)
 
 ## 1. Resumen
 

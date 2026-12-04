@@ -1,3 +1,22 @@
+---
+id: DOC-25-EVAL-CORE-STACK
+title: "Evaluación multi-marco — Stack Core SOAR (TheHive/Cortex/Shuffle/Orborus/Tenzir/Redis/watcher)"
+description: "Evaluación de `docker-compose.core.yml` (+ hardened overlay) contra ISO/IEC 25010+25040, CIS Docker Benchmark, NIST CSF 2.0, STRIDE y OWASP ASVS. Primera revisión 2026-11-11: **7 bugs** verificados con tests (`test_core_stack.py`). Segunda…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-INTEGRATIONS, RB-SHUFFLE-STALE, DOC-36-EVAL-DOMAIN-CONTENT, DOC-39-EVAL-NETWORK-PERIMETER, ADR-0010, ADR-0013, DOC-AUTH]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Stack Core SOAR (TheHive/Cortex/Shuffle/Orborus/Tenzir/Redis/watcher)
 
 > Evaluación de `docker-compose.core.yml` (+ hardened overlay) contra
@@ -7,6 +26,21 @@
 > observabilidad): **+4 bugs más** encontrados por inyección de fallos
 > y probes sintéticos, + endurecimiento Tenzir/Redis y observabilidad
 > completa (exporters, 6 reglas, backup+drill). Global **~9.0**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Bugs encontrados — todos verificados con test, todos corregidos](#bugs-encontrados--todos-verificados-con-test-todos-corregidos)
+- [Puntos positivos (evidencia)](#puntos-positivos-evidencia)
+- [Deuda residual (aceptada, con justificación)](#deuda-residual-aceptada-con-justificación)
+- [NIST CSF 2.0](#nist-csf-20)
+- [STRIDE residual (sobre el threat model existente)](#stride-residual-sobre-el-threat-model-existente)
+- [Nota por ámbito](#nota-por-ámbito)
+- [Verificación final](#verificación-final)
+- [Segunda revisión (2026-11-11, ronda observabilidad/rel)](#segunda-revisión-2026-11-11-ronda-observabilidadrel)
+  - [Resolución de deuda + endurecimiento adicional](#resolución-de-deuda--endurecimiento-adicional)
+  - [Nuevo scoring por ámbito](#nuevo-scoring-por-ámbito)
+  - [Deuda residual actualizada](#deuda-residual-actualizada)
 
 ## Marco de evaluación
 

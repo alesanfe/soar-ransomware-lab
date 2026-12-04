@@ -1,35 +1,68 @@
+---
+id: DOC-18-EVAL-TC-ISO
+title: "Evaluación de Test Cases — ISO 25010 / ISO 29119 / NIST / MITRE / OWASP"
+description: "doble send, consistencia entre ejecuciones, comparativa de tiempos."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-60-EVAL-TEST-SUITE-ISO29119-SAMM, DOC-50-EVAL-VICTIM-MITRE-CALDERA, DOC-52-EVAL-API-ASVS, DOC-54-EVAL-FRONTEND-CIS-ASVS-800190, DOC-56-EVAL-DOMAIN-CONTENT-ATTACK-CACAO, DOC-58-EVAL-PKI-SECRETS-80057-OWASP, DOC-61-EVAL-SIMULATOR-ATTACK-ART]
+tags: [explanation, evaluation]
+---
+
 # Evaluación de Test Cases — ISO 25010 / ISO 29119 / NIST / MITRE / OWASP
 
-Evaluación por grupo TC de la suite E2E tras la ventana CLEAN-01
-(2026-11-09): `make reset && make up` + runner detached de 166 tests +
-rerun de fallos → **166/166 PASS**.
+## Índice
 
-**Re-evaluación 2026-11-09 (post-endurecimiento)**: todos los defectos
-de producto y de oráculo encontrados en la ventana quedaron corregidos
-y verificados con reruns reales (dedup E2E, mapping portable, refs
-`message.body._id`, `API_DOCS_ENABLED`, cleanup portable, `sync_cortex`
-cableado, oráculos SSRF/deserialización nuevos, MTTR multi-muestra,
-notification-payload en TC-06, `es_doc_count == 1` en TC-26). Las
-limitaciones restantes son de **ámbito de laboratorio** (WORM físico,
-air-gap físico, OPA, hardware) — aceptadas y documentadas, no defectos;
-ISO 25010 evalúa el producto contra sus requisitos declarados.
-
-Marcos aplicados:
-
-- **ISO/IEC 25010** — adecuación funcional (FA), rendimiento (PE),
-  fiabilidad (RE), seguridad (SE), mantenibilidad (MA), usabilidad (US),
-  portabilidad (PO), compatibilidad (CO).
-- **ISO/IEC 29119** — cobertura y solidez del propio test (oráculo,
-  evidencia, vacuidad).
-- **NIST SP 800-61 / CSF 2.0** — ciclo de respuesta a incidentes.
-- **MITRE ATT&CK / D3FEND** — fidelidad del mapeo ofensivo/defensivo.
-- **OWASP ASVS/WSTG** — superficie web/API.
-
-Escala de nota (0–10): 9–10 evidencia real robusta, defectos triviales ·
-7–8 sólido con defectos menores · 5–6 funciona pero oráculo/cobertura
-débil · <5 vacuo o roto.
-
----
+- [TC-00 — Workflow malicioso baseline (4 tests)](#tc-00--workflow-malicioso-baseline-4-tests)
+- [TC-01 — Alerta maliciosa full-workflow por grupos de IoC (11 tests)](#tc-01--alerta-maliciosa-full-workflow-por-grupos-de-ioc-11-tests)
+- [TC-02 — Alerta benigna (5 tests)](#tc-02--alerta-benigna-5-tests)
+- [TC-03 — Edge cases / payloads límite (10 tests)](#tc-03--edge-cases--payloads-límite-10-tests)
+- [TC-04 — Latencia y recursos (14 tests)](#tc-04--latencia-y-recursos-14-tests)
+- [TC-05 — Concurrencia y consistencia (6 tests)](#tc-05--concurrencia-y-consistencia-6-tests)
+- [TC-06 — Severidad crítica (6 tests)](#tc-06--severidad-crítica-6-tests)
+- [TC-07 — Campos ausentes (7 tests)](#tc-07--campos-ausentes-7-tests)
+- [TC-08 — Campos adicionales (4 tests)](#tc-08--campos-adicionales-4-tests)
+- [TC-09 — Ransomware realista (7 tests)](#tc-09--ransomware-realista-7-tests)
+- [TC-10 — Tenzir (11 tests)](#tc-10--tenzir-11-tests)
+- [TC-11 — Network watcher (11 tests)](#tc-11--network-watcher-11-tests)
+- [TC-12 — Redis / caché de IoCs (10 tests)](#tc-12--redis--caché-de-iocs-10-tests)
+- [TC-13 — Loki / logs (15 tests)](#tc-13--loki--logs-15-tests)
+- [TC-14 — Trazabilidad cross-system (10 tests)](#tc-14--trazabilidad-cross-system-10-tests)
+- [TC-15 — Latencia por endpoint (8 tests)](#tc-15--latencia-por-endpoint-8-tests)
+- [TC-16 — Clasificación de errores / modo degradado (6 tests)](#tc-16--clasificación-de-errores--modo-degradado-6-tests)
+- [TC-17 — Network watcher resiliencia (8 tests)](#tc-17--network-watcher-resiliencia-8-tests)
+- [TC-18 — Degradación por dependencias (5 tests)](#tc-18--degradación-por-dependencias-5-tests)
+- [TC-19 — Payloads hostiles / seguridad de entrada (15 tests)](#tc-19--payloads-hostiles--seguridad-de-entrada-15-tests)
+- [TC-20 — Zero trust (4 tests)](#tc-20--zero-trust-4-tests)
+- [TC-21 — Cadena de custodia (7 tests)](#tc-21--cadena-de-custodia-7-tests)
+- [TC-22 — Persistencia tras restart (9 tests)](#tc-22--persistencia-tras-restart-9-tests)
+- [TC-23 — PII/secretos (7 tests)](#tc-23--piisecretos-7-tests)
+- [TC-24 — Respuesta por familia de malware (4 tests)](#tc-24--respuesta-por-familia-de-malware-4-tests)
+- [TC-25 — Comportamiento avanzado (4 tests)](#tc-25--comportamiento-avanzado-4-tests)
+- [TC-26 — Carga extrema / dedup (4 tests)](#tc-26--carga-extrema--dedup-4-tests)
+- [TC-27 — Drift de configuración (4 tests)](#tc-27--drift-de-configuración-4-tests)
+- [TC-28 — UI E2E + accesibilidad (22 tests)](#tc-28--ui-e2e--accesibilidad-22-tests)
+- [TC-29 — Evidencia masiva / límites (5 tests)](#tc-29--evidencia-masiva--límites-5-tests)
+- [TC-30 — Modo air-gapped (3 tests)](#tc-30--modo-air-gapped-3-tests)
+- [TC-31 — Mapeo ATT&CK/D3FEND + compliance (11 tests)](#tc-31--mapeo-attckd3fend--compliance-11-tests)
+- [TC-32 — Golden thread / flujo completo (5 tests)](#tc-32--golden-thread--flujo-completo-5-tests)
+- [TC-33 — IoCs reales de malware (10 tests)](#tc-33--iocs-reales-de-malware-10-tests)
+- [TC-34 — Contrato del webhook (7 tests)](#tc-34--contrato-del-webhook-7-tests)
+- [TC-KPI-01 — MTTR (1 test)](#tc-kpi-01--mttr-1-test)
+- [TC-KPI-02 — Percentiles MTTR + dashboard (2 tests)](#tc-kpi-02--percentiles-mttr--dashboard-2-tests)
+- [TC-KPI-03 — Alertas KPI (1 test)](#tc-kpi-03--alertas-kpi-1-test)
+- [TC-KPI-04 — Percentiles + success-rate por tipo (2 tests)](#tc-kpi-04--percentiles--success-rate-por-tipo-2-tests)
+- [TC-KPI-05 — Tiempos por nodo (2 tests)](#tc-kpi-05--tiempos-por-nodo-2-tests)
+- [TC-KPI-06 — Salud/coherencia de servicios (9 tests)](#tc-kpi-06--saludcoherencia-de-servicios-9-tests)
+- [Resumen (post-endurecimiento)](#resumen-post-endurecimiento)
 
 ## TC-00 — Workflow malicioso baseline (4 tests)
 

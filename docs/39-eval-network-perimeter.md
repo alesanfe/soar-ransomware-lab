@@ -1,3 +1,22 @@
+---
+id: DOC-39-EVAL-NETWORK-PERIMETER
+title: "Evaluación multi-marco — Perímetro de red (egress guard + network watcher)"
+description: "Evaluación formal del perímetro de red del lab: el sidecar `api-egress-guard` (iptables en el netns del api) y el servicio `network-watcher` (inspección de conexiones + attach zero-trust de workers Shuffle). Metodología de `docs/32`-`38`…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-66-EVAL-PERIMETER-EGRESS-ZERO-RESIDUAL, DOC-25-EVAL-CORE-STACK, DOC-26-E2E-OPS-RUNBOOK, DOC-59-EVAL-NETWORK-PERIMETER-800207-CIS, DOC-50-EVAL-VICTIM-MITRE-CALDERA, DOC-61-EVAL-SIMULATOR-ATTACK-ART]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Perímetro de red (egress guard + network watcher)
 
 > Evaluación formal del perímetro de red del lab: el sidecar
@@ -8,6 +27,17 @@
 > (`tests/architecture/test_network_perimeter.py`, **12 gates**).
 > Revisión 2026-11-11: **1 defecto P0** + 1 menor corregidos.
 > Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia de runtime (post-fix)](#evidencia-de-runtime-post-fix)
+- [Hallazgos corregidos](#hallazgos-corregidos)
+- [Puntos positivos (verificados)](#puntos-positivos-verificados)
+- [Puntos negativos residuales (aceptados, justificados)](#puntos-negativos-residuales-aceptados-justificados)
+- [STRIDE del perímetro](#stride-del-perímetro)
+- [Regresión](#regresión)
+- [Nota por ámbito](#nota-por-ámbito)
 
 ## Marco de evaluación
 

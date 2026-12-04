@@ -1,6 +1,29 @@
+---
+id: ADR-0002
+title: "ADR-0002: Autenticación default-deny + RBAC por rutas"
+description: "Las rutas dependían de `Depends(require_api_auth)` por endpoint — una ruta"
+type: explanation
+subtype: adr
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: high
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-05-31
+review_cycle_days: 180
+related: [ADR-0000, ADR-0001, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008]
+tags: [explanation, adr]
+---
+
 # ADR-0002: Autenticación default-deny + RBAC por rutas
 
-**Estado**: Aceptado · **Evidencia**: AUTH-001/003/004, BUG-126
+## Índice
+
+- [Contexto](#contexto)
+- [Decisión](#decisión)
+- [Consecuencias](#consecuencias)
 
 ## Contexto
 

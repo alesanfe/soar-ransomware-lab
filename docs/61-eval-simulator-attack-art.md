@@ -1,6 +1,33 @@
+---
+id: DOC-61-EVAL-SIMULATOR-ATTACK-ART
+title: "Evaluación Simulador de Alertas — MITRE ATT&CK · Atomic Red Team"
+description: "**Fecha**: 2026-11-12 · Re-evaluación bajo fidelidad ATT&CK/ART (complementa `docs/42`, ISO 25010 y `docs/50`, victim host-level). **Resultado**: 1 defecto de fidelidad corregido + 2 gates. Score ~9.5/10."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-50-EVAL-VICTIM-MITRE-CALDERA, DOC-42-EVAL-SIMULATOR, DOC-18-EVAL-TC-ISO, DOC-56-EVAL-DOMAIN-CONTENT-ATTACK-CACAO, DOC-TROUBLESHOOTING, EVD-ATOMIC-ATTACK-COVERAGE, DOC-36-EVAL-DOMAIN-CONTENT]
+tags: [explanation, evaluation]
+---
+
 # Evaluación Simulador de Alertas — MITRE ATT&CK · Atomic Red Team
 
 > **Fecha**: 2026-11-12 · Re-evaluación bajo fidelidad ATT&CK/ART (complementa `docs/42`, ISO 25010 y `docs/50`, victim host-level). **Resultado**: 1 defecto de fidelidad corregido + 2 gates. Score ~9.5/10.
+
+## Índice
+
+- [Defecto corregido](#defecto-corregido)
+- [Matriz pedida](#matriz-pedida)
+- [Verificado además](#verificado-además)
+- [Residuales (justificados)](#residuales-justificados)
+- [Regresión](#regresión)
 
 ## Defecto corregido
 

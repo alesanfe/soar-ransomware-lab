@@ -1,6 +1,34 @@
+---
+id: DOC-59-EVAL-NETWORK-PERIMETER-800207-CIS
+title: "Evaluación Perímetro — NIST SP 800-207 (Zero Trust) · CIS Controls 12/13"
+description: "**Fecha**: 2026-11-12 · Re-evaluación bajo Zero Trust + CIS (complementa `docs/39`, ISO 25010/STRIDE). **Resultado**: 1 defecto corregido + inventario de flujos creado. Score ~9.5/10."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-39-EVAL-NETWORK-PERIMETER, DOC-66-EVAL-PERIMETER-EGRESS-ZERO-RESIDUAL, DOC-68-EVAL-CI-IDS-SIGMA-ZERO-RESIDUAL, DOC-54-EVAL-FRONTEND-CIS-ASVS-800190, DOC-64-EVAL-RESIDUAL-HARDENING-CIS-80053, DOC-46-EVAL-CORE-STACK-ISO-CIS-NIST, DOC-49-EVAL-SSO-80063-OIDC]
+tags: [explanation, evaluation]
+---
+
 # Evaluación Perímetro — NIST SP 800-207 (Zero Trust) · CIS Controls 12/13
 
 > **Fecha**: 2026-11-12 · Re-evaluación bajo Zero Trust + CIS (complementa `docs/39`, ISO 25010/STRIDE). **Resultado**: 1 defecto corregido + inventario de flujos creado. Score ~9.5/10.
+
+## Índice
+
+- [Defecto corregido](#defecto-corregido)
+- [Inventario de flujos (CIS 12.2 — era el gap principal)](#inventario-de-flujos-cis-122--era-el-gap-principal)
+- [Matriz por dimensión](#matriz-por-dimensión)
+- [Positivos adicionales](#positivos-adicionales)
+- [Residuales (justificados)](#residuales-justificados)
+- [Regresión](#regresión)
 
 ## Defecto corregido
 

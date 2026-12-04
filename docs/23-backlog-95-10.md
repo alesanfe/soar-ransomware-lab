@@ -1,4 +1,33 @@
+---
+id: DOC-23-BACKLOG-95-10
+title: "Backlog exhaustivo → 9.5/10 — todos los subtests faltantes"
+description: "Origen: `docs/22-subtest-evaluation.md` (445 subtests catalogados, notas por suite). Objetivo: cada suite ≥9.5. Prioridad: **P0** cierra falsos-verde/pérdida/seguridad; **P1** eleva nota; **P2** consolida 10. DoD por subtest: timeout…"
+type: explanation
+subtype: backlog
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-DOCKER-ARCHITECTURE]
+tags: [explanation, backlog]
+---
+
 # Backlog exhaustivo → 9.5/10 — todos los subtests faltantes
+
+## Índice
+
+- [Estado de ejecución (sesión actual)](#estado-de-ejecución-sesión-actual)
+- [P0 — infraestructura de fiabilidad (desbloquea todo lo demás)](#p0--infraestructura-de-fiabilidad-desbloquea-todo-lo-demás)
+- [P1 — subtests funcionales/seguridad por suite](#p1--subtests-funcionalesseguridad-por-suite)
+- [P1 — suites nuevas (resiliencia profunda)](#p1--suites-nuevas-resiliencia-profunda)
+- [P1 — KPIs (todos KPI-01..06)](#p1--kpis-todos-kpi-0106)
+- [P2 — consolidación 10](#p2--consolidación-10)
+- [Orden de ejecución](#orden-de-ejecución)
 
 ## Estado de ejecución (sesión actual)
 

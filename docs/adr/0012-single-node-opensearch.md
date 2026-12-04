@@ -1,8 +1,30 @@
+---
+id: ADR-0012
+title: "ADR-0012: OpenSearch/Elasticsearch single-node — limitación estructural aceptada"
+description: "OpenSearch (y el Elasticsearch legado que coexiste) corre como nodo único"
+type: explanation
+subtype: adr
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: high
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-05-31
+review_cycle_days: 180
+related: [ADR-0000, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007]
+tags: [explanation, adr]
+---
+
 # ADR-0012: OpenSearch/Elasticsearch single-node — limitación estructural aceptada
 
-**Estado**: Aceptado · **Evidencia**: `docker-compose.opensearch.yml`
-(`discovery.type=single-node`), health `yellow` documentado en
-`AGENTS.md`/`docs/04-operations.md`.
+## Índice
+
+- [Contexto](#contexto)
+- [Decisión](#decisión)
+- [Consecuencias](#consecuencias)
+- [Alternativas descartadas](#alternativas-descartadas)
 
 ## Contexto
 

@@ -1,6 +1,33 @@
+---
+id: DOC-54-EVAL-FRONTEND-CIS-ASVS-800190
+title: "Evaluación Frontend Serving — CIS Docker / OWASP ASVS / NIST 800-190"
+description: "**Fecha**: 2026-11-12 · **Resultado**: **2 defectos corregidos** (header deprecado + TLS débil en shuffle-frontend). Score ~9,6/10."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-52-EVAL-API-ASVS, SEC-ASVS-L2-MAPPING, DOC-18-EVAL-TC-ISO, DOC-34-EVAL-FRONTEND, DOC-58-EVAL-PKI-SECRETS-80057-OWASP, DOC-60-EVAL-TEST-SUITE-ISO29119-SAMM, DOC-59-EVAL-NETWORK-PERIMETER-800207-CIS]
+tags: [explanation, evaluation]
+---
+
 # Evaluación Frontend Serving — CIS Docker / OWASP ASVS / NIST 800-190
 
 > **Fecha**: 2026-11-12 · **Resultado**: **2 defectos corregidos** (header deprecado + TLS débil en shuffle-frontend). Score ~9,6/10.
+
+## Índice
+
+- [Defectos corregidos](#defectos-corregidos)
+- [Matriz por dimensión](#matriz-por-dimensión)
+- [Positivos destacados](#positivos-destacados)
+- [Residuales (justificados)](#residuales-justificados)
+- [Regresión](#regresión)
 
 ## Defectos corregidos
 

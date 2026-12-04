@@ -1,8 +1,32 @@
+---
+id: SEC-SSO-OVERLAY
+title: "SSO Overlay — Keycloak + oauth2-proxy"
+description: "`infra/docker/config/keycloak/soar-realm.json` (realm `soar`) on first boot."
+type: explanation
+subtype: security
+audience: [maintainer, reviewer]
+owner: security-team
+status: active
+criticality: critical
+language: en
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [SEC-README, SEC-ASVS-L2-MAPPING, SEC-IMAGE-SIGNING, SEC-WEBHOOK-EVIDENCE-MATRIX, DOC-29-EVAL-SSO-STACK, DOC-49-EVAL-SSO-80063-OIDC]
+tags: [explanation, security]
+---
+
 # SSO Overlay — Keycloak + oauth2-proxy
 
-Opt-in single sign-on for the lab. **Disabled by default**: the base stack keeps
-its per-app auth and direct published ports. Enable it explicitly with the
-`docker-compose.sso.yml` overlay.
+## Índice
+
+- [Architecture](#architecture)
+- [Split-host OIDC (important)](#split-host-oidc-important)
+- [Enabling](#enabling)
+- [Realm contents](#realm-contents)
+- [Verified flow (E2E evidence)](#verified-flow-e2e-evidence)
+- [Native OIDC — remaining apps](#native-oidc--remaining-apps)
 
 ## Architecture
 

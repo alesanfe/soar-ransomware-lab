@@ -1,8 +1,28 @@
+---
+id: RB-CORE-TENZIR-BACKPRESSURE
+title: "Runbook: Tenzir ingest stalled"
+description: "Si el web server falló al arrancar (`failed to start server` en logs):"
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-CORE-REDIS-MEMORY-PRESSURE, RB-CORE-SERVICE-DOWN, DOC-25-EVAL-CORE-STACK]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook: Tenzir ingest stalled
 
-Alerta cubierta: `core_tenzir_ingest_stalled` — sin logs de
-`tenzir-node` en Loki durante 10m (proxy de pipeline detenida o proceso
-colgado sin crash).
+## Índice
+
+- [Diagnóstico](#diagnóstico)
+- [Acción](#acción)
 
 ## Diagnóstico
 

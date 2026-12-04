@@ -1,8 +1,31 @@
+---
+id: ADR-0011
+title: "ADR-0011: TAXII-lite — superficie read-only mínima sobre STIX"
+description: "NIST SP 800-150 (cyber threat information sharing) nombra STIX/TAXII como"
+type: explanation
+subtype: adr
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: high
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-05-31
+review_cycle_days: 180
+related: [ADR-0000, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007]
+tags: [explanation, adr]
+---
+
 # ADR-0011: TAXII-lite — superficie read-only mínima sobre STIX
 
-**Estado**: Aceptado · **Evidencia**: `application/use_cases/taxii_server.py`,
-`interfaces/api/routes_taxii.py`, `tests/unit/application/test_taxii_server.py`
-(12 tests), endpoints live verificados.
+## Índice
+
+- [Contexto](#contexto)
+- [Decisión](#decisión)
+- [Enmienda (T1.7) — colección escribible `lab-intel`](#enmienda-t17--colección-escribible-lab-intel)
+- [Consecuencias](#consecuencias)
+- [Alternativas descartadas](#alternativas-descartadas)
 
 ## Contexto
 
@@ -31,19 +54,35 @@ cliente TAXII 2.1 puede consumir sin adaptación:
 - `GET .../{id}/manifest/` — recurso manifest (spec lo exige en
   colecciones read): entradas `{id, date_added, version, media_type}`
   derivadas de `created`/`modified` de cada objeto.
+- Paginación por envelopes (T1.4): `limit` bound + cursor opaco `next`
+  (offset codificado) + filtro `match[added_after]` por `created`.
 
 Todo el contenido proviene de `StixExportUseCase` — una sola fuente de
 objetos STIX, cero duplicación de lógica.
 
+## Enmienda (T1.7) — colección escribible `lab-intel`
+
+- `POST /api/v1/taxii2/api/collections/{id}/objects/` — acepta el
+  envelope `{objects: [...]}` en la colección `lab-intel`
+  (`can_read`/`can_write`), persistida en Redis. Validación por objeto:
+  `type` + `id` con forma `<type>--<uuid>`; los inválidos cuentan como
+  `failures`, nunca se descartan en silencio.
+- `GET /api/v1/taxii2/api/status/{status_id}/` — recurso `status`
+  (spec lo exige en colecciones `can_write`): `complete` + contadores
+  + `successes`/`failures`, retenido 24 h.
+- `lab-alerts` sigue siendo read-only por diseño: POST → `403` según
+  spec (`PermissionError` en el use case → `HTTPException(403)`).
+- Sigue **sin** `versions` por objeto — los objetos son inmutables por
+  id (uuid5 determinista) en el corpus RO; en el writable cada `id` es
+  la primera versión recibida (no hay historial, honesto).
+
 ## Consecuencias
 
-- Clientes TAXII pueden hacer discovery + pull de indicadores — cierra el
-  control NIST 800-150 a nivel "parcial-implementado" con honestidad.
-- **No hay** `status`, `versions`, ni write path — `status`/POST solo
-  aplican a colecciones `can_write` según la spec; `versions` no aplica
-  porque los objetos son deterministas (uuid5) e inmutables por id.
-- La colección es una vista materializada del corpus (stateless) — sin
-  cursores; `limit` es un bound simple, no paginación real.
+- Clientes TAXII pueden hacer discovery + pull **y push** de
+  indicadores — NIST 800-150 bidireccional a nivel lite.
+- **No hay** `versions` ni ingestas asíncronas — el write path es
+  síncrono (`status: complete` inmediato), lo que el recurso `status`
+  reporta honestamente.
 
 ## Alternativas descartadas
 

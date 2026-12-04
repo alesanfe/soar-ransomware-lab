@@ -1,3 +1,22 @@
+---
+id: DOC-36-EVAL-DOMAIN-CONTENT
+title: "Evaluación multi-marco — Contenido de dominio (Sigma, playbook Shuffle, ATT&CK, CACAO/STIX)"
+description: "Evaluación formal del contenido de dominio: `detections/sigma/` (6 reglas), `detections/attack-catalog.yaml`, el playbook SOAR (`scripts/setup/shuffle_workflow/` — `workflow_definition.py`, `workflow_actions.py`, 18 scripts embebidos) y…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-56-EVAL-DOMAIN-CONTENT-ATTACK-CACAO, DOC-25-EVAL-CORE-STACK, DOC-47-EVAL-MISP-ISO-CTI, DOC-48-EVAL-TAXII-ISO-CTI, DOC-68-EVAL-CI-IDS-SIGMA-ZERO-RESIDUAL, ADR-0003, ADR-0011]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Contenido de dominio (Sigma, playbook Shuffle, ATT&CK, CACAO/STIX)
 
 > Evaluación formal del contenido de dominio: `detections/sigma/` (6
@@ -9,6 +28,17 @@
 > pineados con gates (`tests/architecture/test_domain_content.py`,
 > **9 gates**). Revisión 2026-11-11: **1 hallazgo semántico** corregido,
 > export CACAO/STIX regenerado y validado. Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia de runtime (post-fix)](#evidencia-de-runtime-post-fix)
+- [Hallazgo corregido](#hallazgo-corregido)
+- [Puntos positivos (verificados)](#puntos-positivos-verificados)
+- [Puntos negativos residuales (aceptados, justificados)](#puntos-negativos-residuales-aceptados-justificados)
+- [STRIDE del contenido](#stride-del-contenido)
+- [Regresión](#regresión)
+- [Nota por ámbito](#nota-por-ámbito)
 
 ## Marco de evaluación
 

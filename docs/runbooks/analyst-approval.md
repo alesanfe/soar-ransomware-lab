@@ -1,9 +1,29 @@
+---
+id: RB-ANALYST-APPROVAL
+title: "Runbook — Analyst-in-the-loop para containment (F4)"
+description: "`GET /api/v1/contain/approvals` (auth requerida) → tickets con la"
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-DLQ-BACKLOG, RB-DLQ-DISASTER-RECOVERY, RB-ELASTICSEARCH-ISSUES, RB-MISP-DEGRADED, RB-REDIS-DOWN, RB-RESTORE, RB-SERVICE-TOKEN-ROTATION]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook — Analyst-in-the-loop para containment (F4)
 
-Con `SOAR_CONTAIN_REQUIRE_APPROVAL=1`, `POST /api/v1/contain` no actúa:
-aparca la petición y devuelve `status=pending_approval` + `approval_id`.
-Un analista humano aprueba o rechaza — el gap de tiempo es el MTTR
-humano medible frente al automatizado.
+## Índice
+
+- [Flujo](#flujo)
+- [Semántica](#semántica)
+- [Verificación](#verificación)
 
 ## Flujo
 

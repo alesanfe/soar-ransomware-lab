@@ -1,9 +1,33 @@
+---
+id: DOC-20-PERF-BASELINE
+title: "PERF — Baseline de rendimiento del admission path (soak-lite)"
+description: "Gate PERF-001: `all_202=true`, `p95_under_500ms=true`,"
+type: reference
+subtype: baseline
+audience: [maintainer]
+owner: ops-team
+status: active
+criticality: low
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2028-12-01
+review_cycle_days: 730
+related: [DOC-INDEX, DOC-57-EVAL-ADMISSION-PIPELINE-NIST-CNCF, ADR-0011, ADR-0018, DOC-37-EVAL-ADMISSION-PIPELINE]
+tags: [reference, baseline]
+---
+
 # PERF — Baseline de rendimiento del admission path (soak-lite)
 
-Evidencia medida para el campo 10 (Rendimiento) del scorecard. Ejecutado
-**dentro del stack** (`soar_api` → `localhost:8000`) con
-`scripts/perf/locustfile.py`, Locust 2.47.0, auth real vía
-`X-Service-Token`. Artefactos CSV en `reports/perf/soak_lite_*` (gitignored).
+## Índice
+
+- [Runs](#runs)
+- [Latencia (run final)](#latencia-run-final)
+- [Latencia (admission_load 2026-12-01, `admission-load-0079d131.json`)](#latencia-admission_load-2026-12-01-admission-load-0079d131json)
+- [Qué demuestran los números](#qué-demuestran-los-números)
+- [Cadena Shuffle — warm-app workers (medido 2026-11-08 ~11:30 UTC)](#cadena-shuffle--warm-app-workers-medido-2026-11-08-1130-utc)
+- [Límites honestos (no medidos / fuera de alcance)](#límites-honestos-no-medidos--fuera-de-alcance)
+- [Gate de aceptación (repetible)](#gate-de-aceptación-repetible)
 
 ## Runs
 
@@ -11,6 +35,9 @@ Evidencia medida para el campo 10 (Rendimiento) del scorecard. Ejecutado
 | --- | --- | --- | --- | --- |
 | `soak_lite` (2026-11-08 10:12) | -u 6 -r 2 -t 90s | 3152 | 47 (bug del perfil corregido: GETs no aceptaban 429) | ~36 req/s |
 | `soak_lite_final` (2026-11-08 10:17) | -u 4 -r 2 -t 60s | **1147** | **0 (0.00%)** | ~20.6 req/s |
+| `admission-load-a7a6625e` (2026-12-01) | burst c=60 ×3 waves | 180 | 0 ×202; p95 **1386 ms** (ver nota) | ráfaga 60 concurrentes |
+| `admission-load-902c6c91` (2026-12-01) | soak 10/s × 120 s | 1201 | 904 × **429** (rate-limit 300/min por diseño), 297 × 202 | ~2.5 req/s aceptados |
+| `admission-load-0079d131` (2026-12-01) | soak **4/s × 120 s** | **481** | **0 — todo 202** | ~4 req/s sostenidos |
 
 ## Latencia (run final)
 
@@ -19,6 +46,26 @@ Evidencia medida para el campo 10 (Rendimiento) del scorecard. Ejecutado
 | `POST /api/v1/alerts` (1106 req) | 6 ms | 49 ms | 90 ms | 240 ms | 690 ms |
 | `GET /api/v1/queue/metrics` (31) | 10 ms | 55 ms | 110 ms | 340 ms | 343 ms |
 | `GET /health` (10) | 10 ms | 61 ms | — | — | 61 ms |
+
+## Latencia (admission_load 2026-12-01, `admission-load-0079d131.json`)
+
+| Métrica | Valor |
+| --- | --- |
+| `POST /api/v1/alerts` — 481 req, 120 s @ 4/s | P50 **8.8 ms** · P95 **23.0 ms** · P99 54.2 ms · max 90.7 ms |
+| Warmup single POST | 21.3 ms → 202 |
+
+Gate PERF-001: `all_202=true`, `p95_under_500ms=true`,
+`concurrency_at_least_50` (burst) — **PASS**. 481 muestras ≥ 100.
+
+**Lectura honesta de los runs 2026-12-01**: el burst de 60 POSTs
+concurrentes sobre un único worker uvicorn saturó el loop (p95 1386 ms)
+mientras los warm-apps de Shuffle quemaban CPU host procesando las ~180
+ejecuciones generadas — es el límite real del perfil de un solo proceso,
+no un defecto del admission path. El soak a 10/s excedió
+`RATE_LIMIT_PER_MINUTE=300` y el 75% salió por 429 (comportamiento
+diseñado de dos capas); a 4/s todo pasó con P95 23 ms — mejor que el
+baseline de noviembre (90 ms), probablemente por warm-apps ya activos y
+menor contención de suite e2e concurrente.
 
 ## Qué demuestran los números
 

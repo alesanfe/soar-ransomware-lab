@@ -1,4 +1,37 @@
+---
+id: DOC-24-OBSERVABILITY-BACKLOG-203
+title: "24 — Registro del backlog de observabilidad (203 ítems)"
+description: "Registrar el estado de los 203 ítems del backlog OBS del stack de"
+type: explanation
+subtype: backlog
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, ADR-0014, ADR-0012, DOC-19-EVAL-OBSERVABILITY-STACK, DOC-20-OBSERVABILITY-RUNBOOKS, DOC-33-EVAL-OBSERVABILITY, DOC-53-EVAL-OBSERVABILITY-OTEL-SRE, ADR-0009]
+tags: [explanation, backlog]
+---
+
 # 24 — Registro del backlog de observabilidad (203 ítems)
+
+## Índice
+
+- [1. Resumen](#1-resumen)
+  - [1.1 Objetivo](#11-objetivo)
+  - [1.2 Contexto](#12-contexto)
+- [2. Estado por bloque](#2-estado-por-bloque)
+  - [2.1 Sprint ejecutado (DONE / DONE-STATIC)](#21-sprint-ejecutado-done--done-static)
+  - [2.2 Decisiones documentadas (ADR/RISK)](#22-decisiones-documentadas-adrrisk)
+  - [2.3 Sprint 2 ejecutado (2026-11-10 tarde)](#23-sprint-2-ejecutado-2026-11-10-tarde)
+  - [2.3b Bugs reales cazados por el failure-injection](#23b-bugs-reales-cazados-por-el-failure-injection)
+  - [2.4 Fuera del alcance del lab (N/A-LAB — horizonte producción)](#24-fuera-del-alcance-del-lab-na-lab--horizonte-producción)
+- [3. Gates de madurez (estado)](#3-gates-de-madurez-estado)
+- [4. Referencias](#4-referencias)
 
 ## 1. Resumen
 

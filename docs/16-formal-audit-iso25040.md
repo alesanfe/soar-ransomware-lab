@@ -1,3 +1,22 @@
+---
+id: DOC-16-FORMAL-AUDIT-ISO25040
+title: "Auditoría formal — ISO/IEC 25040 sobre SOAR Ransomware Lab"
+description: "Auditoría completa ejecutada con el método de evaluación formal (evidencia E0–E4, 12 áreas ponderadas, 5 puertas de calidad, escala 0–4 por control). A diferencia de `docs/15` (scorecard holístico por campos), este informe puntúa **control…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-69-EVAL-WEBMGMT-DEBT-CLOSURE, DOC-RISK-REGISTER, DOC-71-EVAL-DOCS-CORPUS]
+tags: [explanation, evaluation]
+---
+
 # Auditoría formal — ISO/IEC 25040 sobre SOAR Ransomware Lab
 
 > Auditoría completa ejecutada con el método de evaluación formal
@@ -9,11 +28,41 @@
 ## Índice
 
 - [1. Resumen ejecutivo](#1-resumen-ejecutivo)
+  - [1.1 Ficha de evaluación](#11-ficha-de-evaluación)
+  - [1.2 Lectura del resultado](#12-lectura-del-resultado)
+  - [1.3 Fortalezas principales (5)](#13-fortalezas-principales-5)
+  - [1.4 Debilidades principales (5)](#14-debilidades-principales-5)
+  - [1.5 Recomendación final](#15-recomendación-final)
 - [2. Alcance y método](#2-alcance-y-método)
+  - [2.1 Qué se ejecutó (fases de la metodología)](#21-qué-se-ejecutó-fases-de-la-metodología)
+  - [2.2 Regla de puntuación adoptada](#22-regla-de-puntuación-adoptada)
 - [3. Puertas de calidad](#3-puertas-de-calidad)
 - [4. Matriz de evaluación por áreas](#4-matriz-de-evaluación-por-áreas)
+  - [4.1 Adecuación funcional y SOAR — peso 14 → **10,3**](#41-adecuación-funcional-y-soar--peso-14--103)
+  - [4.2 Respuesta a incidentes y ransomware — peso 14 → **8,4**](#42-respuesta-a-incidentes-y-ransomware--peso-14--84)
+  - [4.3 Seguridad de aplicación y API — peso 10 → **4,6**](#43-seguridad-de-aplicación-y-api--peso-10--46)
+  - [4.4 Arquitectura y mantenibilidad — peso 10 → **8,2**](#44-arquitectura-y-mantenibilidad--peso-10--82)
+  - [4.5 Pruebas y aseguramiento — peso 12 → **8,0**](#45-pruebas-y-aseguramiento--peso-12--80)
+  - [4.6 Fiabilidad, resiliencia y recuperación — peso 10 → **5,6**](#46-fiabilidad-resiliencia-y-recuperación--peso-10--56)
+  - [4.7 Infraestructura y Docker — peso 8 → **4,8**](#47-infraestructura-y-docker--peso-8--48)
+  - [4.8 Rendimiento y eficiencia — peso 7 → **3,9**](#48-rendimiento-y-eficiencia--peso-7--39)
+  - [4.9 DevSecOps y cadena de suministro — peso 6 → **1,9**](#49-devsecops-y-cadena-de-suministro--peso-6--19)
+  - [4.10 Observabilidad, auditoría y evidencias — peso 5 → **4,1**](#410-observabilidad-auditoría-y-evidencias--peso-5--41)
+  - [4.11 Documentación y reproducibilidad — peso 2 → **1,7**](#411-documentación-y-reproducibilidad--peso-2--17)
+  - [4.12 Calidad experimental y validez — peso 2 → **1,4**](#412-calidad-experimental-y-validez--peso-2--14)
+  - [4.13 Puntuación consolidada](#413-puntuación-consolidada)
+  - [4.14 Cobertura de marcos (los 12 del método)](#414-cobertura-de-marcos-los-12-del-método)
 - [5. Hallazgos](#5-hallazgos)
+  - [5.1 Críticos](#51-críticos)
+  - [5.2 Mayores](#52-mayores)
+  - [5.3 Menores](#53-menores)
+  - [5.4 Riesgos residuales](#54-riesgos-residuales)
+  - [5.5 Backlog priorizado (para alcanzar A)](#55-backlog-priorizado-para-alcanzar-a)
+  - [5.6 Nivel de confianza](#56-nivel-de-confianza)
 - [6. Referencias y evidencias](#6-referencias-y-evidencias)
+- [7. Anexo — estado post-auditoría (verificado 2026-11-07)](#7-anexo--estado-post-auditoría-verificado-2026-11-07)
+  - [Addendum 2026-11-15 — cierre de la lista de debilidades abiertas](#addendum-2026-11-15--cierre-de-la-lista-de-debilidades-abiertas)
+  - [Addendum 2026-11-16 — verificación de estados tras la última iteración](#addendum-2026-11-16--verificación-de-estados-tras-la-última-iteración)
 
 ## 1. Resumen ejecutivo
 
@@ -23,11 +72,11 @@
 | --- | --- |
 | Proyecto | SOAR Ransomware Lab |
 <!-- AUDIT-LIVE:BEGIN -->
-| Commit | `b7a05499b3dbf867fe662a94e5ebdd27b258accf` |
-| Estado del árbol | 556 ficheros sin commitear (working tree como fuente de verdad — AGENTS.md) |
-| Fecha | 2026-11-08 |
-| Entorno | Docker 29.7.2, 24 contenedores, perfil hardened por defecto (lab requiere `LAB=1`) |
-| Datos generados | `2026-11-08T17:17:19.432263+00:00` por `make audit-report` |
+| Commit | `784693d0388683488f336b1fdf802b7b3ad06c95` |
+| Estado del árbol | 721 ficheros sin commitear (working tree como fuente de verdad — AGENTS.md) |
+| Fecha | 2026-12-03 |
+| Entorno | Docker 29.7.2, 43 contenedores, perfil hardened por defecto (lab requiere `LAB=1`) |
+| Datos generados | `2026-12-03T17:40:44.302982+00:00` por `make audit-report` |
 <!-- AUDIT-LIVE:END -->
 | Alcance | Aplicación completa + infraestructura + procesos + documentación |
 | **Puntuación bruta** | **67/100** |
@@ -543,3 +592,31 @@ GATE-1/3/4/5 sin cambios.
 por SHA, sin SECURITY.md, docker.sock sobre-expuesto en lab (5+ rw),
 contenedores anónimos, e2e fuera de CI, Schemathesis/Pact vacíos,
 soak/chaos ausentes, `X-Service-Token` sin scopes RBAC.
+
+### Addendum 2026-11-15 — cierre de la lista de debilidades abiertas
+
+| Debilidad (2026-11-07) | Estado 2026-11-15 | Evidencia |
+| --- | --- | --- |
+| GitHub Actions sin pin por SHA | **RESUELTO** | Los 8 workflows usan `uses: …@<sha-40>` (ci 37, quality 9, release 7, dast 6, scorecard 4, vale 2, e2e-smoke 1, deploy-docs 12 refs SHA); Dependabot cubre `github-actions` para que los pins no se congelen. |
+| Sin SECURITY.md | **RESUELTO** | `SECURITY.md` creado: canal privado de reporte, postura del lab, riesgos aceptados y prácticas de contribución. |
+| `X-Service-Token` sin scopes RBAC | **RESUELTO** | `_SCOPE_RULES` + `_scope_allowed` + `_service_token_scope` en `src/soar_lab/interfaces/api/auth.py`: cada credencial se resuelve a un scope con reglas `(method, path)` y scope desconocido → deny. |
+| Schemathesis/Pact vacíos | **RESUELTO** | `tests/integration/test_schemathesis_fuzz.py` + specs por servicio en `tests/contracts/` (cortex/misp/thehive.json, test_data_schemas, test_tc_catalog). |
+| e2e fuera de CI | **PARCIAL** | `e2e-smoke.yml` corre el smoke semanal en CI; la suite completa sigue fuera por requerir el stack vivo (~16 GB). |
+| soak/chaos ausentes | **PARCIAL** | Harness listo (`scripts/perf/admission_load.py`, `soak_monitor.py`, `locustfile.py`) y un chaos-pause de Cortex (~30 s) ejecutado con éxito; falta el soak formal ≥30 min y chaos duro (kill/partición). |
+| docker.sock sobre-expuesto | **MITIGADO** | Necesario por diseño (DinD de workers/analyzers); el perfil `docker-compose.hardened.yml` lo sirve vía socket-proxy. Riesgo registrado como SOAR-012. |
+| Contenedores anónimos | **ABIERTO** | Los workers efímeros de Orborus nacen con nombre aleatorio — se acepta: `make clean-containers` los drena y su aislamiento no depende del nombre. |
+
+**Nota resultante**: con GATE-2 superada y la lista anterior cerrada a
+excepción de los dos ítems `PARCIAL`/`ABIERTO` documentados, la nota
+aplicable del despliegue queda **≥6,7/10** (la puntuación bruta 67/100
+ya no tiene cap).
+
+### Addendum 2026-11-16 — verificación de estados tras la última iteración
+
+| Ítem | Estado 2026-11-16 | Evidencia |
+| --- | --- | --- |
+| Mutación on-demand, no en gate (era PARCIAL) | **RESUELTO** | Job `mutation-gate` en `.github/workflows/ci.yml` ejecuta `scripts/ci/mutation_gate.py` (mutantes scoped por fichero→tests); `mutation-testing` en `quality.yml` para la corrida completa. `domain/statistics.py` llegó a 254/254 mutantes muertos. |
+| AUD-MAJ-03: Trivy imagen+SBOM sin gate CI (era PARCIAL) | **RESUELTO** | `trivy-action` en `ci.yml` con `severity: CRITICAL,HIGH` + `exit-code: '1'` (bloqueante, sin `continue-on-error` en el scan) + `sbom-action` CycloneDX como artifact. |
+| Explicabilidad del veredicto (2/E2 en §tabla de scoring) | **RESUELTO en fuente — pendiente redeploy** | `calc_decision` ya emitía `factors` (razones ricas: `webhook.confidence`, `misp.ioc_count`, `loki.matches`...) pero `build_metrics_json` los descartaba. Ahora el doc de métricas incluye `verdict_reasons`, `misp_ioc_count`, `tenzir_suspicious`, `network_suspicious`, `loki_matches`, `loki_patterns`. **Requiere `make init-webhook`** para que el workflow en vivo lo emita (script embebido). |
+| Ventana `?hours=` en `/analytics/kpis/aggregated` era decorativa (no auditado — hallazgo nuevo) | **RESUELTO** | El parámetro no filtraba documentos, solo etiquetaba `period_hours`. Puerto `MetricsDocumentsReader.get_latest_documents(hours=)` ahora aplica `range @timestamp` con date-math `now-Ns` evaluado server-side en ES. Verificado en vivo: `hours=1`→9 alertas vs `hours=48`→901. |
+| Intervalo Welch con 1.96 normal (no auditado — hallazgo nuevo) | **RESUELTO** | `_welch_ci` anunciaba "Welch's t" pero usaba el cuantil normal — subestimaba CIs en n pequeño. `domain/statistics.welch_ci95` ahora usa df Welch–Satterthwaite + cuantil-t exacto (beta incompleta, sin scipy); verificado vs tabla-t publicada (err <5e-4). |

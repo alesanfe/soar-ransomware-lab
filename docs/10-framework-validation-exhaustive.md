@@ -1,25 +1,53 @@
+---
+id: DOC-10-FRAMEWORK-VALIDATION-EXHAUSTIVE
+title: "Validación exhaustiva de marcos — SOAR Ransomware Lab"
+description: "Validación control-a-control de los marcos que el laboratorio declara"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-12-FRAMEWORK-VALIDATION-EXTENDED, DOC-14-FRAMEWORK-VALIDATION-ISO-MODELS, DOC-07-FRAMEWORK-EVALUATION, DOC-11-FINAL-VALIDATION-REPORT]
+tags: [explanation, evaluation]
+---
+
 # Validación exhaustiva de marcos — SOAR Ransomware Lab
 
 ## Índice
 
 - [1. Resumen](#1-resumen)
+  - [1.1 Objetivo](#11-objetivo)
+  - [1.2 Contexto](#12-contexto)
 - [2. Alcance](#2-alcance)
+  - [2.1 Qué cubre](#21-qué-cubre)
+  - [2.2 Límites](#22-límites)
+  - [2.3 Dependencias](#23-dependencias)
 - [3. Contenido principal](#3-contenido-principal)
-  - [3.1 NIST SP 800-61r2](#31-nist-sp-800-61r2--ciclo-de-respuesta-a-incidentes)
+  - [3.1 NIST SP 800-61r2 — ciclo de respuesta a incidentes](#31-nist-sp-800-61r2--ciclo-de-respuesta-a-incidentes)
   - [3.2 ISO/IEC 27035 e ISO/IEC 27001 Annex A](#32-isoiec-27035-e-isoiec-27001-annex-a)
   - [3.3 MITRE ATT&CK / D3FEND](#33-mitre-attck--d3fend)
   - [3.4 CACAO](#34-cacao)
-  - [3.5 NIST CSF 2.0](#35-nist-csf-20--seis-funciones)
+  - [3.5 NIST CSF 2.0 — seis funciones](#35-nist-csf-20--seis-funciones)
   - [3.6 NIST SP 800-207 (Zero Trust)](#36-nist-sp-800-207-zero-trust)
   - [3.7 OWASP API Security Top 10 (2023)](#37-owasp-api-security-top-10-2023)
-  - [3.8 ISO/IEC 25010](#38-isoiec-25010--las-8-características)
-  - [3.9 CIS Docker Benchmark](#39-cis-docker-benchmark--verificado-con-docker-inspect)
-  - [3.10 Evidencia en vivo](#310-evidencia-en-vivo-04-11-2026)
+  - [3.8 ISO/IEC 25010 — las 8 características](#38-isoiec-25010--las-8-características)
+  - [3.9 CIS Docker Benchmark — verificado con `docker inspect`](#39-cis-docker-benchmark--verificado-con-docker-inspect)
+  - [3.10 Evidencia en vivo (04-11-2026)](#310-evidencia-en-vivo-04-11-2026)
 - [4. Validación](#4-validación)
+  - [4.1 Verificación](#41-verificación)
+  - [4.2 Criterios de aceptación](#42-criterios-de-aceptación)
+  - [4.3 Evidencias](#43-evidencias)
 - [5. Problemas](#5-problemas)
+  - [5.1 Limitaciones](#51-limitaciones)
+  - [5.2 Riesgos o incidencias](#52-riesgos-o-incidencias)
+  - [5.3 Recomendaciones](#53-recomendaciones)
 - [6. Referencias](#6-referencias)
-
----
 
 ## 1. Resumen
 

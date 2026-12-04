@@ -1,24 +1,28 @@
+---
+id: SEC-IMAGE-SIGNING
+title: "Image signing and provenance verification (SUP-02 / SC2)"
+description: "(TheHive, Cortex, MISP, Grafana, Shuffle upstream, Orborus base) are"
+type: explanation
+subtype: security
+audience: [maintainer, reviewer]
+owner: security-team
+status: active
+criticality: critical
+language: en
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [SEC-README, SEC-ASVS-L2-MAPPING, SEC-SSO-OVERLAY, SEC-WEBHOOK-EVIDENCE-MATRIX, IMG-INV-001]
+tags: [explanation, security]
+---
+
 # Image signing and provenance verification (SUP-02 / SC2)
 
-Every project-built image published to GHCR on a `v*.*.*` tag is:
+## Índice
 
-1. Built with `docker/build-push-action` emitting **SLSA provenance
-   (mode=max)** and an inline **SBOM attestation** (BuildKit attestations,
-   stored as OCI referrers alongside the image).
-2. **Keyless-signed with cosign** (Sigstore/Fulcio short-lived cert bound
-   to the GitHub Actions OIDC identity — no long-lived key material).
-3. **Self-verified in the pipeline** — the release job fails if
-   `cosign verify` does not confirm the signature just produced.
-
-Published images (matrix in `.github/workflows/release.yml`):
-
-| Image | Dockerfile |
-| --- | --- |
-| `ghcr.io/<owner>/soar-api` | `apps/api/Dockerfile` |
-| `ghcr.io/<owner>/soar-docs-site` | `apps/docs-site/Dockerfile` |
-| `ghcr.io/<owner>/soar-web-management` | `apps/web-management/Dockerfile` |
-| `ghcr.io/<owner>/shuffle-worker-patched` | `infra/docker/images/worker/Dockerfile` |
-| `ghcr.io/<owner>/shuffle-orborus-patched` | `infra/docker/images/orborus/Dockerfile` |
+- [Verifying a release image (consumers)](#verifying-a-release-image-consumers)
+- [Scope and honest limits](#scope-and-honest-limits)
 
 ## Verifying a release image (consumers)
 

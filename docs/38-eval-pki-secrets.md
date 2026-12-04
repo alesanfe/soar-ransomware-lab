@@ -1,3 +1,22 @@
+---
+id: DOC-38-EVAL-PKI-SECRETS
+title: "Evaluación multi-marco — PKI y gestión de secretos"
+description: "Evaluación formal de la PKI interna y el ciclo de vida de secretos: `scripts/setup/gen_certs.sh` (CA + certs por servicio), `infra/docker/config/certs/`, `security/secret_generator.py`, `rotate_secrets.py`, `inventory_secrets.py`…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-06-PROJECT-MANAGEMENT, DOC-58-EVAL-PKI-SECRETS-80057-OWASP, DOC-67-EVAL-PKI-CRL-RENEWAL-ZERO-RESIDUAL, SEC-INV-001, DOC-E2E-DOCKER, DOC-SUITE, EVD-SECURITY-2026-12-01-SECRETS-SCAN]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — PKI y gestión de secretos
 
 > Evaluación formal de la PKI interna y el ciclo de vida de secretos:
@@ -8,6 +27,17 @@
 > `docs/32`-`37`: hallazgos verificados en vivo y pineados con gates
 > (`tests/architecture/test_pki_secrets.py`, **16 gates**).
 > Revisión 2026-11-11: **3 hallazgos** corregidos. Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia de runtime (post-fix)](#evidencia-de-runtime-post-fix)
+- [Hallazgos corregidos](#hallazgos-corregidos)
+- [Puntos positivos (verificados)](#puntos-positivos-verificados)
+- [Puntos negativos residuales (aceptados, justificados)](#puntos-negativos-residuales-aceptados-justificados)
+- [STRIDE de la PKI](#stride-de-la-pki)
+- [Regresión](#regresión)
+- [Nota por ámbito](#nota-por-ámbito)
 
 ## Marco de evaluación
 

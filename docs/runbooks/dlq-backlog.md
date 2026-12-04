@@ -1,4 +1,31 @@
+---
+id: RB-DLQ-BACKLOG
+title: "Runbook: Acumulación en la dead-letter queue"
+description: "(BUG-136 — ahora visible en logs, no solo en contadores)."
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-ANALYST-APPROVAL, RB-DLQ-DISASTER-RECOVERY, RB-ELASTICSEARCH-ISSUES, RB-MISP-DEGRADED, RB-REDIS-DOWN, RB-RESTORE, RB-SERVICE-TOKEN-ROTATION]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook: Acumulación en la dead-letter queue
+
+## Índice
+
+- [Síntomas](#síntomas)
+- [Diagnóstico](#diagnóstico)
+- [Acción](#acción)
+- [Verificación](#verificación)
+- [Notas](#notas)
 
 ## Síntomas
 

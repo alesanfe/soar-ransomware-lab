@@ -1,4 +1,30 @@
+---
+id: RB-SQLITE-LOCKED
+title: "Runbook: SQLite `database is locked` / base corrupta"
+description: "`busy_timeout=5000` ya absorbe contención corta; un lock inmediato"
+type: how-to
+subtype: runbook
+audience: [operator, analyst]
+owner: ops-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [RB-README, RB-ANALYST-APPROVAL, RB-DLQ-BACKLOG, RB-DLQ-DISASTER-RECOVERY, RB-ELASTICSEARCH-ISSUES, RB-MISP-DEGRADED, RB-REDIS-DOWN, RB-RESTORE]
+tags: [how-to, runbook, runbooks]
+---
+
 # Runbook: SQLite `database is locked` / base corrupta
+
+## Índice
+
+- [Síntomas](#síntomas)
+- [Diagnóstico](#diagnóstico)
+- [Acción](#acción)
+- [Prevención (ya aplicada)](#prevención-ya-aplicada)
 
 ## Síntomas
 

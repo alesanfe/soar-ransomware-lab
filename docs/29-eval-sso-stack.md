@@ -1,3 +1,22 @@
+---
+id: DOC-29-EVAL-SSO-STACK
+title: "Evaluación multi-marco — Stack SSO (Keycloak + oauth2-proxy ×2)"
+description: "Evaluación formal de `docker-compose.sso.yml` (+ hardened overlay) siguiendo la metodología de `docs/25-eval-core-stack.md`, `docs/27-eval-misp-stack.md` y `docs/28-eval-taxii-stack.md`: cada hallazgo se verifica con evidencia viva y queda…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-49-EVAL-SSO-80063-OIDC, SEC-SSO-OVERLAY]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Stack SSO (Keycloak + oauth2-proxy ×2)
 
 > Evaluación formal de `docker-compose.sso.yml` (+ hardened overlay)
@@ -7,6 +26,21 @@
 > (`tests/architecture/test_sso_stack.py`, 12 gates). Revisión
 > 2026-11-11: **4 bugs** corregidos, 3 debilidades residuales aceptadas.
 > Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia recolectada (live)](#evidencia-recolectada-live)
+- [Bugs encontrados — verificados y corregidos](#bugs-encontrados--verificados-y-corregidos)
+- [CIS Docker Benchmark — control a control](#cis-docker-benchmark--control-a-control)
+- [NIST CSF 2.0](#nist-csf-20)
+- [STRIDE — superficie real](#stride--superficie-real)
+- [OWASP ASVS](#owasp-asvs)
+- [SRE Golden Signals](#sre-golden-signals)
+- [Puntos positivos (evidencia)](#puntos-positivos-evidencia)
+- [Puntos negativos (debilidades verificadas)](#puntos-negativos-debilidades-verificadas)
+- [Deuda residual (aceptada, con justificación)](#deuda-residual-aceptada-con-justificación)
+- [Nota por dimensión (ISO 25010)](#nota-por-dimensión-iso-25010)
 
 ## Marco de evaluación
 

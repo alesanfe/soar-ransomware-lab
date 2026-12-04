@@ -1,3 +1,22 @@
+---
+id: DOC-INDEX
+title: "Índice de Documentación — SOAR Ransomware Lab"
+description: "Servir como punto de entrada único a la documentación técnica del SOAR Ransomware Lab, indexando los 6 documentos principales, los assets y el archivo histórico."
+type: reference
+subtype: index
+audience: [contributor, maintainer]
+owner: soar-team
+status: active
+criticality: medium
+language: es
+created: 2026-08-25
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-01-GETTING-STARTED, DOC-02-ARCHITECTURE, DOC-03-API-AND-INTEGRATIONS, DOC-04-OPERATIONS, DOC-05-TESTING, DOC-06-PROJECT-MANAGEMENT, DOC-07-FRAMEWORK-EVALUATION, DOC-08-EXECUTION-PROFILES]
+tags: [explanation, index, reference]
+---
+
 # Índice de Documentación — SOAR Ransomware Lab
 
 ## Índice
@@ -11,8 +30,9 @@
   - [2.3 Dependencias](#23-dependencias)
 - [3. Contenido principal](#3-contenido-principal)
   - [3.1 Documentos principales](#31-documentos-principales)
-  - [3.2 Assets](#32-assets)
-  - [3.3 Archivo histórico](#33-archivo-histórico)
+  - [3.2 Portal por intención del lector](#32-portal-por-intención-del-lector)
+  - [3.3 Assets](#33-assets)
+  - [3.4 Archivo histórico](#34-archivo-histórico)
 - [4. Validación](#4-validación)
   - [4.1 Verificación](#41-verificación)
   - [4.2 Criterios de aceptación](#42-criterios-de-aceptación)
@@ -22,8 +42,6 @@
   - [5.2 Riesgos o incidencias](#52-riesgos-o-incidencias)
   - [5.3 Recomendaciones / troubleshooting](#53-recomendaciones--troubleshooting)
 - [6. Referencias](#6-referencias)
-
----
 
 ## 1. Resumen
 
@@ -85,7 +103,8 @@ Servir como punto de entrada único a la documentación técnica del SOAR Ransom
 | [20-observability-runbooks.md](20-observability-runbooks.md) | Runbooks de observabilidad: alertas, diagnóstico y procedimientos operativos. |
 | [20-perf-baseline.md](20-perf-baseline.md) | Baseline de rendimiento del admission path (soak-lite): latencias y throughput medidos. |
 | [21-ui-evaluation.md](21-ui-evaluation.md) | Evaluación de interfaces de usuario con evidencia visual (UI-GLOBAL). |
-| [22-subtest-evaluation.md](22-subtest-evaluation.md) | Evaluación a nivel subtest de la suite E2E completa. |
+| [22-subtest-evaluation.md](22-subtest-evaluation.md) | Evaluación a nivel subtest de la suite E2E completa (TC-00 a TC-20). |
+| [22-subtest-evaluation-2.md](22-subtest-evaluation-2.md) | Evaluación a nivel subtest — parte 2 (TC-21 a TC-41 y KPI). |
 | [23-backlog-95-10.md](23-backlog-95-10.md) | Backlog exhaustivo → 9,5/10: todos los subtests faltantes priorizados. |
 | [24-observability-backlog-203.md](24-observability-backlog-203.md) | Registro del backlog de observabilidad (203 ítems). |
 | [26-e2e-ops-runbook.md](26-e2e-ops-runbook.md) | E2E Ops Runbook: runner, guard, recuperación y matriz de configuración. |
@@ -133,16 +152,40 @@ Servir como punto de entrada único a la documentación técnica del SOAR Ransom
 | [62-eval-docs-product-iso9001-devops.md](62-eval-docs-product-iso9001-devops.md) | Re-evaluación de docs como producto bajo ISO 9001 y docs-as-code: discoverability, enlaces, publicación consistente. Global ~9,6/10. |
 | [63-eval-operational-tooling-sre-devops.md](63-eval-operational-tooling-sre-devops.md) | Re-evaluación del tooling operacional bajo SRE y DevOps Capability: reproducibilidad, paridad de entornos, enforcement. Global ~9,6/10. |
 | [64-eval-residual-hardening-cis-80053.md](64-eval-residual-hardening-cis-80053.md) | Barrido transversal de superficie de ataque y deuda bajo CIS/NIST 800-53/ISO 27001: edge EOL corregido, cero deuda activa verificada. Global ~9,6/10. |
-| [`adr/`](adr/0000-index.md) | Architecture Decision Records — decisiones tomadas y verificadas en código (0001-0008). |
+| [65-eval-backup-dr-zero-residual.md](65-eval-backup-dr-zero-residual.md) | Backups/DR a residual cero bajo ISO 22301: backup-agent programado con quiesce real (FTWRL incluido), cifrado AES-256, réplica S3 scoped y retención dual. Global ~9,7/10. |
+| [66-eval-perimeter-egress-zero-residual.md](66-eval-perimeter-egress-zero-residual.md) | Perímetro/egress a residual cero bajo CIS 12 y NIST 800-207: soar/ti/logging internas, egress_net minimalista, analyzer_net aislado, plugin Grafana vendoreado. Global ~9,7/10. |
+| [67-eval-pki-crl-renewal-zero-residual.md](67-eval-pki-crl-renewal-zero-residual.md) | PKI a residual cero: cert-renewer con auto-renewal verificado E2E, ca-db+crl.pem+revocación, y alerta de edad de secretos vía Loki. Global ~9,7/10. |
+| [68-eval-ci-ids-sigma-zero-residual.md](68-eval-ci-ids-sigma-zero-residual.md) | CI/IDS/Sigma a residual cero: codecov multi-suite, ShellCheck total (bug manifest real), Suricata sidecar E2E verificado, comparadores Sigma `gt` + fixtures de cobertura. Global ~9,7/10. |
+| [69-eval-webmgmt-debt-closure.md](69-eval-webmgmt-debt-closure.md) | Auditoría web-management + barrido de deuda: publish_net (regresión `internal:true`+`ports:`), endpoint `/alerts/simulate` real, auth→sessionStorage, helpers HTTP-002, ratchet de bucles, chaos kill-Cortex, soak 30 min, browser leg Playwright. |
+| [70-smart-objectives-evidence-matrix.md](70-smart-objectives-evidence-matrix.md) | Matriz de evidencia de objetivos SMART: estado, umbral, verificación y evidencias por objetivo (generada desde `objectives/smart_objectives.json`). |
+| [71-eval-docs-corpus.md](71-eval-docs-corpus.md) | Evaluación del corpus Markdown bajo ISO 9001 §7.5 / ISO 26514 / Diátaxis: uniformidad de formato, navegación, deuda estructural y nota por dimensión (baseline 8,4/10). |
+| [`adr/`](adr/0000-index.md) | Architecture Decision Records — decisiones tomadas y verificadas en código (0001-0018). |
+| [adapter-inventory.md](adapter-inventory.md) | Matriz puerto→adaptador→tecnología de la arquitectura hexagonal (HEX-D2). |
 | [`runbooks/`](runbooks/README.md) | Runbooks operativos de los modos de fallo observados (Redis, MISP, SQLite, TheHive, Shuffle, ES, DLQ). |
 | [glossary.md](glossary.md) | Glosario central de acrónimos, términos y componentes. |
 
-### 3.2 Assets
+### 3.2 Portal por intención del lector
+
+| Si quieres… | Empieza por |
+|---|---|
+| Ejecutar el laboratorio por primera vez | [01-getting-started.md](01-getting-started.md) |
+| Entender la arquitectura | [02-architecture.md](02-architecture.md) → [`architecture/`](architecture/system-overview.md) |
+| Consumir la API REST | [03-api-and-integrations.md](03-api-and-integrations.md) → [`api/`](api/overview-endpoints.md) |
+| Operar, configurar y hacer troubleshooting | [04-operations.md](04-operations.md) → [`operations/`](operations/configuration.md) |
+| Ejecutar y entender la suite de tests | [05-testing.md](05-testing.md) → [`testing/`](testing/strategy.md) |
+| Auditar cumplimiento y seguridad | [`controls/`](controls/README.md) + [`security/`](security/README.md) + evaluaciones 07–16 |
+| Responder a un incidente | [`runbooks/`](runbooks/README.md) + [operations/troubleshooting.md](operations/troubleshooting.md) |
+| Contribuir o editar documentación | [`contributing/`](contributing/README.md) (guía editorial, metadatos, plantillas) |
+| Consultar decisiones de diseño | [`adr/`](adr/0000-index.md) |
+| Entender el estado del proyecto | [06-project-management.md](06-project-management.md) → [`project/`](project/objectives-scope.md) |
+| Revisar el backlog técnico | [17-technical-backlog-9of10.md](17-technical-backlog-9of10.md) → [`backlog/`](backlog/conventions-backlog.md) |
+
+### 3.3 Assets
 
 - `assets/images/` — Capturas de pantalla organizadas por servicio.
 - `assets/references/` — Referencias técnicas (OpenAPI, plantillas JSON).
 
-### 3.3 Archivo histórico
+### 3.4 Archivo histórico
 
 ---
 
@@ -203,5 +246,6 @@ Se verifica que todos los enlaces del índice apuntan a archivos existentes medi
 - [18-e2e-suite-backlog-9of10.md](18-e2e-suite-backlog-9of10.md)
 - [19-threat-model-stride.md](19-threat-model-stride.md)
 - [adr/0000-index.md](adr/0000-index.md)
+- [adapter-inventory.md](adapter-inventory.md)
 - [runbooks/README.md](runbooks/README.md)
 - [glossary.md](glossary.md)

@@ -1,6 +1,31 @@
+---
+id: DOC-52-EVAL-API-ASVS
+title: "Evaluación API custom SOAR — OWASP ASVS / OWASP API Security Top 10 / ISO 27034"
+description: "**Fecha**: 2026-11-12 · **Suite**: `tests/architecture/test_api_app.py` (9 gates de middleware + postura) · **Resultado**: sin defectos nuevos — los controles ASVS ya están gateados."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-54-EVAL-FRONTEND-CIS-ASVS-800190, SEC-ASVS-L2-MAPPING, DOC-18-EVAL-TC-ISO, DOC-51-EVAL-SUPPLY-CHAIN-SLSA-SSDF, DOC-58-EVAL-PKI-SECRETS-80057-OWASP, DOC-60-EVAL-TEST-SUITE-ISO29119-SAMM, ADR-0016]
+tags: [explanation, evaluation]
+---
+
 # Evaluación API custom SOAR — OWASP ASVS / OWASP API Security Top 10 / ISO 27034
 
 > **Fecha**: 2026-11-12 · **Suite**: `tests/architecture/test_api_app.py` (9 gates de middleware + postura) · **Resultado**: sin defectos nuevos — los controles ASVS ya están gateados.
+
+## Índice
+
+- [Matriz por dimensión](#matriz-por-dimensión)
+- [Positivos confirmados (sin fix necesario)](#positivos-confirmados-sin-fix-necesario)
+- [Residuales (restricciones, no deuda)](#residuales-restricciones-no-deuda)
 
 ## Matriz por dimensión
 

@@ -1,3 +1,22 @@
+---
+id: DOC-33-EVAL-OBSERVABILITY
+title: "Evaluación multi-marco — Stack de observabilidad (Grafana/Loki/Prometheus/Promtail/Tempo/OTEL/blackbox/cAdvisor/S3)"
+description: "Evaluación formal del stack de observabilidad (`infra/docker/compose/logging/docker-compose.logging.yml`, `infra/docker/config/{prometheus,prometheus-web,blackbox,otel-collector,tempo,loki-config,seaweedfs}`, overlay…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-19-EVAL-OBSERVABILITY-STACK, DOC-20-OBSERVABILITY-RUNBOOKS, DOC-24-OBSERVABILITY-BACKLOG-203, DOC-53-EVAL-OBSERVABILITY-OTEL-SRE, ADR-0014, RB-CORE-SERVICE-DOWN, DOC-OBSERVABILITY]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Stack de observabilidad (Grafana/Loki/Prometheus/Promtail/Tempo/OTEL/blackbox/cAdvisor/S3)
 
 > Evaluación formal del stack de observabilidad
@@ -8,6 +27,17 @@
 > con gates (`tests/architecture/test_observability_stack.py`,
 > **26 gates**). Revisión 2026-11-11: **10 hallazgos** corregidos,
 > residuales documentados. Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia recolectada (en vivo, stack recreado)](#evidencia-recolectada-en-vivo-stack-recreado)
+- [Bugs encontrados — verificados y corregidos](#bugs-encontrados--verificados-y-corregidos)
+- [Puntos positivos (evidencia previa al fix)](#puntos-positivos-evidencia-previa-al-fix)
+- [Puntos negativos residuales (aceptados, justificados)](#puntos-negativos-residuales-aceptados-justificados)
+- [STRIDE](#stride)
+- [Regresión](#regresión)
+- [Nota por ámbito](#nota-por-ámbito)
 
 ## Marco de evaluación
 

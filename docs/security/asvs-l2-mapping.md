@@ -1,8 +1,41 @@
+---
+id: SEC-ASVS-L2-MAPPING
+title: "OWASP ASVS 4.0 — Mapeo de controles (nivel L2, aplicable al lab)"
+description: "Mapeo de controles ASVS nivel 2 del proyecto: requisito → implementación → evidencia."
+type: reference
+subtype: security
+audience: [reviewer, maintainer]
+owner: security-team
+status: active
+criticality: critical
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-03-02
+review_cycle_days: 90
+related: [SEC-README, SEC-IMAGE-SIGNING, SEC-SSO-OVERLAY, SEC-WEBHOOK-EVIDENCE-MATRIX, DOC-52-EVAL-API-ASVS, DOC-54-EVAL-FRONTEND-CIS-ASVS-800190, DOC-18-EVAL-TC-ISO, DOC-22-SUBTEST-EVALUATION]
+tags: [reference, security]
+---
+
 # OWASP ASVS 4.0 — Mapeo de controles (nivel L2, aplicable al lab)
 
-Estado por dominio ASVS con evidencia concreta del repo. Convención:
-**✅ implementado** · **◐ parcial** · **N/A** (no aplica al contexto) ·
-**❌ gap** (entra en backlog).
+## Índice
+
+- [V1 — Architecture, Design and Threat Modeling](#v1--architecture-design-and-threat-modeling)
+- [V2 — Authentication](#v2--authentication)
+- [V3 — Session Management](#v3--session-management)
+- [V4 — Access Control](#v4--access-control)
+- [V5 — Validation, Sanitization and Encoding](#v5--validation-sanitization-and-encoding)
+- [V6 — Stored Cryptography](#v6--stored-cryptography)
+- [V7 — Error Handling and Logging](#v7--error-handling-and-logging)
+- [V8 — Data Protection](#v8--data-protection)
+- [V9 — Communications](#v9--communications)
+- [V10 — Malicious Code](#v10--malicious-code)
+- [V11 — Business Logic](#v11--business-logic)
+- [V12 — Files and Resources](#v12--files-and-resources)
+- [V13 — API and Web Service](#v13--api-and-web-service)
+- [V14 — Configuration](#v14--configuration)
+- [Resumen de gaps](#resumen-de-gaps)
 
 ## V1 — Architecture, Design and Threat Modeling
 

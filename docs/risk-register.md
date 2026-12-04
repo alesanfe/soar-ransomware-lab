@@ -1,9 +1,40 @@
+---
+id: DOC-RISK-REGISTER
+title: "Registro formal de riesgos aceptados (GOV-004)"
+description: "Cada entrada: impacto, probabilidad, controles compensatorios, responsable, fecha de aceptación, expiración y condición de cierre. Un riesgo aceptado **no está resuelto** — se revisa en su fecha de expiración."
+type: reference
+subtype: catalog
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, ADR-0012, ADR-0014, DOC-16-FORMAL-AUDIT-ISO25040, DOC-24-OBSERVABILITY-BACKLOG-203, ADR-0009, DOC-SESSION-LOGS-1, DOC-SESSION-LOGS-2]
+tags: [reference, catalog]
+---
+
 # Registro formal de riesgos aceptados (GOV-004)
 
 > Cada entrada: impacto, probabilidad, controles compensatorios,
 > responsable, fecha de aceptación, expiración y condición de cierre.
 > Un riesgo aceptado **no está resuelto** — se revisa en su fecha de
 > expiración.
+
+## Índice
+
+- [R-01 — OpenSearch + Dashboards sin autenticación](#r-01--opensearch--dashboards-sin-autenticación)
+- [R-02 — TLS autofirmado en MISP — **CERRADO 2026-11-08**](#r-02--tls-autofirmado-en-misp--cerrado-2026-11-08)
+- [R-03 — TheHive 3.5.2 EOL — **CERRADO 2026-11-08**](#r-03--thehive-352-eol--cerrado-2026-11-08)
+- [R-04 — Shuffle "unlicensed" y credenciales por defecto](#r-04--shuffle-unlicensed-y-credenciales-por-defecto)
+- [R-05 — Dependencias npm del docs-site con vulnerabilidades](#r-05--dependencias-npm-del-docs-site-con-vulnerabilidades)
+- [R-06 — Renderer `IGNORE_HTTPS_ERRORS=true` (Chromium NSS)](#r-06--renderer-ignore_https_errorstrue-chromium-nss)
+- [R-07 — Object storage replicado en el mismo host (SeaweedFS)](#r-07--object-storage-replicado-en-el-mismo-host-seaweedfs)
+- [R-08 — cAdvisor privileged (irreducible)](#r-08--cadvisor-privileged-irreducible)
+- [Revisión](#revisión)
 
 ## R-01 — OpenSearch + Dashboards sin autenticación
 

@@ -1,20 +1,41 @@
+---
+id: DOC-09-TRACEABILITY-MATRIX
+title: "Matriz de trazabilidad de requisitos — SOAR Ransomware Lab"
+description: "Relacionar marcos → requisitos → componentes → tests → KPIs, de modo que"
+type: reference
+subtype: catalog
+audience: [maintainer, reviewer]
+owner: soar-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-09
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-26-E2E-OPS-RUNBOOK, DOC-70-SMART-OBJECTIVES-EVIDENCE-MATRIX, BCK-001, CTRL-MAP-001, DOC-RBAC-MATRIX, DOC-VERSION-MATRIX, DOC-PLAN-MATRIX]
+tags: [reference, catalog]
+---
+
 # Matriz de trazabilidad de requisitos — SOAR Ransomware Lab
 
 ## Índice
 
 - [1. Resumen](#1-resumen)
+  - [1.1 Objetivo](#11-objetivo)
+  - [1.2 Contexto](#12-contexto)
 - [2. Alcance](#2-alcance)
+  - [2.1 Qué cubre](#21-qué-cubre)
+  - [2.2 Límites](#22-límites)
 - [3. Contenido principal](#3-contenido-principal)
   - [3.1 Requisitos → tests](#31-requisitos--tests)
   - [3.2 TC-00..TC-33 → requisito validado](#32-tc-00tc-33--requisito-validado)
-  - [3.3 KPIs → fases de respuesta](#33-kpis--fases-de-respuesta-a-incidentes)
+  - [3.3 KPIs → fases de respuesta a incidentes](#33-kpis--fases-de-respuesta-a-incidentes)
   - [3.4 ATT&CK/D3FEND → workflows](#34-attckd3fend--workflows)
   - [3.5 Riesgos residuales](#35-riesgos-residuales)
 - [4. Validación](#4-validación)
 - [5. Problemas](#5-problemas)
 - [6. Referencias](#6-referencias)
-
----
 
 ## 1. Resumen
 

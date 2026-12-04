@@ -1,6 +1,33 @@
+---
+id: DOC-55-EVAL-BACKUP-DR-ISO-22301
+title: "Evaluación Backup/DR — ISO 22301 / ISO 27031 / NIST SP 800-34"
+description: "**Fecha**: 2026-11-12 · **Resultado**: **2 defectos corregidos** (archivos en claro + pipeline sin ejercicio periódico). Score ~9,5/10."
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, DOC-35-EVAL-BACKUP-DR, DOC-65-EVAL-BACKUP-DR-ZERO-RESIDUAL, EVD-DR-2026-11-17-DRILL-REPORT, RB-RESTORE, DOC-49-EVAL-SSO-80063-OIDC, DOC-51-EVAL-SUPPLY-CHAIN-SLSA-SSDF, DOC-54-EVAL-FRONTEND-CIS-ASVS-800190]
+tags: [explanation, evaluation]
+---
+
 # Evaluación Backup/DR — ISO 22301 / ISO 27031 / NIST SP 800-34
 
 > **Fecha**: 2026-11-12 · **Resultado**: **2 defectos corregidos** (archivos en claro + pipeline sin ejercicio periódico). Score ~9,5/10.
+
+## Índice
+
+- [Defectos corregidos](#defectos-corregidos)
+- [Matriz por dimensión](#matriz-por-dimensión)
+- [Detalles de implementación](#detalles-de-implementación)
+- [Residuales (justificados)](#residuales-justificados)
+- [Regresión](#regresión)
 
 ## Defectos corregidos
 

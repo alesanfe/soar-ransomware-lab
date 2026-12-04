@@ -1,3 +1,22 @@
+---
+id: DOC-40-EVAL-DATA-LAYER
+title: "Evaluación multi-marco — Capa de datos (SQLite + ES/OpenSearch)"
+description: "Evaluación formal de la capa de persistencia del lab: el repositorio SQLite (`soar_data.db`), el corpus Elasticsearch (`soar-alerts`, `soar-metrics-v2`) y el backend OpenSearch de Shuffle. Metodología de `docs/32`-`39`: hallazgos…"
+type: explanation
+subtype: evaluation
+audience: [reviewer, maintainer]
+owner: eval-team
+status: active
+criticality: medium
+language: es
+created: 2026-11-12
+last_reviewed: 2026-12-02
+next_review: 2027-12-02
+review_cycle_days: 365
+related: [DOC-INDEX, ADR-0006, ADR-0012, RB-SQLITE-LOCKED, DOC-STRATEGY, ADR-0015]
+tags: [explanation, evaluation]
+---
+
 # Evaluación multi-marco — Capa de datos (SQLite + ES/OpenSearch)
 
 > Evaluación formal de la capa de persistencia del lab: el repositorio
@@ -8,6 +27,16 @@
 > `tests/unit/infrastructure/test_elasticsearch_alert_repository.py`,
 > **9 unit tests**). Revisión 2026-11-11: **3 defectos** corregidos.
 > Global **~9.5/10**.
+
+## Índice
+
+- [Marco de evaluación](#marco-de-evaluación)
+- [Evidencia de runtime (post-fix)](#evidencia-de-runtime-post-fix)
+- [Hallazgos corregidos](#hallazgos-corregidos)
+- [Positivos confirmados](#positivos-confirmados)
+- [Residuales aceptados (justificados)](#residuales-aceptados-justificados)
+- [Regresión](#regresión)
+- [Áreas evaluadas (tablero)](#áreas-evaluadas-tablero)
 
 ## Marco de evaluación
 
