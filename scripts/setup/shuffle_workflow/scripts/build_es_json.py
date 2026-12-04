@@ -2,6 +2,7 @@
 # Builds the Elasticsearch document from all available data.
 """Shuffle node: build the soar-alerts ES document."""
 
+import ipaddress
 import json
 import logging
 
@@ -77,6 +78,14 @@ def _to_str(v):
     return str(v)
 
 
+def _is_ip(v):
+    try:
+        ipaddress.ip_address(v)
+        return True
+    except (ValueError, TypeError):
+        return False
+
+
 alert_type = _to_str(alert_type)
 source = _to_str(source)
 detection_time = _to_str(detection_time)
@@ -90,8 +99,6 @@ doc = {
     "alert_type": alert_type,
     "trace_id": trace_id,
     "hostname": hostname,
-    "src_ip": src_ip,
-    "hash": hash_val,
     "severity": severity,
     "mitre_techniques": mitre_techniques,
     "source": source,
@@ -100,6 +107,19 @@ doc = {
     "@timestamp": timestamp,
     "timestamp": timestamp,
 }
+# src_ip is mapped as type `ip` in soar-alerts — an empty string or a
+# malformed literal makes ES reject the whole document (mapper_parsing_
+# exception). Index only validated addresses; keep the raw value in a
+# keyword field so malformed input is preserved for forensics.
+if isinstance(src_ip, str) and src_ip and not src_ip.startswith("$"):
+    try:
+        ipaddress.ip_address(src_ip)
+        doc["src_ip"] = src_ip
+    except ValueError:
+        doc["src_ip_invalid"] = src_ip
+# hash is mapped as `keyword` — empty string indexes fine and downstream
+# consumers/tests rely on the field being present.
+doc["hash"] = hash_val if isinstance(hash_val, str) and not hash_val.startswith("$") else ""
 if detection_time:
     doc["detection_time"] = detection_time
 else:
@@ -168,7 +188,14 @@ _ioc_list_fields = [
 ]
 for _f in _ioc_list_fields:
     _v = norm.get(_f, "")
-    if isinstance(_v, list) or isinstance(_v, str) and _v and not _v.startswith("$"):
+    if isinstance(_v, list):
+        _v = [x for x in _v if x and (not isinstance(x, str) or not x.startswith("$"))]
+        if _f == "all_ips":
+            # `ip`-typed field: invalid literals make ES reject the doc.
+            _v = [x for x in _v if _is_ip(x)]
+        if _v:
+            doc[_f] = _v
+    elif isinstance(_v, str) and _v and not _v.startswith("$"):
         doc[_f] = _v
 
 # field iocs_count (integer)
@@ -181,4 +208,10 @@ elif isinstance(_iocs_count, str) and _iocs_count and not _iocs_count.startswith
     except Exception:
         pass
 
-print(json.dumps(doc))
+# D2 gate: if normalize_inputs rejected the alert (or its message failed to
+# resolve), emit the standard skip envelope instead of a doc — the guarded
+# es_index propagates it without indexing.
+if norm.get("ok") is not True:
+    print(json.dumps({"status": "skipped", "skipped": "SKIPPED_INPUT_REJECTED"}))
+else:
+    print(json.dumps(doc))

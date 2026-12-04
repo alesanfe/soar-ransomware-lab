@@ -77,6 +77,10 @@ OBSERVABLE_FIELDS: dict[str, dict[str, str]] = {
 }
 
 # Cortex dataType name → our observable key, when they differ.
+# Only types whose payload field can carry semantically compatible data
+# may be mapped — e.g. ``mail`` has no observable field, so mail-only
+# analyzers (XposedOrNot, Inoitsu, EmailRep) must stay unwired rather
+# than receive domains they deterministically reject (TC-KPI-06).
 DATATYPE_TO_FIELD: dict[str, str] = {
     "hash": "hash",
     "ip": "ip",
@@ -85,10 +89,6 @@ DATATYPE_TO_FIELD: dict[str, str] = {
     "fqdn": "domain",
     "uri_path": "url",
     "filename": "hash",  # filename observables ride the hash field
-    "mail": "domain",
-    "mail_subject": "hash",
-    "regexp": "hash",
-    "other": "hash",
     "file": "file",  # never satisfiable via webhook
 }
 
@@ -106,11 +106,14 @@ ANALYZER_INPUTS: dict[str, list[str]] = {
     # ip
     "IP-API": ["ip"],
     "DShield_lookup": ["ip"],
-    "Abuse_Finder": ["ip", "domain", "url"],
     "Mnemonic_pDNS_Public": ["ip"],
     "GoogleDNS_resolve": ["ip", "domain"],
     "RDAP": ["ip", "domain"],
     # domain
+    # Abuse_Finder crashes in ipwhois on RFC1918 src_ip (every lab alert)
+    # and NXDOMAINs on url input — domain lookups are the only path that
+    # succeeds here (verified live: domain/ip-public → Success).
+    "Abuse_Finder": ["domain"],
     "DomainMailSPFDMARC": ["domain"],
     # url
     "MSDefenderOffice365_SafeLinksDecoder": ["url"],

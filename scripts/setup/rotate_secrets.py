@@ -532,6 +532,27 @@ def write_audit_record(rotated_count: int, manual: list[str], failed: list[str])
         with AUDIT_LOG.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, sort_keys=True) + "\n")
         logger.info("  audit record -> %s", AUDIT_LOG)
+        # PKI-ZERO: machine-readable per-secret rotation timestamps — the
+        # cert-renewer ages each entry and emits SECRET_AGE_ALERT lines
+        # past SECRET_MAX_AGE_DAYS (names only, never values).
+        state_path = AUDIT_LOG.parent / "secrets" / "rotation_state.json"
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state = {}
+        if state_path.exists():
+            try:
+                state = json.loads(state_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                state = {}
+        now = int(time.time())
+        for var, status, _ in REPORT:
+            # Only a real rotation refreshes the age — NEEDS-MANUAL and
+            # FAILED keep the old timestamp so the age alert still fires.
+            if status == "OK":
+                state[var] = now
+        state_path.write_text(
+            json.dumps(state, sort_keys=True, indent=2), encoding="utf-8"
+        )
+        logger.info("  rotation state -> %s", state_path)
     except OSError as exc:
         logger.error("  audit record write failed: %s", exc)
 

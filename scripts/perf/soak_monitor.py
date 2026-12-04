@@ -50,7 +50,7 @@ from pathlib import Path
 
 OUT_DIR = Path("reports/perf")
 OPENSEARCH = os.environ.get("OPENSEARCH_URL", "https://localhost:19201")
-API = "http://localhost:8000"
+API = os.environ.get("API_URL", "http://localhost:8000")
 
 
 def _env_value(key: str, default: str = "") -> str:
@@ -156,7 +156,8 @@ def sample_containers() -> dict:
             "inspect",
             name,
             "--format",
-            "{{.RestartCount}} {{.State.OOMKilled}} {{if .State.Health}}{{.State.Health.Status}}{{end}}",
+            "{{.RestartCount}} {{.State.OOMKilled}} "
+            "{{if .State.Health}}{{.State.Health.Status}}{{end}}",
         )
         if not insp:
             continue
@@ -196,6 +197,27 @@ def sample_extras() -> dict:
         ).splitlines()
         if n
     ]
+    # Orphans are app containers that never started (created) or died
+    # (exited/dead) — the aborted-spawn leak class patch 0009 reaps.
+    # Live `Up` members are Shuffle's warm pool under load, not orphans.
+    warmapp_orphans = [
+        n
+        for n in _docker(
+            "ps",
+            "-a",
+            "--filter",
+            "name=warmapp",
+            "--filter",
+            "status=created",
+            "--filter",
+            "status=exited",
+            "--filter",
+            "status=dead",
+            "--format",
+            "{{.Names}}",
+        ).splitlines()
+        if n
+    ]
     workers = [
         n
         for n in _docker("ps", "--filter", "name=worker-", "--format", "{{.Names}}").splitlines()
@@ -209,6 +231,7 @@ def sample_extras() -> dict:
     )
     return {
         "warmapps": len(warmapps),
+        "warmapp_orphans": len(warmapp_orphans),
         "workers_live": len(workers),
         "swarm_services": services,
         "queue": queue,
@@ -253,6 +276,7 @@ def summarize(samples: list[dict], duration: int) -> dict:
     oom_events = sorted({c for s in samples for c in s.get("oom", [])})
     swarm_seen = sorted({svc for s in samples for svc in s.get("swarm_services", [])})
     max_warmapps = max(s.get("warmapps", 0) for s in samples)
+    max_warmapp_orphans = max(s.get("warmapp_orphans", 0) for s in samples)
     container_drift = last["containers"]["count"] - first["containers"]["count"]
 
     mem_slopes = {}
@@ -275,7 +299,7 @@ def summarize(samples: list[dict], duration: int) -> dict:
         "completion_rate>=0.95": completion_rate >= 0.95 if completed else submitted == 0,
         "no_oom": not oom_events,
         "no_swarm_services": not swarm_seen,
-        "warmapp_orphans<=2": max_warmapps <= 2,
+        "warmapp_orphans<=2": max_warmapp_orphans <= 2,
         "container_drift<=10": container_drift <= 10,
         "no_mem_leak_slope": not leak_candidates,
     }
@@ -292,7 +316,8 @@ def summarize(samples: list[dict], duration: int) -> dict:
         "new_restarts": new_restarts,
         "oom_events": oom_events,
         "swarm_services_seen": swarm_seen,
-        "max_warmapp_orphans": max_warmapps,
+        "max_warmapp_pool": max_warmapps,
+        "max_warmapp_orphans": max_warmapp_orphans,
         "container_drift": container_drift,
         "mem_leak_candidates_mib_per_min": leak_candidates,
         "cluster_health": [s.get("cluster") for s in samples],
@@ -327,8 +352,10 @@ def main() -> int:
         ex = s["exec"]
         print(
             f"[{i:3d}] FIN={ex.get('FINISHED', '?')} EX={ex.get('EXECUTING', '?')} "
-            f"AB={ex.get('ABORTED', '?')} | warm={s['warmapps']} work={s['workers_live']} "
-            f"svc={len(s['swarm_services'])} cl={s['cluster']} restarts={len(s.get('restarts', {}))}",
+            f"AB={ex.get('ABORTED', '?')} | warm={s['warmapps']} "
+            f"orph={s.get('warmapp_orphans', 0)} work={s['workers_live']} "
+            f"svc={len(s['swarm_services'])} cl={s['cluster']} "
+            f"restarts={len(s.get('restarts', {}))}",
             flush=True,
         )
         time.sleep(args.interval)

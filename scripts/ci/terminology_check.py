@@ -37,7 +37,7 @@ REVIEW_TERMS: dict[str, re.Pattern] = {}
 
 # Exceptions: files or directories that are intentionally historical.
 EXCLUDED_DIRS = {"legacy", "node_modules", ".git", "build", "dist", "__pycache__", "archive"}
-EXCLUDED_FILES = {"CHANGELOG_THESIS_UPDATE.md", "audit"}
+EXCLUDED_FILES = {"audit"}
 
 
 def collect_markdown_files(paths: Iterable[Path]) -> Iterable[Path]:

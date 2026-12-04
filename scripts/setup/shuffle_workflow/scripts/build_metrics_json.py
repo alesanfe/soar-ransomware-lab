@@ -122,6 +122,7 @@ if decision_raw.startswith("$"):
     decision_raw = ""
 _score = 0
 _verdict = "unknown"
+_dec_obj: dict = {}
 try:
     _dec_obj = json.loads(decision_raw)
     decision = _dec_obj.get("decision", "")
@@ -189,6 +190,15 @@ doc = {
     "decision": decision,
     "score": _score,
     "verdict": _verdict,
+    # EXPLAIN-001 (ISO-25040 gap 2/E2): calc_decision already emits a rich
+    # factors list + evidence counts — forward them instead of dropping,
+    # so the verdict is explainable end-to-end in the metrics index.
+    "verdict_reasons": _dec_obj.get("factors", []),
+    "misp_ioc_count": _dec_obj.get("misp_ioc_count", 0),
+    "tenzir_suspicious": _dec_obj.get("tenzir_suspicious", 0),
+    "network_suspicious": _dec_obj.get("network_suspicious", 0),
+    "loki_matches": _dec_obj.get("loki_matches", 0),
+    "loki_patterns": _dec_obj.get("loki_patterns", []),
     "containment_executed": containment_executed,
     "thehive_case_id": thehive_case_id,
     "cortex_hash_job": cortex_hash_job,
@@ -201,4 +211,9 @@ doc = {
     "node_timings": node_timings,
 }
 
-print(json.dumps(doc))
+# D2 gate: a rejected alert must not index metrics — emit the standard
+# skip envelope; the guarded es_index_metrics propagates it without indexing.
+if norm.get("ok") is not True:
+    print(json.dumps({"status": "skipped", "skipped": "SKIPPED_INPUT_REJECTED"}))
+else:
+    print(json.dumps(doc))

@@ -26,8 +26,13 @@ for _env_path in [".env.full", "/app/.env.full"]:
                     os.environ.setdefault(_k.strip(), _v.strip())
         break
 
-# Grafana configuration
-GRAFANA_URL = os.getenv("GRAFANA_URL", "http://localhost:8084")
+# Grafana configuration — GRAFANA_PORT comes from .env.full (loaded above);
+# the published host port is deployment-specific, so derive the URL from it
+# instead of hardcoding a stale default.
+GRAFANA_PORT = os.getenv("GRAFANA_PORT", "8084")
+# Grafana serves TLS in this deployment (GF_SERVER_PROTOCOL=https) — plain
+# http:// gets a 400 "Client sent an HTTP request to an HTTPS server".
+GRAFANA_URL = os.getenv("GRAFANA_URL", f"https://localhost:{GRAFANA_PORT}")
 GRAFANA_USERNAME = os.getenv("GRAFANA_USERNAME", "admin")
 GRAFANA_PASSWORD = os.getenv("GRAFANA_ADMIN_PASSWORD", os.getenv("GRAFANA_PASSWORD", ""))
 API_URL = os.getenv("API_URL", "http://localhost:8000")

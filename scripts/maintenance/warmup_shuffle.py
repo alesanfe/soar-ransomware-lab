@@ -58,6 +58,50 @@ def _get_webhook_token() -> str:
     return token
 
 
+def _env_value(key: str) -> str:
+    value = os.environ.get(key)
+    if value:
+        return value
+    for env_path in (
+        Path("/app/.env.container"),
+        Path("/app/.env.full"),
+        Path(".env.full"),
+        Path(".env"),
+    ):
+        if env_path.exists():
+            for line in env_path.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, _, v = line.partition("=")
+                    if k.strip() == key:
+                        return v.strip()
+    return ""
+
+
+def _signed_envelope(alert: dict) -> dict:
+    """CONTRACT-003 + HMAC-002 envelope — D16 rejects unsigned bodies at
+    normalize_inputs, so the warmup alert must be signed to exercise the
+    real pipeline (not just the exec-doc write path)."""
+    key = _env_value("ALERT_SIGNING_KEY")
+    if not key:
+        return alert
+    import uuid
+
+    from soar_lab.security.webhook_signing import sign_envelope
+
+    envelope = {
+        "schema_version": "1.0",
+        "event_id": str(alert.get("alert_id") or ""),
+        "delivery_id": uuid.uuid4().hex,
+        "attempt": 1,
+        "idempotency_key": alert.get("idempotency_key") or alert.get("alert_id"),
+    }
+    envelope.update(alert)
+    return sign_envelope(
+        envelope, key, key_id=_env_value("ALERT_SIGNING_KEY_ID") or "api-forward-1"
+    )
+
+
 def _wait_for_opensearch(timeout: int = 60) -> bool:
     """Wait for OpenSearch to respond to write operations."""
     deadline = time.time() + timeout
@@ -118,18 +162,27 @@ def main() -> int:
     print(f"[warmup] Sending test alert to {webhook_url}...", flush=True)
     for attempt in range(1, args.max_retries + 1):
         try:
-            r = requests.post(webhook_url, json=test_alert, timeout=30)
+            r = requests.post(webhook_url, json=_signed_envelope(test_alert), timeout=30)
             if r.status_code == 200:
                 body = r.json()
                 execution_id = body.get("execution_id")
                 print(f"[warmup] Test alert accepted (execution_id={execution_id})", flush=True)
                 break
             else:
-                print(f"[warmup] Attempt {attempt}/{args.max_retries}: HTTP {r.status_code}, retrying in 15s...", flush=True)
+                print(
+                    f"[warmup] Attempt {attempt}/{args.max_retries}: HTTP {r.status_code}, retrying in 15s...",
+                    flush=True,
+                )
         except requests.exceptions.Timeout:
-            print(f"[warmup] Attempt {attempt}/{args.max_retries}: timeout, retrying in 15s...", flush=True)
+            print(
+                f"[warmup] Attempt {attempt}/{args.max_retries}: timeout, retrying in 15s...",
+                flush=True,
+            )
         except Exception as exc:
-            print(f"[warmup] Attempt {attempt}/{args.max_retries}: {exc}, retrying in 15s...", flush=True)
+            print(
+                f"[warmup] Attempt {attempt}/{args.max_retries}: {exc}, retrying in 15s...",
+                flush=True,
+            )
         time.sleep(15)
     else:
         print(f"[warmup] ERROR: Webhook not ready after {args.max_retries} attempts", flush=True)
@@ -143,7 +196,10 @@ def main() -> int:
     # time to warm up and create all necessary indices).  We don't abort
     # because aborting doesn't stop the underlying containers — the
     # workflow continues consuming OpenSearch resources in the background.
-    print(f"[warmup] Waiting for test workflow {execution_id} to finish (max {args.timeout}s)...", flush=True)
+    print(
+        f"[warmup] Waiting for test workflow {execution_id} to finish (max {args.timeout}s)...",
+        flush=True,
+    )
     deadline = time.time() + args.timeout
     while time.time() < deadline:
         try:
@@ -164,7 +220,10 @@ def main() -> int:
         except Exception:
             time.sleep(args.poll)
     else:
-        print(f"[warmup] WARNING: Test workflow did not finish within {args.timeout}s, proceeding anyway", flush=True)
+        print(
+            f"[warmup] WARNING: Test workflow did not finish within {args.timeout}s, proceeding anyway",
+            flush=True,
+        )
         # Abort the workflow since it's taking too long
         try:
             requests.delete(
@@ -246,7 +305,9 @@ def main() -> int:
                             print(f"[warmup] Deleted test TheHive case: {case_id}", flush=True)
                             found = True
                         except Exception as exc:
-                            print(f"[warmup] WARNING: Delete failed for {case_id}: {exc}", flush=True)
+                            print(
+                                f"[warmup] WARNING: Delete failed for {case_id}: {exc}", flush=True
+                            )
                 if not found:
                     break
                 time.sleep(5)  # Wait and retry to verify deletion

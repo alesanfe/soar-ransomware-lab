@@ -402,7 +402,6 @@ def discover_and_select_analyzers(
 
             dynamic_cortex_actions.append(
                 cortex_guarded_action(
-                    cortex_basic,
                     app_id_shuffle_tools or app_id_http,
                     aid,
                     f"cortex_dyn_{slug}",

@@ -516,8 +516,8 @@ def save_webhook_info(
     webhook_url_internal: str,
     webhook_url: str,
     workflow_hash: str = "",
-) -> None:
-    """Save webhook_info.json for E2E tests."""
+) -> str:
+    """Save webhook_info.json for E2E tests. Returns the info path."""
     default_info_dir = (
         "/app/reports/validation/results"
         if os.path.isdir("/app")
@@ -551,8 +551,14 @@ def save_webhook_info(
         },
     }
     try:
-        with open(info_path, "w") as f:
+        # Write-then-rename: on Docker Desktop bind mounts an existing file
+        # can carry a host ACL that denies in-place writes to the container
+        # uid even when the directory is writable — a fresh tmp file +
+        # os.replace only needs directory write permission (and is atomic).
+        tmp_path = info_path + ".tmp"
+        with open(tmp_path, "w") as f:
             json.dump(webhook_info, f, indent=2)
+        os.replace(tmp_path, info_path)
         if os.path.exists("/app"):
             app_path = "/app/webhook_info.json"
             try:
@@ -571,6 +577,7 @@ def save_webhook_info(
             json.dump(webhook_info, f, indent=2)
         logger.warning("Written to %s", tmp_path)
         logger.warning("Run: docker cp soar_api:%s %s", tmp_path, info_path)
+    return info_path
 
 
 def _sync_siem_webhook_token(trigger_id: str) -> None:

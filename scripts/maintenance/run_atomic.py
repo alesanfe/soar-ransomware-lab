@@ -95,7 +95,18 @@ TECHNIQUES: dict[str, Technique] = {
     ),
     "T1071": Technique(
         "T1071", "Application layer protocol (C2)", "command-and-control",
-        _t("T1071", "C2 beacon simulated: periodic HTTPS check-in pattern"),
+        _t("T1071", "C2 beacon: real SYN to classic C2 port + TLS probe")
+        + [
+            # soar_net is internal (no default route — public IPs are
+            # unroutable), so the drill beacons at a lab service: real
+            # SYNs on eth0 the victim-ids suricata sidecar sees
+            # (sids 9001001/9001003). Refused is expected — the attempt
+            # is the detection signal. Bounded 3s timeouts.
+            "python3 -c \"import socket;s=socket.socket();s.settimeout(3);"
+            "s.connect((socket.gethostbyname('cortex'),4444))\" 2>/dev/null || true",
+            "python3 -c \"import socket;s=socket.socket();s.settimeout(3);"
+            "s.connect((socket.gethostbyname('cortex'),443))\" 2>/dev/null || true",
+        ],
     ),
     "T1490": Technique(
         "T1490", "Inhibit system recovery", "impact",

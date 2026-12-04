@@ -19,8 +19,27 @@ logger = logging.getLogger(__name__)
 # Build-time substitutions (cortex_setup.py / workflow_actions.py):
 ANALYZER_NAME = "__ANAME__"
 ANALYZER_URL = "__ANALYZER_URL__"
-AUTH_BASIC = "__AUTH__"
 DATA_TYPE = "__DTYPE__"
+
+# D4: Cortex admin credentials resolved at runtime via /api/v1/secrets —
+# the workflow JSON carries only the scoped bootstrap token.
+_SECRETS_TOKEN = "__SECRETS_TOKEN__"
+if _SECRETS_TOKEN.startswith("__"):
+    _SECRETS_TOKEN = ""
+
+
+def _auth_basic():
+    if not _SECRETS_TOKEN:
+        return ""
+    try:
+        req = urllib.request.Request(
+            "http://api:8000/api/v1/secrets/cortex_basic",
+            headers={"X-Service-Token": _SECRETS_TOKEN},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return json.loads(resp.read()).get("value", "")
+    except Exception:
+        return ""
 
 _HASH_RE = re.compile(
     r"^[a-fA-F0-9]{32}$|^[a-fA-F0-9]{40}$|^[a-fA-F0-9]{64}$|^[a-fA-F0-9]{128}$"
@@ -69,13 +88,22 @@ def _skip(reason: str) -> None:
     )
 
 
+# D2 gate: a rejected alert (normalize_inputs failed) must not launch
+# analyzers — $normalize_inputs.message.ok stays unresolved/false.
+_norm_ok = r"""$normalize_inputs.message.ok"""
+if not isinstance(_norm_ok, str):
+    _norm_ok = str(_norm_ok or "")
+_norm_ok = _norm_ok.strip().lower()
+
 # Shuffle interpolates $exec.<field> before executing the script.
 data = r"""__FIELD_TOKEN__"""
 if not isinstance(data, str):
     data = str(data or "")
 data = data.strip()
 
-if not data or data.startswith("$"):
+if _norm_ok != "true":
+    _skip("SKIPPED_INPUT_REJECTED")
+elif not data or data.startswith("$"):
     _skip("empty observable")
 elif not _valid(DATA_TYPE, data):
     _skip(f"invalid {DATA_TYPE}: {data[:60]}")
@@ -88,7 +116,7 @@ else:
         data=payload,
         headers={
             "Content-Type": "application/json",
-            "Authorization": "Basic " + AUTH_BASIC,
+            "Authorization": "Basic " + _auth_basic(),
         },
         method="POST",
     )

@@ -145,6 +145,10 @@ def parse(path: str = "src/soar_lab tests") -> dict:
         "unused function 'log_test'",
         # Mock spec attributes assigned on test doubles
         "unused attribute 'run_suite_async'",
+        # Redis EVAL protocol parameter (callers pass numkeys positionally)
+        "unused variable 'numkeys'",
+        # PyYAML add_multi_constructor callback signature (loader, tag_suffix, node)
+        "unused variable 'tag_suffix'",
     )
     items = [item for item in items if not item["description"].startswith(_fp_patterns)]
 

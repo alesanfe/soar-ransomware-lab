@@ -278,6 +278,25 @@ def main():
     # NOT affect /_cluster/health/{index}, which has its own 30s timeout.
     # The real fix is pre-creating indices.
 
+    # TheHive 5 (JanusGraph) requires thehive_global to exist before its
+    # first _search — auto_create_index does NOT fire on searches, so a
+    # fresh ES cluster makes TheHive crash-loop with index_not_found.
+    # Pre-create it here (idempotent: PUT is a no-op when it exists).
+    try:
+        r = requests.put(
+            f"{es_url}/thehive_global",
+            auth=auth,
+            verify=verify,
+            json={"settings": {"index": {"number_of_replicas": 0}}},
+            timeout=15,
+        )
+        if r.status_code in (200, 400):
+            logger.info(f"thehive_global index ensured (HTTP {r.status_code})")
+        else:
+            logger.warning(f"thehive_global create returned HTTP {r.status_code}: {r.text[:120]}")
+    except Exception as e:
+        logger.warning(f"thehive_global pre-create failed (TheHive may retry): {e}")
+
     # Update existing indices
     logger.info("Updating existing indices to replicas=0 and fast writes...")
     indices = requests.get(f"{es_url}/_cat/indices?h=index", auth=auth, verify=verify).text.split()
@@ -344,8 +363,8 @@ def main():
                         "execution_id": {"type": "keyword", "ignore_above": 8192},
                         "workflow_id": {"type": "keyword", "ignore_above": 8192},
                         "status": {"type": "keyword"},
-                        "started_at": {"type": "date"},
-                        "completed_at": {"type": "date"},
+                        "started_at": {"type": "date", "format": "epoch_second"},
+                        "completed_at": {"type": "date", "format": "epoch_second"},
                     }
                 }
             },

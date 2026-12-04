@@ -61,7 +61,7 @@ def _newest_release(req: Requirement) -> tuple[Version, datetime] | None:
         if ver.is_prerelease or not req.specifier.contains(ver_str, prereleases=False):
             continue
         upload = min(f["upload_time_iso_8601"] for f in files)
-        ts = datetime.fromisoformat(upload.replace("Z", "+00:00"))
+        ts = datetime.fromisoformat(upload)
         if best is None or ver > best[0]:
             best = (ver, ts)
     return best

@@ -54,11 +54,23 @@ def check_daemon() -> tuple[str, str]:
     return OK, f"server {out.splitlines()[-1]}"
 
 
+def _repo_root() -> str:
+    """Repo checkout root — this script lives at <root>/scripts/ci/."""
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _app_root() -> str:
+    """Filesystem root the suite writes reports under: /app in-container,
+    the repo checkout on a host run."""
+    return "/app" if os.path.isdir("/app") else _repo_root()
+
+
 def check_disk() -> tuple[str, str]:
-    # Container FS where reports are written
-    usage = shutil.disk_usage("/app")
+    # Container FS where reports are written (host: repo checkout)
+    app = _app_root()
+    usage = shutil.disk_usage(app)
     pct = usage.used / usage.total * 100
-    detail = f"/app {pct:.1f}% used ({usage.free // 2**20}MiB free)"
+    detail = f"{app} {pct:.1f}% used ({usage.free // 2**20}MiB free)"
     # Docker-side disk (daemon) — approximate via df on images dir is not
     # exposed; use `docker system df` totals instead.
     rc, out = _run(["docker", "system", "df", "--format", "{{.Type}}|{{.Size}}|{{.Reclaimable}}"], 30)
@@ -72,12 +84,22 @@ def check_disk() -> tuple[str, str]:
 
 
 def check_ca_bundle() -> tuple[str, str]:
-    path = os.environ.get("REQUESTS_CA_BUNDLE", "/app/certs/ca-bundle.crt")
+    env_path = os.environ.get("REQUESTS_CA_BUNDLE")
+    candidates = [env_path] if env_path else []
+    # In-container paths first, then the host checkout's cert dir.
+    candidates += [
+        "/app/certs/ca-bundle.crt",
+        "/app/certs/ca.crt",
+        os.path.join(_repo_root(), "infra", "docker", "config", "certs", "ca-bundle.crt"),
+        os.path.join(_repo_root(), "infra", "docker", "config", "certs", "ca.crt"),
+    ]
+    path = next((p for p in candidates if p and os.path.isfile(p)), candidates[0] if candidates else "")
+    alt = "/app/certs/ca.crt"
     if not os.path.isfile(path):
-        alt = "/app/certs/ca.crt"
-        if os.path.isfile(alt):
-            return WARN, f"{path} missing; {alt} exists (single-CA fallback)"
-        return BLOCKED, f"CA bundle not found at {path}"
+        host_alt = os.path.join(_repo_root(), "infra", "docker", "config", "certs", "ca.crt")
+        if os.path.isfile(host_alt):
+            return WARN, f"{path} missing; {host_alt} exists (single-CA fallback)"
+        return BLOCKED, f"CA bundle not found ({'; '.join(candidates)})"
     if os.path.getsize(path) == 0:
         return BLOCKED, f"CA bundle {path} is empty"
     if not os.access(path, os.R_OK):
@@ -143,7 +165,7 @@ def check_egress_guard() -> tuple[str, str]:
 
 
 def check_reports_writable() -> tuple[str, str]:
-    d = "/app/reports/validation/results/junit"
+    d = os.path.join(_app_root(), "reports", "junit")
     try:
         os.makedirs(d, exist_ok=True)
         probe = os.path.join(d, ".preflight_probe")
@@ -166,6 +188,14 @@ CHECKS = [
 
 
 def main() -> int:
+    # The ✓/⚠/✗ icons are non-ASCII — on Windows hosts the default console
+    # codec (cp1252) raises UnicodeEncodeError mid-report and the caller
+    # reads the crash as a preflight BLOCK. Force UTF-8 output.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     force = os.environ.get("E2E_PREFLIGHT_FORCE", "").lower() in ("1", "true", "yes")
     results: dict[str, dict] = {}
     worst = OK

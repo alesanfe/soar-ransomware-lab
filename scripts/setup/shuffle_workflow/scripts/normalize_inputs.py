@@ -10,10 +10,9 @@
 """Shuffle node: verify signature, validate contract, normalize alert fields.
 
 CONTRACT-001/003 + HMAC-002 + INPUT-002 embedded mirror:
-- Verifies the embedded ``security`` envelope signature (HMAC-SHA256)
-  when ``ALERT_SIGNING_KEY`` is provisioned — unsigned payloads are
-  rejected when a key exists; legacy unsigned mode only when the key
-  is intentionally empty (lab transition, documented).
+- Verifies the embedded ``security`` envelope signature (HMAC-SHA256).
+  D16: verification is mandatory — unsigned payloads are rejected and an
+  unprovisioned signing key fails closed (no alert is trusted unverified).
 - Severity shares the canonical 0..4 table with the API — nothing the
   API admits can be dropped here on severity alone.
 - src_ip/hostname are validated and emitted url-encoded (*_enc) so
@@ -22,6 +21,7 @@ CONTRACT-001/003 + HMAC-002 + INPUT-002 embedded mirror:
   /api/v1/alerts/callback so admission state stays honest (CONTRACT-004).
 """
 
+import concurrent.futures
 import hashlib
 import hmac
 import json
@@ -29,6 +29,7 @@ import logging
 import re
 import socket
 import time
+import urllib.request
 
 logger = logging.getLogger(__name__)
 
@@ -43,18 +44,39 @@ except Exception:
     pass
 
 # ── Embedded provisioning (replaced at workflow setup) ────────────────────────
-ALERT_SIGNING_KEY = "__ALERT_SIGNING_KEY__"
+# D4: key IDs are public identifiers — baked. Actual secrets resolve at
+# runtime through /api/v1/secrets with the scoped bootstrap token, so the
+# workflow JSON carries no raw credentials.
 ALERT_KEY_ID = "__ALERT_KEY_ID__"
-CALLBACK_TOKEN = "__CALLBACK_TOKEN__"
-CALLBACK_HMAC_KEY = "__CALLBACK_HMAC_KEY__"
 CALLBACK_KEY_ID = "__CALLBACK_KEY_ID__"
+SECRETS_TOKEN = "__SECRETS_TOKEN__"
 API_CALLBACK_URL = "http://api:8000/api/v1/alerts/callback"
-if ALERT_SIGNING_KEY.startswith("__"):
-    ALERT_SIGNING_KEY = ""
-if CALLBACK_TOKEN.startswith("__"):
-    CALLBACK_TOKEN = ""
-if CALLBACK_HMAC_KEY.startswith("__"):
-    CALLBACK_HMAC_KEY = ""
+if SECRETS_TOKEN.startswith("__"):
+    SECRETS_TOKEN = ""
+
+_SEC_CACHE = {}
+
+
+def _secret(name):
+    if name not in _SEC_CACHE:
+        val = ""
+        if SECRETS_TOKEN:
+            try:
+                sreq = urllib.request.Request(
+                    "http://api:8000/api/v1/secrets/" + name,
+                    headers={"X-Service-Token": SECRETS_TOKEN},
+                )
+                with urllib.request.urlopen(sreq, timeout=10) as sresp:
+                    val = json.loads(sresp.read()).get("value", "")
+            except Exception:
+                val = ""
+        _SEC_CACHE[name] = val
+    return _SEC_CACHE[name]
+
+
+ALERT_SIGNING_KEY = _secret("alert_signing_key")
+CALLBACK_TOKEN = _secret("callback_service_token")
+CALLBACK_HMAC_KEY = _secret("callback_hmac_key")
 
 
 def _canonical(obj):
@@ -66,17 +88,23 @@ def _verify_envelope(msg):
     soar_lab.security.webhook_signing.verify_envelope)."""
     sec = msg.get("security")
     if not isinstance(sec, dict):
-        if ALERT_SIGNING_KEY:
-            return "missing security envelope"
-        return None  # unsigned mode (key not provisioned)
-    if ALERT_SIGNING_KEY and sec.get("key_id") not in (ALERT_KEY_ID, None):
-        return "unknown key id"
+        return "missing security envelope"  # D16: unsigned mode removed
     if not ALERT_SIGNING_KEY:
-        return None  # envelope present but no key to check — accept (lab)
+        # D16: fail closed — with no provisioned key nothing is verifiable.
+        return "signing key not provisioned"
+    if sec.get("key_id") not in (ALERT_KEY_ID, None):
+        return "unknown key id"
     if sec.get("alg") != "v1":
         return "envelope alg not allowed"
     try:
-        if abs(time.time() - int(sec.get("timestamp"))) > 300:
+        # 3600s window: the signature is stamped at webhook-ingest time but
+        # this check runs when Orborus finally dispatches the execution —
+        # under burst load the queue delay alone observed ~19min (TC-19
+        # replay storm backlog), so a 900s bound rejects legitimate alerts
+        # as "stale" (TC-19-06 flake). Replay risk stays bounded:
+        # idempotency_key/alert_id dedup prevents duplicate cases regardless
+        # of window width.
+        if abs(time.time() - int(sec.get("timestamp"))) > 3600:
             return "envelope timestamp stale"
     except (TypeError, ValueError):
         return "envelope timestamp malformed"
@@ -86,7 +114,7 @@ def _verify_envelope(msg):
         return "payload digest mismatch"
     expected = hmac.new(
         ALERT_SIGNING_KEY.encode(),
-        "v1|%s|%s|%s" % (int(sec["timestamp"]), sec.get("nonce"), digest).encode(),
+        ("v1|%s|%s|%s" % (int(sec["timestamp"]), sec.get("nonce"), digest)).encode(),
         hashlib.sha256,
     ).hexdigest()
     if not hmac.compare_digest(expected, str(sec.get("signature", ""))):
@@ -128,7 +156,11 @@ def _send_callback(admission_id, outcome, reason):
 
 def _reject(reason):
     _send_callback(exec_data.get("admission_id"), "rejected", reason)
-    raise KeyboardInterrupt("REJECTED: %s" % reason)
+    # A plain Exception (not KeyboardInterrupt/SystemExit): the app SDK only
+    # catches Exception, so a BaseException would kill the app process and
+    # silently drop the whole execution instead of recording a terminal
+    # result (observed: malformed-observable executions never persisted).
+    raise Exception("REJECTED: %s" % reason)
 
 
 # DNS warmup: resolve all service hostnames to warm Docker's
@@ -146,13 +178,23 @@ _dns_hosts = [
     "elasticsearch",
 ]
 
-for _h in _dns_hosts:
-    for _attempt in range(5):
+# Warm all hosts concurrently with a global deadline: a stopped
+# container's name falls back to upstream DNS and each sequential
+# getaddrinfo can block ~10s — enough to push this node past the
+# worker's execution timeout (observed when Cortex+MISP were both
+# down during resilience tests). Missing names are fine: the http
+# nodes that need them handle ConnectionError gracefully.
+_pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(_dns_hosts))
+try:
+    _futs = [_pool.submit(socket.getaddrinfo, _h, None) for _h in _dns_hosts]
+    _done, _pending = concurrent.futures.wait(_futs, timeout=8)
+    for _f in _done:
         try:
-            socket.getaddrinfo(_h, None)
-            break
+            _f.result()
         except Exception:
-            time.sleep(1)
+            pass
+finally:
+    _pool.shutdown(wait=False)
 
 # ── Signature verification (before any field is trusted) ──────────────────────
 _sig_err = _verify_envelope(exec_data)
@@ -239,11 +281,27 @@ if _hostname:
         _reject("invalid hostname")
     hostname_enc = quote(_hostname, safe="")
 
+# INPUT-003: alert_id lands inside the TheHive case title — an alert_id with
+# a newline or >~400 chars makes TheHive answer 400 ("non empty, max 512
+# chars, without new line") observed on BURST-* rejected-alert cascades.
+# Whitelist instead of sanitize: unknown chars mean a non-conforming
+# producer, which the contract should surface, not silently rewrite.
+_alert_id = str(_get_field("alert_id") or "")
+_ALERT_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,200}$")
+if _alert_id and not _ALERT_ID_RE.match(_alert_id):
+    _reject("invalid alert_id")
+
 # Build normalized output with defaults for optional fields
 normalized = {
+    # Short-circuit flag (D2): downstream guarded nodes read
+    # `$normalize_inputs.message.ok`; on rejection this node raises before
+    # printing, so the reference stays an unresolved literal ("$...") which
+    # every guard treats as ok=false — rejected alerts produce zero cases,
+    # searches, or indexations, with clean SKIPPED node results.
+    "ok": True,
     "severity": severity,
     "thehive_severity": min(3, max(1, severity)),  # TheHive scale 1..3
-    "alert_id": _get_field("alert_id"),
+    "alert_id": _alert_id,
     "admission_id": exec_data.get("admission_id", ""),
     "event_id": exec_data.get("event_id", ""),
     "delivery_id": exec_data.get("delivery_id", ""),

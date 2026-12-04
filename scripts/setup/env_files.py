@@ -50,13 +50,23 @@ def update_env_files(
     if container_path.exists():
         targets.append(container_path)
 
+    written: list[Path] = []
     for target in targets:
         content = target.read_text(encoding="utf-8")
         for key, value in pairs.items():
             content = _apply(content, key, value)
-        target.write_text(content, encoding="utf-8")
+        try:
+            target.write_text(content, encoding="utf-8")
+        except OSError:
+            # ``.env.container`` is a read-only bind mount inside containers —
+            # the host-side file is the source of truth and propagates on its
+            # own, so a read-only sibling is skipped instead of aborting.
+            if target == env_path:
+                raise
+            continue
         _chmod_600(target)
-    return targets
+        written.append(target)
+    return written
 
 
 def _chmod_600(path: Path) -> None:

@@ -54,6 +54,13 @@ def _save_keys_to_env_file(thehive_key: str, cortex_key: str, misp_key: str, env
     try:
         with open(env_file, "w") as f:
             f.write(content)
+        # The API runs as uid 1000 — a file written by a root exec or a
+        # docker cp can end up 600/root and crash-loop the app on the next
+        # restart (dotenv read denied). Keep it world-readable.
+        try:
+            os.chmod(env_file, 0o644)
+        except OSError:
+            pass
         logger.info("[keys] Saved to %s", env_file)
     except (PermissionError, OSError) as e:
         logger.warning("[keys] WARN: could not write %s (%s). Keys only in memory.", env_file, e)

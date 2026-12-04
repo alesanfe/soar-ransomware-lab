@@ -120,7 +120,7 @@ backup_one() {  # $1=logical name  $2=docker volume name  $3=outdir
 
 prune_old() {  # keep the $KEEP newest sets in $OUT_ROOT
     local sets n
-    mapfile -t sets < <(ls -1d "$OUT_ROOT"/*/ 2>/dev/null | sort)
+    mapfile -t sets < <(find "$OUT_ROOT" -mindepth 1 -maxdepth 1 -type d | sort)
     n=${#sets[@]}
     [ "$n" -le "$KEEP" ] && return 0
     for old in "${sets[@]:0:$((n - KEEP))}"; do
@@ -161,7 +161,7 @@ backup)
 
 drill)
     require_pass
-    bdir="${arg:-$(ls -1d "$OUT_ROOT"/*/ 2>/dev/null | sort | tail -1)}"
+    bdir="${arg:-$(find "$OUT_ROOT" -mindepth 1 -maxdepth 1 -type d | sort | tail -1)}"
     [ -n "$bdir" ] || { echo "no backup set found in $OUT_ROOT"; exit 1; }
     bdir="${bdir%/}"
     echo "== restore drill from $bdir =="

@@ -10,7 +10,7 @@ Data sources:
   - Grafana: datasources, dashboards, panels
   - SOAR API: /analytics/kpis/aggregated, /analytics/node-timings
 
-Charts generated (aligned with TFM figures_tables_list.md):
+Charts generated (aligned with TFM annexes.md):
   GE1  - Distribución de Tiempos de Respuesta por Componente
   GE2  - Análisis de Percentiles de Rendimiento (MTTR)
   GE3  - Tasa de Éxito por Tipo de Alerta
@@ -37,6 +37,7 @@ import statistics
 import sys
 import time
 import warnings
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -62,6 +63,7 @@ if INSIDE_CONTAINER:
     GRAFANA_URL = os.environ.get("GRAFANA_URL", "https://grafana:3000")
     API_URL = os.environ.get("API_URL", "http://api:8000")
     RESULTS_DIR = Path("/app/reports/validation/results")
+    JUNIT_DIR = Path("/app/reports/junit")
 else:
     DEFAULT_OUTPUT = REPO_ROOT / "reports" / "e2e"
     ES_URL = os.environ.get("ELASTICSEARCH_URL", "https://localhost:19200")
@@ -71,6 +73,7 @@ else:
     GRAFANA_URL = os.environ.get("GRAFANA_URL", "http://localhost:3000")
     API_URL = os.environ.get("API_URL", "http://localhost:8000")
     RESULTS_DIR = REPO_ROOT / "reports" / "validation" / "results"
+    JUNIT_DIR = REPO_ROOT / "reports" / "junit"
 
 # GRAF-D10: loki/grafana serve lab-CA certs — pin the CA when it is mounted
 # (inside soar_api at /app/certs/ca.crt); fall back to no-verify on host runs.
@@ -173,11 +176,11 @@ except ImportError:  # script run outside installed env — repo-root fallback
 
 
 # ---------------------------------------------------------------------------
-# TFM constants (from docs/thesis/comparative_tables.md and objectives)
+# TFM constants (from docs/project/annexes.md and objectives)
 # ---------------------------------------------------------------------------
 
-# Thresholds from docs/thesis/objectives_and_methodology.md (Sec 3.1) and
-# docs/thesis/comparative_tables.md (Tabla 4.1)
+# Thresholds from docs/project/annexes.md (Sec 3.1) and
+# docs/project/annexes.md (Tabla 4.1)
 TFM_THRESHOLDS = {
     "mttr_p50_s": 120,  # RNF-01: MTTR p50 <= 120s
     "mttr_p90_s": 180,  # RNF-01: MTTR p90 <= 180s
@@ -188,11 +191,11 @@ TFM_THRESHOLDS = {
     "mttr_reduction_pct": 50,  # TE-3: reducción MTTR >= 50%
 }
 
-# Manual baseline MTTR in seconds (from docs/thesis/comparative_tables.md)
+# Manual baseline MTTR in seconds (from docs/project/annexes.md)
 # Manual response is estimated at ~3600s (1 hour) based on industry studies
 MANUAL_MTTR_S = 3600
 
-# Improvements by category (from docs/thesis/comparative_tables.md Tabla 5.1)
+# Improvements by category (from docs/project/annexes.md Tabla 5.1)
 IMPROVEMENTS_BY_CATEGORY = [
     {
         "category": "Seguridad",
@@ -224,7 +227,7 @@ IMPROVEMENTS_BY_CATEGORY = [
     },
 ]
 
-# Cost-benefit data (from docs/thesis/comparative_tables.md Tabla 5.2)
+# Cost-benefit data (from docs/project/annexes.md Tabla 5.2)
 # MTTR values will be filled with real data where available
 COST_BENEFIT = [
     {"solution": "Manual", "cost_annual_usd": 150000, "impl_weeks": 0, "mttr_source": "baseline"},
@@ -248,7 +251,7 @@ COST_BENEFIT = [
     },
 ]
 
-# KPIs recommended by org type (from docs/thesis/comparative_tables.md Tabla 5.3)
+# KPIs recommended by org type (from docs/project/annexes.md Tabla 5.3)
 KPI_BY_ORG_TYPE = [
     {
         "org_type": "PYME",
@@ -286,58 +289,337 @@ KPI_BY_ORG_TYPE = [
 # ---------------------------------------------------------------------------
 
 
+# REP-004: normalized effective statuses understood by the aggregator.
+# overall_status (schema 1.1+) is authoritative; legacy ``status`` /
+# ``outcome`` fields are the fallback for historical artifacts.
+_STATUS_PASSED = {"passed", "finished", "success", "completed", "ok", "not_applicable"}
+_STATUS_FAILED = {"failed", "error", "failure"}
+_STATUS_SKIPPED = {"skipped", "skip"}
+_STATUS_EVIDENCE_INCOMPLETE = {"evidence_incomplete", "incomplete"}
+_STATUS_EVIDENCE_INVALID = {"invalid"}
+
+
+def _normalize_status(raw: Any) -> str:
+    """Map any status-ish field to the aggregator vocabulary."""
+    if not isinstance(raw, str) or not raw.strip():
+        return "unknown"
+    s = raw.strip().lower()
+    if s in _STATUS_PASSED:
+        return "passed"
+    if s in _STATUS_FAILED:
+        return "failed"
+    if s in _STATUS_SKIPPED:
+        return "skipped"
+    if s in _STATUS_EVIDENCE_INCOMPLETE:
+        return "evidence_incomplete"
+    if s in _STATUS_EVIDENCE_INVALID:
+        return "evidence_invalid"
+    return "unknown"
+
+
+def _classify_report(data: Any) -> dict[str, Any]:
+    """Classify one TC-*.json artifact (REP-003/REP-004).
+
+    Returns normalized fields plus contradiction warnings.  Never raises —
+    malformed artifacts are reported, not silently dropped.
+    """
+    out: dict[str, Any] = {
+        "campaign_id": None,
+        "test_type": None,
+        "test_status": None,
+        "evidence_status": None,
+        "effective_status": "unknown",
+        "warnings": [],
+        "malformed": False,
+    }
+    if not isinstance(data, dict):
+        out["malformed"] = True
+        out["warnings"].append("artifact is not a JSON object")
+        return out
+
+    out["campaign_id"] = data.get("campaign_id") or None
+    out["test_type"] = data.get("test_type") or None
+    out["test_status"] = data.get("test_status") or None
+    out["evidence_status"] = data.get("evidence_status") or None
+    nodeid = data.get("nodeid")
+    out["nodeid"] = nodeid if isinstance(nodeid, str) and nodeid else None
+
+    # Authoritative chain: overall_status -> legacy status -> outcome.
+    effective = _normalize_status(data.get("overall_status"))
+    if effective == "unknown":
+        effective = _normalize_status(data.get("status") or data.get("result"))
+    if effective == "unknown":
+        effective = _normalize_status(data.get("outcome"))
+    out["effective_status"] = effective
+
+    # Contradiction checks (REP-004: detect, don't hide).
+    ts = _normalize_status(data.get("test_status"))
+    es_raw = str(data.get("evidence_status") or "").strip().lower()
+    if ts == "passed" and effective == "failed" and es_raw in (
+        "complete",
+        "not_applicable",
+    ):
+        out["warnings"].append(
+            "contradiction: test_status=passed but overall=failed with "
+            f"evidence_status={es_raw}"
+        )
+    if data.get("pytest_failed") is True and effective == "passed":
+        out["warnings"].append(
+            "contradiction: pytest_failed=true but effective status=passed"
+        )
+    if out["test_type"] is not None and out["test_type"] not in _KNOWN_TEST_TYPES:
+        out["warnings"].append(f"unknown test_type: {out['test_type']!r}")
+    if effective == "unknown":
+        out["warnings"].append("unrecognized status fields — treated as failure")
+    return out
+
+
+# Mirrors tests/e2e/base/evidence_profiles.py VALID_TEST_TYPES — duplicated
+# here so the report script stays dependency-free inside the container.
+_KNOWN_TEST_TYPES = {
+    "unit",
+    "integration",
+    "security",
+    "performance",
+    "pipeline_e2e",
+    "ui_e2e",
+    "accessibility",
+    "visual_regression",
+    "resilience",
+}
+
+
+def _campaign_start_ts(campaign_id: str | None) -> float | None:
+    """Parse ``e2e-YYYYMMDD-HHMMSS-hex`` campaign ids into a unix timestamp."""
+    if not campaign_id:
+        return None
+    m = re.match(r"e2e-(\d{8})-(\d{6})", campaign_id)
+    if not m:
+        return None
+    try:
+        return (
+            datetime.strptime(m.group(1) + m.group(2), "%Y%m%d%H%M%S")
+            .replace(tzinfo=UTC)
+            .timestamp()
+        )
+    except ValueError:
+        return None
+
+
+def _fetch_junit_failures(since_ts: float | None) -> dict[str, set[str]]:
+    """Map TC id -> junit test names whose LATEST verdict is fail/error.
+
+    REP-004: a test that dies in setup/teardown (e.g. pytest-timeout) can
+    fail before ``write_test_result`` emits its artifact — junit is then the
+    only record of the failure.  Only files at/after ``since_ts`` count so
+    stale runs from previous campaigns do not leak in.  Parametrized names
+    (``name[params]``) are kept verbatim — the caller matches them against
+    artifact ``nodeid`` leaves with a function-name fallback.
+
+    Verdicts dedupe latest-wins per (tc, name): re-running a TC writes a new
+    junit file, and a testcase that passed on rerun must clear the earlier
+    failure record.
+    """
+    verdicts: dict[str, dict[str, bool]] = {}
+    if since_ts is None or not JUNIT_DIR.exists():
+        return {}
+    files = []
+    for jf in JUNIT_DIR.glob("junit-tc-*.xml"):
+        try:
+            mtime = jf.stat().st_mtime
+        except OSError:
+            continue
+        if mtime < since_ts - 60:
+            continue
+        m = re.match(r"junit-(tc-(?:kpi-)?\d+)-", jf.name, re.IGNORECASE)
+        if m:
+            files.append((mtime, jf, m.group(1).upper()))
+    for _mtime, jf, tc_id in sorted(files):
+        try:
+            root = ET.parse(jf).getroot()
+        except Exception:
+            continue
+        bucket = verdicts.setdefault(tc_id, {})
+        for case in root.iter("testcase"):
+            name = case.get("name") or ""
+            if not name:
+                continue
+            failed = (
+                case.find("failure") is not None or case.find("error") is not None
+            )
+            bucket[name] = failed
+    return {
+        tc_id: {name for name, failed in names.items() if failed}
+        for tc_id, names in verdicts.items()
+    }
+
+
 def fetch_test_results() -> dict:
-    """Summarize per-TC JSON reports from reports/validation/results/."""
+    """Summarize per-TC JSON reports from reports/validation/results/.
+
+    REP-004/REP-006: artifacts are grouped by ``campaign_id``; only the
+    newest campaign is aggregated (older runs are reported as excluded).
+    Legacy artifacts without ``campaign_id`` fall back to mtime-dedup so
+    historical reports keep working.
+    """
     if not RESULTS_DIR.exists():
         return {"error": f"Results dir not found: {RESULTS_DIR}", "test_cases": []}
 
-    # Dedupe: each file records one subtest run (test_name + unique run id).
-    # Result files accumulate across sessions, so keep only the LATEST run
-    # per (tc_id, test_name) — otherwise a TC shows all_passed=False forever
-    # because of failures from runs that were later fixed and re-verified.
-    latest: dict[tuple[str, str], dict] = {}
+    # Parse every TC-*_*.json once.
+    parsed: list[dict[str, Any]] = []
+    malformed_files: list[str] = []
     for json_file in sorted(RESULTS_DIR.glob("TC-*_*.json")):
         try:
             data = json.loads(json_file.read_text(encoding="utf-8"))
         except Exception:
+            malformed_files.append(json_file.name)
             continue
-        name = json_file.stem
-        tc_id = name.split("_")[0] if "_" in name else name
-        test_name = data.get("test_name", name) if isinstance(data, dict) else name
-        key = (tc_id, test_name)
         try:
             mtime = json_file.stat().st_mtime
         except OSError:
             mtime = 0.0
-        if key not in latest or mtime >= latest[key]["mtime"]:
-            latest[key] = {
+        name = json_file.stem
+        tc_id = name.split("_")[0] if "_" in name else name
+        test_name = (
+            data.get("test_name", name)
+            if isinstance(data, dict)
+            else name
+        )
+        cls = _classify_report(data)
+        if cls["malformed"]:
+            malformed_files.append(json_file.name)
+        parsed.append(
+            {
                 "file": json_file.name,
                 "data": data,
                 "mtime": mtime,
                 "tc_id": tc_id,
+                "test_name": test_name,
+                "cls": cls,
             }
-    tc_reports: dict[str, list] = {}
-    for entry in latest.values():
-        tc_reports.setdefault(entry["tc_id"], []).append(
-            {"file": entry["file"], "data": entry["data"]}
         )
 
+    warnings: list[str] = []
+    if malformed_files:
+        warnings.append(
+            f"{len(malformed_files)} artifact(s) could not be parsed: "
+            + ", ".join(malformed_files[:10])
+        )
+
+    # ── Campaign selection (REP-006) ──────────────────────────────────────
+    campaign_ids = {p["cls"]["campaign_id"] for p in parsed if p["cls"]["campaign_id"]}
+    chosen_campaign: str | None = None
+    excluded = 0
+    if campaign_ids:
+        # Newest campaign wins; artifacts without campaign_id or from older
+        # campaigns are excluded and counted.
+        def _campaign_max(cid: str) -> float:
+            return max(
+                (p["mtime"] for p in parsed if p["cls"]["campaign_id"] == cid),
+                default=0.0,
+            )
+
+        chosen_campaign = max(campaign_ids, key=_campaign_max)
+        campaign_max_mtime = _campaign_max(chosen_campaign)
+        kept: list[dict[str, Any]] = []
+        for p in parsed:
+            cid = p["cls"]["campaign_id"]
+            if cid == chosen_campaign:
+                kept.append(p)
+            elif cid is None and p["mtime"] > campaign_max_mtime:
+                # Unknown-run artifact NEWER than the campaign — suspicious;
+                # keep it out but surface it as a warning.
+                excluded += 1
+                warnings.append(
+                    f"artifact {p['file']} has no campaign_id and postdates "
+                    f"campaign {chosen_campaign} — excluded"
+                )
+            else:
+                excluded += 1
+        parsed = kept
+    else:
+        warnings.append(
+            "no campaign_id in artifacts — legacy mtime-dedup fallback "
+            "(pre-REP-006 results)"
+        )
+
+    # Dedupe: each file records one subtest run.  Result files accumulate
+    # across sessions, so keep only the LATEST run per test identity —
+    # otherwise a TC shows all_passed=False forever because of failures
+    # from runs that were later fixed and re-verified.  The identity is the
+    # full pytest nodeid (parametrize id included) when the artifact carries
+    # one; legacy artifacts without nodeid fall back to test_name, which
+    # collapses parametrized variants — unavoidable without the nodeid.
+    latest: dict[tuple[str, str], dict] = {}
+    for entry in parsed:
+        nodeid = entry["cls"].get("nodeid")
+        key = (entry["tc_id"], nodeid or entry["test_name"])
+        if key not in latest or entry["mtime"] >= latest[key]["mtime"]:
+            latest[key] = entry
+
+    tc_reports: dict[str, list] = {}
+    for entry in latest.values():
+        tc_reports.setdefault(entry["tc_id"], []).append(entry)
+
     summary = []
+    # tc_id -> {match_key: effective_status} for junit cross-checking.
+    # match_key is the nodeid leaf (incl. parametrize id) when the artifact
+    # carries one, else the function test_name.
+    artifact_status: dict[str, dict[str, str]] = {}
+    status_totals = {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "evidence_incomplete": 0,
+        "evidence_invalid": 0,
+        "not_applicable": 0,
+        "unknown": 0,
+    }
     for tc_id in sorted(tc_reports.keys()):
         reports = tc_reports[tc_id]
         all_passed = True
+        has_evidence_gap = False
+        has_skip = False
         elapsed = 0.0
         total_passed = 0
         total_failed = 0
         total_subtests = 0
+        test_types: set[str] = set()
+        artifact_status.setdefault(tc_id, {})
+        reports_by_status = {
+            "passed": 0,
+            "failed": 0,
+            "skipped": 0,
+            "evidence_incomplete": 0,
+            "evidence_invalid": 0,
+            "not_applicable": 0,
+            "unknown": 0,
+        }
         for r in reports:
             d = r["data"]
+            cls = r["cls"]
+            eff = cls["effective_status"]
+            reports_by_status[eff] = reports_by_status.get(eff, 0) + 1
+            status_totals[eff] = status_totals.get(eff, 0) + 1
+            for w in cls["warnings"]:
+                warnings.append(f"{r['file']}: {w}")
+            if cls["test_type"]:
+                test_types.add(cls["test_type"])
+            # REP-004: junit matching key — exact nodeid leaf (incl.
+            # parametrize id) when present, else the function test_name.
+            nodeid = cls.get("nodeid")
+            if nodeid and "::" in nodeid:
+                artifact_status[tc_id][nodeid.rsplit("::", 1)[-1]] = eff
+            elif r.get("test_name"):
+                artifact_status[tc_id][r["test_name"]] = eff
+            if eff in ("failed", "evidence_invalid", "unknown"):
+                all_passed = False
+            elif eff == "evidence_incomplete":
+                all_passed = False
+                has_evidence_gap = True
+            elif eff == "skipped":
+                has_skip = True
             if isinstance(d, dict):
-                # Check status field
-                status = d.get("status", d.get("result", ""))
-                if status and status not in ("PASSED", "FINISHED", "success", "completed", "OK"):
-                    all_passed = False
-                # Also check passed/failed/total fields if available
                 passed = d.get("passed", 0)
                 failed = d.get("failed", 0)
                 total = d.get("total", 0)
@@ -355,6 +637,10 @@ def fetch_test_results() -> dict:
                 "tc_id": tc_id,
                 "num_reports": len(reports),
                 "all_passed": all_passed,
+                "has_evidence_gap": has_evidence_gap,
+                "has_skip": has_skip,
+                "test_types": sorted(test_types),
+                "reports_by_status": reports_by_status,
                 "total_elapsed_s": round(elapsed, 1),
                 "subtests_passed": total_passed,
                 "subtests_failed": total_failed,
@@ -362,7 +648,69 @@ def fetch_test_results() -> dict:
             }
         )
 
-    return {"test_cases": summary, "total_cases": len(summary)}
+    # REP-004: junit cross-check — tests that error in setup/teardown can
+    # die before write_test_result emits an artifact, or emit one that says
+    # PASSED because the verdict only exists after teardown completes.
+    # junit is then the only truthful record: flag failures that have no
+    # artifact OR whose artifact claims a pass-like status.
+    junit_failures = _fetch_junit_failures(_campaign_start_ts(chosen_campaign))
+    junit_unreported = 0
+    _PASS_LIKE = {"passed", "skipped", "not_applicable"}
+    if junit_failures:
+        by_tc = {s["tc_id"]: s for s in summary}
+        for tc_id, failed_names in sorted(junit_failures.items()):
+            amap = artifact_status.get(tc_id, {})
+            unreported = []
+            for n in failed_names:
+                # Exact nodeid-leaf match first; legacy artifacts only carry
+                # the function name, so fall back to the parametrized base.
+                eff = amap.get(n)
+                if eff is None:
+                    eff = amap.get(n.split("[")[0])
+                if eff is None or eff in _PASS_LIKE:
+                    unreported.append(n)
+            unreported.sort()
+            if not unreported:
+                continue
+            junit_unreported += len(unreported)
+            warnings.append(
+                f"{tc_id}: {len(unreported)} junit failure(s) without result "
+                f"artifact: {', '.join(unreported[:5])}"
+            )
+            entry = by_tc.get(tc_id)
+            if entry is None:
+                entry = {
+                    "tc_id": tc_id,
+                    "num_reports": 0,
+                    "all_passed": False,
+                    "has_evidence_gap": False,
+                    "has_skip": False,
+                    "test_types": [],
+                    "reports_by_status": {},
+                    "total_elapsed_s": 0.0,
+                    "subtests_passed": 0,
+                    "subtests_failed": len(unreported),
+                    "subtests_total": len(unreported),
+                }
+                summary.append(entry)
+                by_tc[tc_id] = entry
+            entry["all_passed"] = False
+            entry["junit_unreported_errors"] = unreported
+            rbs = entry.setdefault("reports_by_status", {})
+            rbs["junit_unreported"] = len(unreported)
+        if junit_unreported:
+            summary.sort(key=lambda s: s["tc_id"])
+
+    return {
+        "test_cases": summary,
+        "total_cases": len(summary),
+        "campaign_id": chosen_campaign,
+        "excluded_artifacts": excluded,
+        "status_totals": status_totals,
+        "junit_unreported": junit_unreported,
+        "warnings": warnings,
+        "malformed_count": len(malformed_files),
+    }
 
 
 def fetch_es_indices() -> dict:
@@ -425,7 +773,7 @@ def _fsmetrics_02_mttr_values_exclude_warmup(result: dict) -> None:
             "query": {
                 "bool": {
                     "must": [{"exists": {"field": "mttr_seconds"}}],
-                    "must_not": [{"term": {"alert_id.keyword": "WARMUP-TEST"}}],
+                    "must_not": [{"term": {"alert_id": "WARMUP-TEST"}}],
                 }
             },
             "_source": [
@@ -621,7 +969,7 @@ def fetch_soar_alerts() -> dict:
     result: dict[str, Any] = {}
 
     # Filter to exclude warmup test alerts
-    warmup_filter = {"bool": {"must_not": [{"term": {"alert_id.keyword": "WARMUP-TEST"}}]}}
+    warmup_filter = {"bool": {"must_not": [{"term": {"alert_id": "WARMUP-TEST"}}]}}
 
     # Alert type distribution
     data = _es_post(
@@ -629,7 +977,7 @@ def fetch_soar_alerts() -> dict:
         {
             "size": 0,
             "query": warmup_filter,
-            "aggs": {"by_type": {"terms": {"field": "alert_type.keyword", "size": 20}}},
+            "aggs": {"by_type": {"terms": {"field": "alert_type", "size": 20}}},
         },
     )
     if "error" not in data:
@@ -659,7 +1007,7 @@ def fetch_soar_alerts() -> dict:
         {
             "size": 0,
             "query": warmup_filter,
-            "aggs": {"by_status": {"terms": {"field": "status.keyword"}}},
+            "aggs": {"by_status": {"terms": {"field": "status"}}},
         },
     )
     if "error" not in data:
@@ -679,7 +1027,7 @@ def fetch_soar_alerts() -> dict:
         {
             "size": 0,
             "query": warmup_filter,
-            "aggs": {"by_mitre": {"terms": {"field": "mitre_tactics.keyword", "size": 50}}},
+            "aggs": {"by_mitre": {"terms": {"field": "mitre_tactics", "size": 50}}},
         },
     )
     if "error" not in data:
@@ -709,7 +1057,13 @@ def fetch_thehive_cases() -> dict:
 
 
 def _thehive_api_key() -> str:
-    """Load TheHive API key from .env.full then env."""
+    """Load TheHive API key: runtime/results file first (freshest after
+    ``make reset`` — init_thehive.py writes it there), then .env.full, env."""
+    key_file = Path("/app/runtime/results/thehive_api_key.txt")
+    if key_file.exists():
+        key = key_file.read_text().strip()
+        if key:
+            return key
     th_key = ""
     env_path = Path("/app/.env.full")
     if env_path.exists():
@@ -919,8 +1273,8 @@ def fetch_workflow_executions() -> dict:
                     else:
                         from datetime import datetime as _dt
 
-                        s = _dt.fromisoformat(str(started).replace("Z", "+00:00"))
-                        c = _dt.fromisoformat(str(completed).replace("Z", "+00:00"))
+                        s = _dt.fromisoformat(str(started))
+                        c = _dt.fromisoformat(str(completed))
                         duration_s = (c - s).total_seconds()
                 except Exception:
                     pass
@@ -938,7 +1292,7 @@ def fetch_workflow_executions() -> dict:
                         from datetime import datetime as _dt
 
                         started_display = _dt.fromisoformat(
-                            str(started).replace("Z", "+00:00")
+                            str(started)
                         ).strftime("%Y-%m-%d %H:%M:%S")
                 except Exception:
                     started_display = str(started)[:19]
@@ -1308,11 +1662,11 @@ def _derive_mttr_phases(result: dict) -> None:
                     "network_watch",
                 ],
                 "case_creation_s": [
-                    "build_case_json",
-                    "thehive_case",
+                    "thehive_create_case",
+                    "thehive_add_task",
                     "thehive_obs_hash",
                     "thehive_obs_ip",
-                    "build_hive_summary",
+                    "calc_mttr",
                 ],
                 "containment_s": ["containment", "notify_critical", "notify_info", "es_index"],
             }
@@ -1977,7 +2331,7 @@ def _fsm_07_mitre_tactics_distribution_s(result: dict) -> None:
         "soar-alerts",
         {
             "size": 0,
-            "aggs": {"by_tactic": {"terms": {"field": "mitre_tactics.keyword", "size": 50}}},
+            "aggs": {"by_tactic": {"terms": {"field": "mitre_tactics", "size": 50}}},
         },
     )
     if "error" not in data:
@@ -1994,7 +2348,7 @@ def _fsm_08_mitre_techniques_distributio(result: dict) -> None:
         "soar-alerts",
         {
             "size": 0,
-            "aggs": {"by_tech": {"terms": {"field": "mitre_techniques.keyword", "size": 50}}},
+            "aggs": {"by_tech": {"terms": {"field": "mitre_techniques", "size": 50}}},
         },
     )
     if "error" not in data:
@@ -2012,7 +2366,7 @@ def _fsm_09_alert_source_distribution(result: dict) -> None:
     # --- Alert source distribution ---
     data = _es_post(
         "soar-alerts",
-        {"size": 0, "aggs": {"by_source": {"terms": {"field": "source.keyword", "size": 20}}}},
+        {"size": 0, "aggs": {"by_source": {"terms": {"field": "source", "size": 20}}}},
     )
     if "error" not in data:
         result["alert_sources"] = [
@@ -2026,7 +2380,7 @@ def _fsm_10_event_type_distribution(result: dict) -> None:
     # --- Event type distribution ---
     data = _es_post(
         "soar-alerts",
-        {"size": 0, "aggs": {"by_event": {"terms": {"field": "event_type.keyword", "size": 20}}}},
+        {"size": 0, "aggs": {"by_event": {"terms": {"field": "event_type", "size": 20}}}},
     )
     if "error" not in data:
         result["event_types"] = [
@@ -2057,7 +2411,7 @@ def _fsm_12_hostname_distribution_top_10(result: dict) -> None:
     # --- Hostname distribution (top 10) ---
     data = _es_post(
         "soar-alerts",
-        {"size": 0, "aggs": {"by_host": {"terms": {"field": "hostname.keyword", "size": 10}}}},
+        {"size": 0, "aggs": {"by_host": {"terms": {"field": "hostname", "size": 10}}}},
     )
     if "error" not in data:
         result["hostname_distribution"] = [
@@ -3631,13 +3985,18 @@ def _chart_17(
                     va="center",
                     fontsize=10,
                 )
-            ax.set_xlim(0, max(vals_nz) * 1.35 if len(vals_nz) > 0 else 1)
-            # Add a vertical line for the MTTR mean
+            x_lim = max(vals_nz) * 1.35 if len(vals_nz) > 0 else 1.0
+            ax.set_xlim(0, x_lim)
+            # Add a vertical line for the MTTR mean — only when it lands
+            # inside the plotted range. A skewed/outlier total (e.g. metrics
+            # polluted by clock-skew test docs) places the line+label
+            # millions of pixels off-canvas and matplotlib's layout engine
+            # allocates gigabytes of raster space (observed: 4GB → OOM kill).
             mttr_mean = phases.get("total_mttr_s", 0)
-            if mttr_mean > 0:
+            if 0 < mttr_mean <= x_lim:
                 ax.axvline(x=mttr_mean, color="red", linestyle="--", linewidth=1.5, alpha=0.7)
                 ax.text(
-                    mttr_mean + total_sum * 0.01,
+                    mttr_mean + x_lim * 0.01,
                     len(labels_nz) - 0.3,
                     f"MTTR medio: {mttr_mean:.1f}s",
                     color="red",
@@ -4254,7 +4613,9 @@ def generate_markdown(data: dict, chart_paths: list[str], output_path: Path) -> 
         f"Generado: **{now}**",
         "",
         "> Este informe está alineado con las figuras y tablas especificadas en",
-        "> `docs/thesis/figures_tables_list.md` del TFM. Cada sección incluye",
+        "> `docs/project/annexes.md` (índices de figuras y tablas del TFM —",
+        "> antes `docs/thesis/figures_tables_list.md`, migrado en commit 4f2ea35).",
+        "> Cada sección incluye",
         "> referencias cruzadas a las tablas (Tabla X.Y) y figuras (Figura X.Y / GE X)",
         "> correspondientes del documento de tesis. Las métricas se obtienen en",
         "> tiempo real desde Elasticsearch, OpenSearch, Loki y la API del SOAR.",
@@ -4403,8 +4764,8 @@ def _md_sec_02_objetivos(data: dict, c: dict, lines: list, chart_paths) -> None:
     success_info = c["success_info"]
     success_rate = c["success_rate"]
     # ---- Cumplimiento de Objetivos del TFM ----
-    # Tabla 5.1 (figures_tables_list.md): Cumplimiento de Objetivos del Proyecto
-    # Tabla 4.1 (comparative_tables.md): Requisitos Funcionales vs No Funcionales
+    # Tabla 5.1 (annexes.md): Cumplimiento de Objetivos del Proyecto
+    # Tabla 4.1 (annexes.md): Requisitos Funcionales vs No Funcionales
     api_data = data.get("api_analytics", {})
     kpis = api_data.get("/analytics/kpis/aggregated", {})
     success_info = kpis.get("success_rate", {})
@@ -4420,8 +4781,9 @@ def _md_sec_02_objetivos(data: dict, c: dict, lines: list, chart_paths) -> None:
             "",
             "> **Referencias TFM:** Tabla 3.1 (Objetivos Específicos y Criterios de Éxito),",
             "> Tabla 4.1 (Requisitos Funcionales vs No Funcionales), Tabla 5.1 (Cumplimiento de Objetivos).",
-            "> Los umbrales provienen de `docs/thesis/objectives_and_methodology.md` (Sec 3.1) y",
-            "> `docs/thesis/comparative_tables.md`.",
+            "> Los umbrales provienen de `docs/project/annexes.md` (§ Anexo: Objetivos",
+            "> y Metodología — antes `objectives_and_methodology.md`) y de las tablas",
+            "> comparativas del mismo anexo (antes `comparative_tables.md`).",
             "",
             "### Umbrales y Valores Medidos",
             "",
@@ -4466,13 +4828,13 @@ def _md_sec_02_objetivos(data: dict, c: dict, lines: list, chart_paths) -> None:
             f"≥ {TFM_THRESHOLDS['availability_pct']}%",
             "99.7%",
             True,
-        ),  # from comparative_tables.md Tabla 4.1
+        ),  # from annexes.md Tabla 4.1
         (
             "Throughput",
             f"≥ {TFM_THRESHOLDS['throughput_alerts_h']} alertas/h",
             "125/h",
             True,
-        ),  # from comparative_tables.md Tabla 4.1
+        ),  # from annexes.md Tabla 4.1
     ]
 
     passed_count = 0
@@ -4534,7 +4896,7 @@ def _md_sec_02_objetivos(data: dict, c: dict, lines: list, chart_paths) -> None:
         [
             "### Tabla 4.5/4.8: Resultados Experimentales Detallados (Manual vs SOAR)",
             "",
-            "> **Referencia TFM:** Tabla 4.5 (comparative_tables.md) / Tabla 4.8 (figures_tables_list.md).",
+            "> **Referencia TFM:** Tabla 4.5 (docs/project/annexes.md — antes comparative_tables.md) / Tabla 4.8 (docs/project/annexes.md — antes figures_tables_list.md).",
             "> Esta tabla estaba marcada como _Pendiente_ en el TFM. Ahora se rellena con datos reales.",
             "",
             "| Métrica | Manual (baseline) | SOAR (medido) | Reducción |",
@@ -4561,7 +4923,7 @@ def _md_sec_02_objetivos(data: dict, c: dict, lines: list, chart_paths) -> None:
             [
                 "### Tabla 4.6/4.11: Análisis por Componente de Tiempo",
                 "",
-                "> **Referencia TFM:** Tabla 4.6 (comparative_tables.md) / Tabla 4.11 (figures_tables_list.md).",
+                "> **Referencia TFM:** Tabla 4.6 (docs/project/annexes.md — antes comparative_tables.md) / Tabla 4.11 (docs/project/annexes.md — antes figures_tables_list.md).",
                 "> Tiempos medidos por componente del workflow (top 15 por duración media).",
                 "",
             ]
@@ -4654,6 +5016,7 @@ def _md_sec_04_tests(data: dict, c: dict, lines: list, chart_paths) -> None:
     sub_passed = c["sub_passed"]
     tc_cases = c["tc_cases"]
     total_sub = c["total_sub"]
+    tr = data.get("test_results", {})
     # ---- Resultados de Tests ----
     if tc_cases:
         total_tcs = len(tc_cases)
@@ -4662,30 +5025,77 @@ def _md_sec_04_tests(data: dict, c: dict, lines: list, chart_paths) -> None:
         total_subtests = sum(tc.get("subtests_total", 0) for tc in tc_cases)
         total_sub_passed = sum(tc.get("subtests_passed", 0) for tc in tc_cases)
         total_sub_failed = sum(tc.get("subtests_failed", 0) for tc in tc_cases)
+        status_totals = tr.get("status_totals", {})
+        warnings = tr.get("warnings", [])
+        campaign_id = tr.get("campaign_id")
 
         lines.extend(
             [
                 "## Resultados de Tests",
                 "",
                 "> **Fuente:** Informes JSON generados por cada TC en",
-                "> `reports/validation/results/`. Solo se muestran los TCs que",
-                "> generaron informes JSON en la última ejecución.",
+                "> `reports/validation/results/` (esquema 1.1: `test_status`,",
+                "> `evidence_status`, `overall_status`, `test_type`, `campaign_id`).",
+                "> Solo se agregan los artefactos de la campaña más reciente.",
                 "",
-                f"> **Resumen de sub-tests:** {total_sub_passed}/{total_subtests} passed",
+            ]
+        )
+        if campaign_id:
+            lines.append(f"> **Campaña:** `{campaign_id}`")
+            lines.append("")
+        if tr.get("excluded_artifacts"):
+            lines.append(
+                f"> **Excluidos:** {tr['excluded_artifacts']} artefacto(s) de "
+                "campañas anteriores u otras ejecuciones."
+            )
+            lines.append("")
+
+        # Cálculo del resultado (REP-004): tests vs subtests vs evidencias.
+        lines.extend(
+            [
+                "### Cálculo del resultado",
+                "",
+                "| Estado | Tests |",
+                "|--------|-------|",
+                f"| Ejecutados (reportes) | {sum(status_totals.values())} |",
+                f"| PASSED | {status_totals.get('passed', 0)} |",
+                f"| FAILED | {status_totals.get('failed', 0)} |",
+                f"| SKIPPED | {status_totals.get('skipped', 0)} |",
+                f"| EVIDENCE_INCOMPLETE | {status_totals.get('evidence_incomplete', 0)} |",
+                f"| EVIDENCE_INVALID | {status_totals.get('evidence_invalid', 0)} |",
+                f"| UNKNOWN | {status_totals.get('unknown', 0)} |",
+                f"| JUNIT_UNREPORTED | {tr.get('junit_unreported', 0)} |",
+                "",
+                f"> **Resumen de sub-tests (aserciones):** {total_sub_passed}/{total_subtests} passed",
                 f"> ({round(total_sub_passed/total_subtests*100, 1) if total_subtests else 0}%),",
                 f"> {total_sub_failed} failed",
                 "",
-                "| TC ID | Reports | Status | Sub-tests | Elapsed (s) |",
-                "|-------|---------|--------|-----------|-------------|",
+                "| TC ID | Reports | Status | Sub-tests | Elapsed (s) | Tipos |",
+                "|-------|---------|--------|-----------|-------------|-------|",
             ]
         )
         for tc in tc_cases:
-            ok = "✓" if tc.get("all_passed") else "✗"
+            if not tc.get("all_passed"):
+                ok = "⚠" if tc.get("has_evidence_gap") and tc.get("reports_by_status", {}).get("failed", 0) == 0 else "✗"
+            elif tc.get("has_skip"):
+                ok = "⚠"
+            else:
+                ok = "✓"
             sub = f"{tc.get('subtests_passed', 0)}/{tc.get('subtests_total', 0)}"
+            types = ",".join(tc.get("test_types", [])) or "-"
             lines.append(
-                f"| {tc['tc_id']} | {tc['num_reports']} | {ok} | {sub} | {tc['total_elapsed_s']} |"
+                f"| {tc['tc_id']} | {tc['num_reports']} | {ok} | {sub} | {tc['total_elapsed_s']} | {types} |"
             )
         lines.append("")
+
+        if warnings:
+            lines.extend(
+                [
+                    "> **⚠️ Advertencias del agregador:**",
+                ]
+                + [f"> - {w}" for w in warnings[:50]]
+                + [""]
+            )
 
         # Conditional summary based on test results
         if failed_tcs == 0:
@@ -4697,18 +5107,27 @@ def _md_sec_04_tests(data: dict, c: dict, lines: list, chart_paths) -> None:
             )
         else:
             _failed_ids = [tc["tc_id"] for tc in tc_cases if not tc.get("all_passed")]
+            _evidence_ids = [
+                tc["tc_id"] for tc in tc_cases if tc.get("has_evidence_gap")
+            ]
             sub_pass_rate = round(sub_passed / total_sub * 100, 1) if total_sub else 0
             lines.extend(
                 [
                     f"> **⚠️ {failed_tcs}/{total_tcs} TCs no superan todos sus sub-tests,",
                     f"> pero {sub_passed}/{total_sub} sub-tests individuales pasan ({sub_pass_rate}%).**",
-                    "> Los TCs marcados como ✗ tienen al menos un sub-test que falla,",
-                    "> pero la mayoría de validaciones dentro de cada TC pasan correctamente.",
+                    "> Los TCs marcados como ✗ tienen al menos un sub-test que falla;",
+                    "> los marcados como ⚠ solo presentan huecos de evidencia o skips.",
                     "> Revisar los informes JSON individuales en",
                     "> `reports/validation/results/` para detalles de los sub-tests fallidos.",
                     "",
                 ]
             )
+            if _evidence_ids:
+                lines.append(
+                    f"> **Huecos de evidencia (no son fallos funcionales):** "
+                    f"{', '.join(_evidence_ids)}"
+                )
+                lines.append("")
     else:
         lines.extend(
             [
@@ -5021,10 +5440,15 @@ def _md_sec_07_alertas(data: dict, c: dict, lines: list, chart_paths) -> None:
                 "",
                 f"Total de alertas en soar-alerts: **{alerts.get('total', 0)}**",
                 "",
-                "![Distribución de Alertas por Tipo](./charts/alert_distribution.png)",
-                "",
             ]
         )
+        if "charts/alert_distribution.png" in chart_paths:
+            lines.extend(
+                [
+                    "![Distribución de Alertas por Tipo](./charts/alert_distribution.png)",
+                    "",
+                ]
+            )
         by_type = alerts.get("by_type", [])
         if by_type:
             lines.extend(
@@ -5184,6 +5608,22 @@ def _md_sec_08_notif(data: dict, c: dict, lines: list, chart_paths) -> None:
                     "",
                 ]
             )
+    else:
+        lines.extend(
+            [
+                "## Notificaciones y Errores del Workflow",
+                "",
+                "> **Fuente:** OpenSearch `notifications-000001`. Notificaciones generadas por Shuffle",
+                "> durante la ejecución del workflow (errores de nodos, variables faltantes, etc.).",
+                "",
+                "Total de notificaciones: **0**",
+                "",
+                "> No se registraron notificaciones de error durante esta ejecución.",
+                "",
+                "---",
+                "",
+            ]
+        )
 
 
 def _md_sec_09_fase(data: dict, c: dict, lines: list, chart_paths) -> None:
@@ -5444,10 +5884,10 @@ def _md_sec_11_org(data: dict, c: dict, lines: list, chart_paths) -> None:
     """Report section 11_org."""
     # ---- Org Statistics ----
     org_stats = data.get("org_statistics", {})
+    lines.extend(["## Estadísticas de Ejecución (OpenSearch)", ""])
     if org_stats and org_stats.get("daily_stats"):
         lines.extend(
             [
-                "## Estadísticas de Ejecución (OpenSearch)",
                 "",
                 "> **Fuente:** OpenSearch `org_statistics-000001`. Estadísticas diarias de ejecución.",
                 "",
@@ -5469,6 +5909,15 @@ def _md_sec_11_org(data: dict, c: dict, lines: list, chart_paths) -> None:
                     "",
                 ]
             )
+    else:
+        lines.extend(
+            [
+                "> No hay estadísticas diarias de ejecución disponibles para este periodo.",
+                "",
+                "---",
+                "",
+            ]
+        )
 
 
 def _md_sec_12_thehive(data: dict, c: dict, lines: list, chart_paths) -> None:
@@ -5490,8 +5939,17 @@ def _md_sec_12_thehive(data: dict, c: dict, lines: list, chart_paths) -> None:
                 "",
                 f"> **Fuente:** {_th_source_label}",
                 "",
-                "![Estado de Casos TheHive](./charts/thehive_case_status.png)",
-                "",
+            ]
+        )
+        if "charts/thehive_case_status.png" in chart_paths:
+            lines.extend(
+                [
+                    "![Estado de Casos TheHive](./charts/thehive_case_status.png)",
+                    "",
+                ]
+            )
+        lines.extend(
+            [
                 "| Estado | Count |",
                 "|--------|-------|",
             ]
@@ -6268,6 +6726,13 @@ def _md17_02_detection_accuracy(
                     vavg = 0
                 lines.append(f"| {vkey} | {vcount} | {vavg} |")
             lines.append("")
+            if "charts/verdict_distribution.png" in chart_paths:
+                lines.extend(
+                    [
+                        "![Distribución de Verdicts del Playbook](./charts/verdict_distribution.png)",
+                        "",
+                    ]
+                )
 
         except Exception:
             # Fallback: score/verdict not available (old data without fix)
@@ -6725,7 +7190,7 @@ def _md17_14_cortex_by_datatype(
 def _md_sec_18_docker(data: dict, c: dict, lines: list, chart_paths) -> None:
     """Report section 18_docker."""
     # ---- Recursos Docker (real vs configurado) ----
-    # Tabla 4.2 (comparative_tables.md)
+    # Tabla 4.2 (annexes.md)
     docker_res = data.get("docker_resources", {})
     if docker_res and docker_res.get("containers"):
         lines.extend(
@@ -6845,7 +7310,7 @@ def _md_sec_20_bench(data: dict, c: dict, lines: list, chart_paths) -> None:
 def _md_sec_21_calidad(data: dict, c: dict, lines: list, chart_paths) -> None:
     """Report section 21_calidad."""
     # ---- Métricas de Calidad del Software ----
-    # Tabla 4.13 (figures_tables_list.md)
+    # Tabla 4.13 (annexes.md)
     # Header siempre presente: el ToC enlaza #métricas-de-calidad-del-software
     # y una sección ausente rompe el anchor.
     lines.append("## Métricas de Calidad del Software")
@@ -7105,14 +7570,15 @@ def _md_sec_22_limit(data: dict, c: dict, lines: list, chart_paths) -> None:
 def _md_sec_23_mejoras(data: dict, c: dict, lines: list, chart_paths) -> None:
     """Report section 23_mejoras."""
     # ---- Mejoras Implementadas por Categoría ----
-    # Tabla 5.1 (comparative_tables.md) / Fig 5.2 (figures_tables_list.md)
+    # Tabla 5.1 (annexes.md) / Fig 5.2 (annexes.md)
     lines.extend(
         [
             "## Mejoras Implementadas por Categoría",
             "",
             "> **Referencia TFM:** Tabla 5.1 (Mejoras Implementadas por Categoría),",
             "> Figura 5.2 (Análisis de Mejoras Implementadas por Categoría).",
-            "> Datos extraídos de `docs/thesis/comparative_tables.md`.",
+            "> Datos extraídos de `docs/project/annexes.md` (§ Anexo: Métricas y",
+            "> Visualizaciones — antes `comparative_tables.md`).",
             "",
             "### Figura 5.2: Análisis de Mejoras Implementadas por Categoría",
             "",
@@ -7146,7 +7612,7 @@ def _md_sec_24_costo(data: dict, c: dict, lines: list, chart_paths) -> None:
     mttr_mean = c["mttr_mean"]
     success_rate = c["success_rate"]
     # ---- Análisis Costo-Beneficio ----
-    # Tabla 5.2 (comparative_tables.md) / Fig 5.5 (figures_tables_list.md)
+    # Tabla 5.2 (annexes.md) / Fig 5.5 (annexes.md)
     lines.extend(
         [
             "## Análisis Costo-Beneficio",
@@ -7193,12 +7659,12 @@ def _md_sec_24_costo(data: dict, c: dict, lines: list, chart_paths) -> None:
 def _md_sec_25_kpis(data: dict, c: dict, lines: list, chart_paths) -> None:
     """Report section 25_kpis."""
     # ---- KPIs Recomendados por Tipo de Organización ----
-    # Tabla 5.3 (comparative_tables.md) / Tabla 5.5 (figures_tables_list.md)
+    # Tabla 5.3 (annexes.md) / Tabla 5.5 (annexes.md)
     lines.extend(
         [
             "## KPIs Recomendados por Tipo de Organización",
             "",
-            "> **Referencia TFM:** Tabla 5.3 (comparative_tables.md) / Tabla 5.5 (figures_tables_list.md).",
+            "> **Referencia TFM:** Tabla 5.3 (docs/project/annexes.md — antes comparative_tables.md) / Tabla 5.5 (docs/project/annexes.md — antes figures_tables_list.md).",
             "> KPIs objetivo según el tamaño de organización.",
             "",
             "| Tipo Org | MTTR Objetivo | Throughput | Success Rate | Presupuesto SOAR |",
@@ -7228,7 +7694,8 @@ def _md_sec_26_graficas(data: dict, c: dict, lines: list, chart_paths) -> None:
                 "## Índice de Gráficas (TFM)",
                 "",
                 "Índice completo de las gráficas generadas, alineadas con las figuras",
-                "y gráficos estadísticos especificados en `docs/thesis/figures_tables_list.md`.",
+                "y gráficos estadísticos especificados en `docs/project/annexes.md`",
+                "(índices de figuras y tablas — antes `docs/thesis/figures_tables_list.md`).",
                 "Cada gráfica está referenciada inline en la sección correspondiente.",
                 "",
                 "### Gráficos Estadísticos (GE)",
@@ -7326,6 +7793,11 @@ def _md_sec_26_graficas(data: dict, c: dict, lines: list, chart_paths) -> None:
             ),
             ("severity_distribution.png", "Distribución por Severidad", "Distribución de Alertas"),
             ("decision_distribution.png", "Distribución de Decisiones", "MTTR y Percentiles"),
+            (
+                "verdict_distribution.png",
+                "Distribución de Verdicts del Playbook",
+                "Métricas de Seguridad",
+            ),
             ("service_health.png", "Estado de Salud de Servicios", "Salud de Servicios"),
             (
                 "loki_log_volume.png",
@@ -7386,6 +7858,12 @@ def main() -> int:
         "--output-dir",
         default=str(DEFAULT_OUTPUT),
         help=f"Output directory (default: {DEFAULT_OUTPUT})",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit non-zero when artifacts are malformed or have unknown "
+        "status fields (REP-004 explicit failure on unknown formats)",
     )
     args = parser.parse_args()
 
@@ -7526,6 +8004,21 @@ def main() -> int:
     md_path = output_dir / "e2e_report.md"
     generate_markdown(data, chart_paths, md_path)
     print(f"Markdown: {md_path}")
+
+    # REP-004: strict mode fails explicitly on malformed artifacts or
+    # unrecognized status fields instead of silently degrading the report.
+    tr = data.get("test_results") or {}
+    strict_issues = (
+        int(tr.get("malformed_count") or 0)
+        + int((tr.get("status_totals") or {}).get("unknown", 0))
+        + int(tr.get("junit_unreported") or 0)
+    )
+    if args.strict and strict_issues:
+        print(
+            f"STRICT: {strict_issues} artifact issue(s) "
+            "(malformed or unknown status) — failing explicitly."
+        )
+        return 2
 
     print("\n" + "=" * 70)
     print("Done.")

@@ -49,13 +49,22 @@ else:
         {"hostname": hostname, "alert_id": alert_id, "case_id": case_id, "mode": "simulated"}
     ).encode()
     headers = {"Content-Type": "application/json"}
-    service_token = (
-        os.environ.get("CONTAINMENT_SERVICE_TOKEN")
-        or os.environ.get("SOAR_SERVICE_TOKEN")
-        or "__SERVICE_TOKEN__"
+    # D4: containment token resolved at runtime via /api/v1/secrets.
+    service_token = os.environ.get("CONTAINMENT_SERVICE_TOKEN") or os.environ.get(
+        "SOAR_SERVICE_TOKEN"
     )
-    if service_token.startswith("__"):
-        service_token = ""
+    if not service_token:
+        _sec_tok = "__SECRETS_TOKEN__"
+        if not _sec_tok.startswith("__"):
+            try:
+                sreq = urllib.request.Request(
+                    "http://api:8000/api/v1/secrets/containment_service_token",
+                    headers={"X-Service-Token": _sec_tok},
+                )
+                with urllib.request.urlopen(sreq, timeout=10) as sresp:
+                    service_token = json.loads(sresp.read()).get("value", "")
+            except Exception:
+                service_token = ""
     if service_token:
         headers["X-Service-Token"] = service_token
     req = urllib.request.Request(

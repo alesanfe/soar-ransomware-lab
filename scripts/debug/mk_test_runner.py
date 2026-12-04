@@ -20,11 +20,13 @@ import hashlib
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 RUNNER = "soar_test_runner"
 API = "soar_api"
 WORKDIR = "/app"
 EXTRA_NETWORKS = ("logging_net", "ti_net")
+REQUIRED_NETWORKS = ("soar_net",) + EXTRA_NETWORKS
 
 REQUIRED_ENV = ("DOCKER_HOST", "PYTHONPATH", "REQUESTS_CA_BUNDLE")
 
@@ -46,12 +48,38 @@ def container_exists(name: str) -> bool:
     return r.returncode == 0
 
 
+def runner_networks() -> set[str]:
+    if not container_exists(RUNNER):
+        return set()
+    out = inspect(RUNNER, "{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}")
+    return set(out.split())
+
+
+def ensure_networks() -> list[str]:
+    """Reconnect REQUIRED_NETWORKS missing on the runner (e.g. after a
+    compose down/up cycle removed and recreated them). Returns failures."""
+    have = runner_networks()
+    failed = []
+    for net in REQUIRED_NETWORKS:
+        if net in have:
+            continue
+        r = subprocess.run(
+            ["docker", "network", "connect", net, RUNNER],
+            capture_output=True, text=True,
+        )
+        if r.returncode != 0 and "already exists" not in r.stderr:
+            failed.append(net)
+            print(f"  warn: network connect {net}: {r.stderr.strip()[:120]}")
+    return failed
+
+
 def api_state() -> dict:
     return {
         "image": inspect(API, "{{.Config.Image}}"),
         "image_id": inspect(API, "{{.Image}}"),
         "env_raw": inspect(API, "{{range .Config.Env}}{{.}}\n{{end}}"),
         "mounts_raw": inspect(API, "{{range .Mounts}}{{.Source}}|{{.Destination}}\n{{end}}"),
+        "tmpfs_raw": inspect(API, "{{range $k,$v := .HostConfig.Tmpfs}}{{$k}}={{$v}}\n{{end}}"),
         "networks": inspect(API, "{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}"),
     }
 
@@ -87,22 +115,33 @@ def main() -> int:
         cur = inspect(RUNNER, "{{.Config.Labels}}")
         running = inspect(RUNNER, "{{.State.Running}}")
         cur_image = inspect(RUNNER, "{{.Image}}")
-        stale = cur_image != image_id
+        # Spec drift (mounts/env/socket) changes cfg_hash — the label is the
+        # parity contract, so a mismatch means recreate, not just warn.
+        cur_cfg = inspect(
+            RUNNER,
+            "{{with index .Config.Labels \"soar.runner.cfg-hash\"}}{{.}}{{end}}",
+        ).strip()
+        stale = cur_image != image_id or (cur_cfg and cur_cfg != cfg_hash)
+        missing_nets = [n for n in REQUIRED_NETWORKS if n not in runner_networks()]
         if args.check:
             print(f"runner exists: running={running} image_match={not stale}")
             print(f"  api image:   {image_id[:24]}")
             print(f"  runner image:{cur_image[:24]}")
             print(f"  labels: {cur}")
-            return 1 if stale else 0
+            if missing_nets:
+                print(f"  missing networks: {missing_nets}")
+            return 1 if (stale or missing_nets) else 0
         if stale:
             print(f"runner image stale ({cur_image[:19]} != {image_id[:19]}) — recreating")
             docker("rm", "-f", RUNNER, check=False)
         else:
             if running == "true":
                 print(f"{RUNNER} already running and current (cfg {cfg_hash}).")
+                ensure_networks()
                 return 0
             docker("start", RUNNER)
             print(f"{RUNNER} started.")
+            ensure_networks()
             return 0
     elif args.check:
         print(f"{RUNNER} absent")
@@ -138,19 +177,44 @@ def main() -> int:
         "--label", "com.docker.compose.oneoff=True",
         "--label", f"soar.runner.image-id={image_id[:19]}",
         "--label", f"soar.runner.cfg-hash={cfg_hash}",
+        # Direct docker socket: the runner must keep docker CLI access while
+        # `compose down` has removed every project network (incl. the one
+        # carrying docker-socket-proxy). The proxy path dies mid-test; the
+        # unix socket does not. Runner is a test-only container outside the
+        # compose security boundary — full docker access is intended.
+        # Socket is root:root 0660 — supplementary gid 0 grants rw without
+        # changing the uid-1000 parity the suite relies on.
+        "-v", "/var/run/docker.sock:/var/run/docker.sock",
+        "--group-add", "0",
         "--label", f"soar.runner.created={datetime.datetime.now(datetime.UTC).isoformat()}",
         "-w", WORKDIR,
         "-e", "E2E_HEALTH_ATTEMPTS=30",
         "-e", "E2E_HEALTH_PAUSE_S=10",
         "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
+        # Marks this container as the sanctioned host for stack-destructive
+        # e2e tests (compose down/up) — they skip inside soar_api where the
+        # pytest process would die with the stack.
+        "-e", "E2E_EXTERNAL_RUNNER=1",
     ]
     if envfile:
         cmd += ["--env-file", envfile]
     else:
         for l in env_lines:
             cmd += ["-e", l]
+    # Must come AFTER the api env (last -e wins): point docker CLI at the
+    # mounted socket so compose down/up survive total network loss.
+    cmd += ["-e", "DOCKER_HOST=unix:///var/run/docker.sock"]
     for s, d in mounts:
         cmd += ["-v", f"{s.replace(chr(92), chr(47))}:{d}"]
+    for line in state["tmpfs_raw"].splitlines():
+        if "=" in line:
+            path, opts = line.split("=", 1)
+            # The API runs as root but the runner runs as uid 1000 — a plain
+            # tmpfs mounts root:root 0755 and the DS-001 ENOSPC tests cannot
+            # write the filler file. Make the scratch fs world-writable.
+            if "mode=" not in opts and "uid=" not in opts:
+                opts = f"{opts},mode=1777"
+            cmd += ["--tmpfs", f"{path}:{opts}" if opts else path]
     cmd += [state["image"], "sleep", "infinity"]
 
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -159,16 +223,69 @@ def main() -> int:
         return 1
     print(f"created {RUNNER} {r.stdout.strip()[:12]}")
 
-    for net in EXTRA_NETWORKS:
-        r2 = subprocess.run(["docker", "network", "connect", net, RUNNER],
-                            capture_output=True, text=True)
-        if r2.returncode != 0 and "already exists" not in r2.stderr:
-            print(f"  warn: network connect {net}: {r2.stderr.strip()[:120]}")
+    ensure_networks()
 
     # post-create parity smoke: python version inside the runner
     pv = docker("exec", RUNNER, "python", "--version", check=False)
     print(f"runner python: {pv}")
+
+    _post_create_setup()
     return 0
+
+
+_RELAY_SRC = '''import socket, threading
+def pipe(a, b):
+    try:
+        while True:
+            d = a.recv(65536)
+            if not d: break
+            b.sendall(d)
+    except OSError: pass
+    finally:
+        for s in (a, b):
+            try: s.shutdown(socket.SHUT_RDWR)
+            except OSError: pass
+srv = socket.socket()
+srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+srv.bind(("127.0.0.1", 8000)); srv.listen(128)
+while True:
+    c, _ = srv.accept()
+    try: t = socket.create_connection(("soar_api", 8000), timeout=10)
+    except OSError:
+        c.close(); continue
+    threading.Thread(target=pipe, args=(c, t), daemon=True).start()
+    threading.Thread(target=pipe, args=(t, c), daemon=True).start()
+'''
+
+
+def _post_create_setup() -> None:
+    """Runtime-only tweaks a fresh runner needs (lost on every recreate):
+
+    - localhost:8000 TCP relay -> soar_api:8000: several e2e tests hardcode
+      ``http://localhost:8000`` — valid inside soar_api, dead inside the
+      runner. The relay restores the contract without touching test code.
+    - /app/scripts world-writable: backup-canary tests write markers into
+      the bind-mounted tree; the mount surfaces as root-owned while the
+      runner process is uid 1000.
+    - /app/.env.full writable: credential-rotation scripts (init_thehive,
+      init_shuffle_webhook) must update it in place.
+    """
+    import base64 as _b64
+
+    rel_b64 = _b64.b64encode(_RELAY_SRC.encode()).decode()
+    docker(
+        "exec", "-d", RUNNER, "sh", "-c",
+        f"echo {rel_b64} | base64 -d > /tmp/relay.py && nohup python /tmp/relay.py >/tmp/relay.log 2>&1 &",
+        check=False,
+    )
+    docker("exec", "-u", "0", RUNNER, "sh", "-c",
+           "chmod 777 /app/scripts 2>/dev/null; chmod 666 /app/.env.full 2>/dev/null; true",
+           check=False)
+    # Refresh /app/.env.full from the host copy — the image-baked snapshot
+    # carries stale credentials after any key rotation.
+    if Path(".env.full").exists():
+        subprocess.run(["docker", "cp", ".env.full", f"{RUNNER}:/app/.env.full"],
+                       capture_output=True)
 
 
 if __name__ == "__main__":

@@ -38,7 +38,7 @@ import sys
 import urllib.request
 from typing import Any
 
-from soar_lab.application.use_cases.node_timing_extractor import NodeTimingExtractor
+from soar_lab.infrastructure.monitoring.node_timing_extractor import NodeTimingExtractor
 from soar_lab.security.tls_config import ca_verify
 
 OPENSEARCH_URL = os.environ.get(

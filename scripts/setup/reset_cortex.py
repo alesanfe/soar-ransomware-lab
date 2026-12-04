@@ -108,6 +108,17 @@ CORTEX_INDEX_BODY = {
 }
 
 
+def _es_ssl_ctx():
+    """Verify ES TLS with the lab CA (script predates internal TLS — plain
+    urllib rejects the internal CA so every probe timed out)."""
+    import ssl
+
+    for ca in ("/app/certs/ca.crt", os.environ.get("REQUESTS_CA_BUNDLE", "")):
+        if ca and os.path.exists(ca):
+            return ssl.create_default_context(cafile=ca)
+    return None
+
+
 def es_request(method, path, body=None):
     url = f"{ES_URL}/{path}"
     data = json.dumps(body).encode() if body else None
@@ -116,7 +127,7 @@ def es_request(method, path, body=None):
         headers[HEADER_AUTHORIZATION] = f"{AUTH_BASIC_PREFIX} {ES_AUTH}"
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req) as resp:  # nosec B310
+        with urllib.request.urlopen(req, context=_es_ssl_ctx()) as resp:  # nosec B310
             return json.loads(resp.read())
     except urllib.error.HTTPError as e:
         return {"error": json.loads(e.read())}
@@ -130,7 +141,7 @@ def wait_for_es(timeout=120):
     for _ in range(timeout):
         try:
             req = urllib.request.Request(f"{ES_URL}/_cluster/health", headers=headers)
-            with urllib.request.urlopen(req, timeout=2) as r:  # nosec B310
+            with urllib.request.urlopen(req, timeout=2, context=_es_ssl_ctx()) as r:  # nosec B310
                 data = json.loads(r.read())
                 if data.get("status") in ("green", "yellow", "red"):
                     logger.info(f" ready (status: {data.get('status')}).")
@@ -148,7 +159,9 @@ def wait_for_cortex(timeout=180):
     for _ in range(timeout):
         try:
             # Check status and verify if it's actually initialized (not 5xx)
-            with urllib.request.urlopen(f"{CORTEX_URL}/api/status", timeout=2) as r:  # nosec B310
+            with urllib.request.urlopen(
+                f"{CORTEX_URL}/api/status", timeout=2, context=_es_ssl_ctx()
+            ) as r:  # nosec B310
                 if r.status == 200:
                     # Additional check: can we reach the API?
                     logger.info(" ready.")
@@ -231,7 +244,7 @@ def _cortex_request(method, path, body=None, auth=None, timeout=30):
         headers[HEADER_AUTHORIZATION] = f"{AUTH_BASIC_PREFIX} {auth}"
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310
+        with urllib.request.urlopen(req, timeout=timeout, context=_es_ssl_ctx()) as resp:  # nosec B310
             return _parse_cortex_response(resp)
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")

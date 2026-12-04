@@ -35,23 +35,38 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 # File patterns always skipped (binary-ish or expected-secret metadata).
+# ".key": lab TLS private keys are generated artifacts (gitignored via
+# `*.key`) — they only exist on disk after `make certs`; on a git-less
+# container the os.walk fallback would flag them as committed secrets.
 SKIP_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".zip", ".gz",
-    ".tar", ".whl", ".pyc", ".lock",
+    ".tar", ".whl", ".pyc", ".lock", ".key",
 }
-SKIP_PARTS = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+# "mutants" is the generated mutmut tree (src copies + stats) — untracked
+# build artifact, not real source; scanning it is slow and produces noise.
+# runtime/reports/artifacts are generated data dirs (GBs) — the git-less
+# rglob fallback would crawl them and time out without these skips.
+# "build"/".docusaurus" are generated site bundles (gitignored) — only
+# exist after `npm run build`; their minified JS trips generic-secret.
+# ".pytest_cache"/"audit-pack" are generated run artifacts whose content
+# echoes parametrized test ids (e.g. `api_key: supersecret123` fixtures).
+SKIP_PARTS = {
+    ".git", "node_modules", "__pycache__", ".venv", "venv", "mutants",
+    "runtime", "reports", "artifacts", "build", ".docusaurus",
+    ".pytest_cache", "audit-pack",
+}
 # .env files are the sanctioned secret store — scanning them produces
 # only noise; CI guards them via .gitignore instead.
 SKIP_NAMES = {".env.full", ".env.container", ".env", ".env.testing", "package-lock.json"}
 
 _PLACEHOLDER_RE = re.compile(
-    r"^(changeme|change_me|example|placeholder|dummy|test|xxx+|<[^>]*>|"
+    r"^(changeme|change_me|changeit|example|placeholder|dummy|test|xxx+|<[^>]*>|"
     r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|your[_-].*|redacted|\*+)$",
     re.IGNORECASE,
 )
 # ALL_CAPS_SNAKE (case-SENSITIVE — must live outside the IGNORECASE
 # regex) is an env-var name reference, not a secret value.
-_ENVVAR_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]{5,}$")
+_ENVVAR_NAME_RE = re.compile(r"^_*[A-Z][A-Z0-9_]{5,}_*$")
 
 
 def _tracked_files() -> list[Path]:
@@ -67,11 +82,15 @@ def _tracked_files() -> list[Path]:
             return [ROOT / line for line in out.stdout.splitlines() if line.strip()]
     except (OSError, subprocess.SubprocessError):
         pass
-    return [
-        p
-        for p in ROOT.rglob("*")
-        if p.is_file() and not any(part in SKIP_PARTS for part in p.parts)
-    ]
+    # os.walk with in-place dir pruning — rglob descends into skipped trees
+    # (runtime/, mutants/, node_modules can hold millions of entries on a
+    # bind-mounted repo) and stats every file before the filter runs.
+    files: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_PARTS]
+        for name in filenames:
+            files.append(Path(dirpath) / name)
+    return files
 
 
 def _is_placeholder(value: str) -> bool:

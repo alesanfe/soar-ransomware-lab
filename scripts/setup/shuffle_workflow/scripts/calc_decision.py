@@ -516,18 +516,24 @@ if score >= 80 or verdict == "malicious":
 else:
     decision = "observe"
 
-result = {
-    "score": score,
-    "verdict": verdict,
-    "decision": decision,
-    "factors": factors,
-    "misp_ioc_count": misp_ioc_count,
-    "misp_ioc_types": misp_ioc_types,
-    "tenzir_events": len(tenzir_events),
-    "tenzir_suspicious": tenzir_suspicious,
-    "network_connections": len(network_connections),
-    "network_suspicious": network_suspicious,
-    "loki_matches": loki_matches,
-    "loki_patterns": loki_patterns_found,
-}
-print(json.dumps(result))
+# D2 gate: a rejected alert must not produce a decision — a stale severity/
+# confidence could otherwise score into "contain" and fire containment.
+# Emit the standard skip envelope; downstream nodes guard on .decision.
+if norm.get("ok") is not True:
+    print(json.dumps({"status": "skipped", "skipped": "SKIPPED_INPUT_REJECTED"}))
+else:
+    result = {
+        "score": score,
+        "verdict": verdict,
+        "decision": decision,
+        "factors": factors,
+        "misp_ioc_count": misp_ioc_count,
+        "misp_ioc_types": misp_ioc_types,
+        "tenzir_events": len(tenzir_events),
+        "tenzir_suspicious": tenzir_suspicious,
+        "network_connections": len(network_connections),
+        "network_suspicious": network_suspicious,
+        "loki_matches": loki_matches,
+        "loki_patterns": loki_patterns_found,
+    }
+    print(json.dumps(result))

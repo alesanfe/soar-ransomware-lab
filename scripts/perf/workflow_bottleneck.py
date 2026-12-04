@@ -36,7 +36,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from soar_lab.application.use_cases.node_timing_extractor import NodeTimingExtractor
+from soar_lab.infrastructure.monitoring.node_timing_extractor import NodeTimingExtractor
 from soar_lab.security.tls_config import ca_verify
 
 OPENSEARCH_URL = os.environ.get("OPENSEARCH_URL", "https://opensearch:9200")
@@ -108,7 +108,7 @@ def _alert_timestamp(execution: dict[str, Any]) -> float | None:
         try:
             from datetime import datetime
 
-            return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+            return datetime.fromisoformat(ts).timestamp()
         except (TypeError, ValueError):
             return None
     return None

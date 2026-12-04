@@ -164,7 +164,7 @@ if [ -z "$pinning_violations" ]; then
     ok "image pinning (no :latest/untagged in logging compose)"
 else
     bad "image pinning"
-    echo "$pinning_violations" | sed 's/^/       /'
+    echo "       ${pinning_violations//$'\n'/$'\n'       }"
 fi
 
 # 9) SeaweedFS scripts are LF (CRLF breaks `set -e` shebang parsing — a bug
@@ -182,7 +182,7 @@ if [ -z "$crlf" ]; then
     ok "seaweedfs scripts use LF endings"
 else
     bad "seaweedfs scripts use LF endings"
-    echo "$crlf" | sed 's/^/       /'
+    echo "       ${crlf//$'\n'/$'\n'       }"
 fi
 
 # 10) Secrets regression scan when gitleaks is available (optional locally,

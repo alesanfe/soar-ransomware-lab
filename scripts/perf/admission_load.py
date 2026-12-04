@@ -58,6 +58,7 @@ async def _post(session: aiohttp.ClientSession, i: int, run_id: str) -> tuple[fl
         "event_type": "ransomware_detection",
         "hostname": f"perf-host-{i % 10}",
         "src_ip": f"192.168.99.{i % 250 + 1}",
+        "domain": f"c2-load-{i % 200}.example.invalid",
         "hash": f"{i:064x}",
         "severity": 2,
         "source": "admission-load-probe",

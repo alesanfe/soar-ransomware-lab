@@ -107,6 +107,8 @@ emailAddress = $EMAIL
 # trusted or https errors are ignored.
 keyUsage = digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth
+# PKI-ZERO: every leaf carries the CRL location (shared certs mount).
+crlDistributionPoints = URI:file:///opt/certs/crl.pem
 subjectAltName = @alt_names
 
 [alt_names]
@@ -163,6 +165,7 @@ emailAddress = $EMAIL
 [v3_req]
 keyUsage = digitalSignature, keyEncipherment
 extendedKeyUsage = clientAuth
+crlDistributionPoints = URI:file:///opt/certs/crl.pem
 EOF
 
     # Generate private key
@@ -186,6 +189,44 @@ EOF
     rm -f "$CERT_DIR/${client_name}.csr" "$config_file"
     
     log "INFO" "Client certificate for $client_name generated successfully"
+}
+
+# PKI-ZERO: openssl-ca compatible db + initial empty CRL. The renewer
+# keeps crl.pem fresh; revoke_cert.sh adds revoked serials to it.
+init_ca_db() {
+    mkdir -p "$CERT_DIR/ca-db"
+    [ -f "$CERT_DIR/ca-db/index.txt" ] || : > "$CERT_DIR/ca-db/index.txt"
+    [ -f "$CERT_DIR/ca-db/crlnumber" ] || echo 1000 > "$CERT_DIR/ca-db/crlnumber"
+    [ -f "$CERT_DIR/ca-db/serial" ] || cp "$CERT_DIR/ca.srl" "$CERT_DIR/ca-db/serial" 2>/dev/null \
+        || echo 1000 > "$CERT_DIR/ca-db/serial"
+    cat > "$CERT_DIR/ca-db/ca.cnf" << EOF
+[ca]
+default_ca = lab
+[lab]
+database = $CERT_DIR/ca-db/index.txt
+new_certs_dir = $CERT_DIR
+certificate = $CERT_DIR/ca.crt
+private_key = $CERT_DIR/ca.key
+serial = $CERT_DIR/ca-db/serial
+crlnumber = $CERT_DIR/ca-db/crlnumber
+default_md = sha256
+default_crl_days = 30
+default_days = 365
+policy = policy_any
+[policy_any]
+commonName = supplied
+EOF
+    chmod 600 "$CERT_DIR/ca-db/index.txt" "$CERT_DIR/ca-db/crlnumber" 2>/dev/null || true
+}
+
+generate_crl() {
+    init_ca_db
+    if openssl ca -config "$CERT_DIR/ca-db/ca.cnf" -gencrl \
+            -out "$CERT_DIR/crl.pem" 2>/dev/null; then
+        log "INFO" "CRL generated: $CERT_DIR/crl.pem"
+    else
+        log "WARN" "CRL generation failed — cert-renewer will retry"
+    fi
 }
 
 # Function to verify certificates
@@ -393,6 +434,10 @@ main() {
     
     # Create certificate bundle
     create_bundle
+    
+    # PKI-ZERO: CA db + initial CRL (empty — revocation is via
+    # scripts/maintenance/revoke_cert.sh)
+    generate_crl
     
     # Verify all certificates
     verify_certificates

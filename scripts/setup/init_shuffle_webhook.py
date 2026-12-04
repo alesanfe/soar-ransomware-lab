@@ -219,9 +219,31 @@ def init_shuffle_webhook():
     _wf_hash = hashlib.sha256(
         json.dumps(wf_def, sort_keys=True, default=str).encode()
     ).hexdigest()
-    shuffle_setup.save_webhook_info(
+    _info_path = shuffle_setup.save_webhook_info(
         trigger_id, wf_id, org_id, webhook_url_internal, webhook_url,
         workflow_hash=_wf_hash,
+    )
+
+    # ── 19b. Consistency check: the saved pair must resolve — a stale or
+    # mismatched workflow_id makes every test poll a workflow with no
+    # executions (symptom: mysterious wait timeouts hours later). Fail at
+    # setup time instead.
+    _check = session.get(
+        f"{wf_config.SHUFFLE_URL}/api/v1/workflows/{wf_id}", timeout=30
+    )
+    assert _check.status_code == 200, (
+        f"webhook_info consistency check failed: workflow {wf_id} not "
+        f"resolvable (HTTP {_check.status_code})"
+    )
+    _info_back = {}
+    if os.path.exists(_info_path):
+        with open(_info_path, encoding="utf-8") as _f:
+            _info_back = json.load(_f)
+    assert _info_back.get("workflow_id") == wf_id and _info_back.get(
+        "trigger_id"
+    ) == trigger_id, (
+        "webhook_info.json does not round-trip the created "
+        f"{wf_id}/{trigger_id} pair"
     )
 
     # ── 20. Print summary ──────────────────────────────────────────────────────

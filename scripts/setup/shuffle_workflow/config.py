@@ -58,6 +58,9 @@ INTERNAL_SERVICE_TOKEN = os.environ.get("INTERNAL_SERVICE_TOKEN", "")
 CONTAINMENT_SERVICE_TOKEN = os.environ.get("CONTAINMENT_SERVICE_TOKEN", "")
 CACHE_SERVICE_TOKEN = os.environ.get("CACHE_SERVICE_TOKEN", "")
 CALLBACK_SERVICE_TOKEN = os.environ.get("CALLBACK_SERVICE_TOKEN", "")
+# D4: bootstrap identity for /api/v1/secrets — the ONLY credential
+# embedded in the workflow; every other secret resolves at runtime.
+SECRETS_SERVICE_TOKEN = os.environ.get("SECRETS_SERVICE_TOKEN", "")
 # HMAC keys — different per direction (HMAC requirement).
 ALERT_SIGNING_KEY = os.environ.get("ALERT_SIGNING_KEY", "")
 ALERT_SIGNING_KEY_ID = os.environ.get("ALERT_SIGNING_KEY_ID", "api-forward-1")

@@ -7,6 +7,7 @@ This module provides the session- and client-level utilities used by
 from __future__ import annotations
 
 import logging
+import os
 import time
 from typing import Any
 
@@ -89,6 +90,12 @@ def create_shuffle_session() -> requests.Session:
     )
     login_resp.raise_for_status()
     api_key = login_resp.json().get("api_key", "")
+    if not api_key:
+        # Shuffle 2.x login returns a session cookie, not an api_key —
+        # REST routes still require a Bearer apikey. Use the persisted
+        # SHUFFLE_DEFAULT_APIKEY so validate_api_key's fast-path probe
+        # succeeds instead of rotating the key on every run.
+        api_key = os.environ.get("SHUFFLE_DEFAULT_APIKEY", "")
     if api_key:
         session.headers.update({HEADER_AUTHORIZATION: f"{AUTH_BEARER_PREFIX} {api_key}"})
     return session

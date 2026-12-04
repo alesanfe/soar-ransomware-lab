@@ -180,7 +180,7 @@ def main():
 
     print()
     print("=== Observability ===")
-    ok &= http_check("Grafana", build_url("http", "GRAFANA_PORT"))
+    ok &= http_check("Grafana", build_url("https", "GRAFANA_PORT"), ca_bundle=lab_ca)
 
     print()
     print("=== Infrastructure ===")

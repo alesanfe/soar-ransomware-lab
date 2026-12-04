@@ -40,11 +40,24 @@ def _pct(sorted_vals: list[float], q: float) -> float:
 
 
 def load_records(paths: list[str]) -> list[dict[str, Any]]:
-    """Merge ``records`` lists from one or more report files."""
+    """Merge ``records`` lists from one or more report files.
+
+    Unreadable/truncated files (crashed writers leave zero-byte or
+    partial JSON) are skipped with a warning — one bad file must not
+    sink an otherwise valid trend report.
+    """
     records: list[dict[str, Any]] = []
+    skipped = 0
     for p in paths:
-        data = json.loads(Path(p).read_text())
+        try:
+            data = json.loads(Path(p).read_text())
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"WARN: skipping unreadable {p}: {exc}", file=sys.stderr)
+            skipped += 1
+            continue
         records.extend(data.get("records", data if isinstance(data, list) else []))
+    if skipped:
+        print(f"WARN: {skipped} file(s) skipped", file=sys.stderr)
     return records
 
 

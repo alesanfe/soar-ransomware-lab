@@ -135,6 +135,9 @@ def scan_repo() -> int:
                         continue  # unquoted value in code -> identifier/call
                     if IDENTIFIER.fullmatch(value):
                         continue  # variable name, not a literal secret
+                    if m.group("name").endswith("_FILE") and "/" in value:
+                        continue  # *_FILE indirection -> secret lives in a
+                        # mounted file (Docker secrets); value is a path.
                     if PLACEHOLDER.search(value) or _entropy(value) < 3.5:
                         continue
                     print(f"FIND  {rel}:{lineno}  {m.group('name')} = <redacted>")

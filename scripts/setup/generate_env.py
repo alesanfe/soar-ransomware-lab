@@ -171,6 +171,8 @@ GENERATORS: dict[str, callable] = {
     "SIEM_WEBHOOK_TOKEN": lambda: generate_webhook_token(48),
     "EDR_SIM_TOKEN": lambda: generate_webhook_token(48),
     "FIREWALL_SIM_TOKEN": lambda: generate_webhook_token(48),
+    "BACKUP_S3_SECRET_KEY": lambda: generate_misp_hex_key(48),
+    "BACKUP_PASSPHRASE": lambda: generate_misp_hex_key(64),
 }
 
 
@@ -306,6 +308,7 @@ datasources:
         "{api_url}": os.environ.get("API_URL", "http://api:8000"),
     }.items():
         rendered = rendered.replace(placeholder, value)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(rendered, encoding="utf-8")
 
 

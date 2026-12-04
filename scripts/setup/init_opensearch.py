@@ -31,15 +31,23 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from soar_lab.security.tls_config import ca_verify
 
 OS_URL = os.environ.get("OPENSEARCH_URL", "https://opensearch:9200").rstrip("/")
 OSD_URL = os.environ.get("OPENSEARCH_DASHBOARDS_URL", "http://opensearch-dashboards:5601").rstrip(
     "/"
 )
-OS_USER = os.environ.get("OPENSEARCH_USERNAME", "admin")
-OS_PASSWORD = os.environ.get("OPENSEARCH_PASSWORD", "")
+OS_USER = os.environ.get(
+    "OPENSEARCH_USERNAME", os.environ.get("SHUFFLE_OPENSEARCH_USERNAME", "admin")
+)
+# Inside soar_api only SHUFFLE_OPENSEARCH_* is exported; on the host the
+# OPENSEARCH_* vars must be provided explicitly (see module docstring).
+OS_PASSWORD = os.environ.get(
+    "OPENSEARCH_PASSWORD", os.environ.get("SHUFFLE_OPENSEARCH_PASSWORD", "")
+)
 
 _verify = ca_verify()
 if isinstance(_verify, str):

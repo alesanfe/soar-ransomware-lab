@@ -24,12 +24,15 @@ try:
             obj = json.loads(obj["message"])
         except Exception:
             pass
-    body = obj.get("body", obj)
-    job_id = body.get("id") or body.get("_id") or body.get("jobId")
-    status = body.get("status") or obj.get("status", "unknown")
-    if not job_id:
-        logger.warning(f"WARN: Cortex IP job did not return a job id (status={status})")
+    if isinstance(obj, dict) and obj.get("status") == "skipped":
+        print(f"SKIPPED: {obj.get('body', {}).get('skipped', 'no reason')}")
     else:
-        print(f"OK: cortex_ip_job_id={job_id}")
+        body = obj.get("body", obj)
+        job_id = body.get("id") or body.get("_id") or body.get("jobId")
+        status = body.get("status") or obj.get("status", "unknown")
+        if not job_id:
+            logger.warning(f"WARN: Cortex IP job did not return a job id (status={status})")
+        else:
+            print(f"OK: cortex_ip_job_id={job_id}")
 except Exception as e:
     logger.warning(f"WARN: Cortex IP verification failed (non-critical): {e}")

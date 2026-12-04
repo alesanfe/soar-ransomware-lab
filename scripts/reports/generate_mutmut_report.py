@@ -26,9 +26,20 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+
+def load_mutmut_config(pyproject: Path = Path("pyproject.toml")) -> dict[str, Any]:
+    """Read the real ``[tool.mutmut]`` table so the report reflects the
+    actual scope that ran — never a hardcoded guess."""
+    try:
+        with pyproject.open("rb") as fh:
+            return tomllib.load(fh).get("tool", {}).get("mutmut", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -436,6 +447,7 @@ def generate_markdown_report(
     run_info: dict[str, Any],
     output_path: Path,
     equivalents: dict[str, str] | None = None,
+    mutmut_config: dict[str, Any] | None = None,
 ) -> None:
     """Generate the comprehensive Markdown report."""
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
@@ -471,7 +483,10 @@ def generate_markdown_report(
     lines.append(
         f"Environment: Docker container `soar_api` ({os.uname().nodename if hasattr(os, 'uname') else 'linux'})"
     )
-    lines.append("Source mutated: `src/soar_lab/`")
+    scope = mutmut_config.get("source_paths") or ["src/soar_lab/"]
+    lines.append(
+        "Source mutated: " + ", ".join(f"`{p}`" for p in scope)
+    )
     lines.append("")
     lines.append("---")
     lines.append("")
@@ -639,18 +654,8 @@ def generate_markdown_report(
     lines.append("")
     lines.append("```toml")
     lines.append("[tool.mutmut]")
-    lines.append(
-        'source_paths = ["src/soar_lab/security/", "src/soar_lab/resilience/", "src/soar_lab/domain/"]'
-    )
-    lines.append(
-        'pytest_add_cli_args = ["-q", "--tb=no", "--timeout=30", "--no-cov", "-o", "addopts=",'
-        ' "-o", "pythonpath=.", "-p", "no:cacheprovider"]'
-    )
-    lines.append('pytest_add_cli_args_test_selection = ["tests/unit/"]')
-    lines.append(
-        'do_not_mutate = ["src/soar_lab/__init__.py", "*/scripts/*", "*/tests/*", "*/ports/*"]'
-    )
-    lines.append('also_copy = ["scripts/", "src/", "detections/", ".env.example"]')
+    for key, value in (mutmut_config or {}).items():
+        lines.append(f"{key} = {json.dumps(value)}")
     lines.append("```")
     lines.append("")
 
@@ -716,11 +721,11 @@ def generate_markdown_report(
     lines.append("## How to reproduce")
     lines.append("")
     lines.append("```bash")
-    lines.append("# Inside the Docker container (soar_api):")
-    lines.append("# mutmut is installed via pyproject.toml [project.optional-dependencies] quality")
+    lines.append("# Inside the Docker container (soar_api) — runs the scope configured")
+    lines.append("# in [tool.mutmut] of the CWD's pyproject.toml (point source_paths at a")
+    lines.append("# single module for a targeted run):")
     lines.append("python -m mutmut run")
     lines.append("python -m mutmut results")
-    lines.append("python -m mutmut show all")
     lines.append("")
     lines.append("# Or from the host:")
     lines.append("make mutation")
@@ -767,6 +772,14 @@ def main() -> int:
         print("==> Running mutmut (this may take 60-180 minutes)...")
         # mutmut 3.x reads config from [tool.mutmut] in pyproject.toml
         # keys: paths_to_mutate, runner_command, do_not_mutate
+        # BUG-066 workaround: mutmut's copy_also_copy_files() copies
+        # single files without creating parent dirs — pre-create the
+        # parents for every FILE entry in also_copy or the run crashes.
+        cfg = load_mutmut_config()
+        for entry in cfg.get("also_copy", []):
+            src = Path(entry)
+            if src.is_file():
+                (Path("mutants") / src.parent).mkdir(parents=True, exist_ok=True)
         rc, stdout, stderr = run_cmd(
             [
                 sys.executable,
@@ -847,6 +860,7 @@ def main() -> int:
         run_info=run_info,
         output_path=report_path,
         equivalents=equivalents,
+        mutmut_config=load_mutmut_config(),
     )
 
     # Step 6: Save JSON summary

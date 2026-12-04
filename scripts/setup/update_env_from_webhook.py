@@ -12,6 +12,7 @@ import base64
 import json
 import logging
 import os
+import ssl
 import urllib.request
 from pathlib import Path
 
@@ -97,13 +98,26 @@ def es_url_and_auth(env: dict[str, str]) -> tuple[str, tuple[str, str] | None]:
     return url, auth
 
 
+def _ssl_context() -> ssl.SSLContext | None:
+    """Lab-CA-aware TLS context — OpenSearch serves HTTPS with the internal
+    PKI, so plain urlopen verification fails unless the lab CA is provided."""
+    for ca in (
+        Path("infra/docker/config/certs/ca.crt"),
+        REPO_ROOT / "infra/docker/config/certs/ca.crt",
+        Path("/app/certs/ca.crt"),
+    ):
+        if ca.exists():
+            return ssl.create_default_context(cafile=str(ca))
+    return None
+
+
 def es_get_json(url: str, auth=None) -> dict | None:
     req = urllib.request.Request(url, method="GET")
     if auth:
         token = base64.b64encode(f"{auth[0]}:{auth[1]}".encode()).decode()
         req.add_header("Authorization", f"Basic {token}")
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310
+        with urllib.request.urlopen(req, timeout=15, context=_ssl_context()) as resp:  # nosec B310
             return json.loads(resp.read().decode("utf-8"))
     except Exception as exc:
         logger.warning("  [update_env] WARN: %s -> %s", url, exc)

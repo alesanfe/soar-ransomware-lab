@@ -28,9 +28,12 @@ from __future__ import annotations
 import json
 import os
 import re
+import ssl
 import sys
 import urllib.request
 from typing import Any
+
+from soar_lab.security.tls_config import ca_verify
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + "/shuffle_workflow")
 try:
@@ -50,9 +53,18 @@ RESERVED_PREFIXES = ("exec.", "node.", "shuffle_var.")
 RESERVED_WORDS = {"exec", "node", "shuffle_var"}
 
 
+def _ssl_context() -> ssl.SSLContext:
+    verify = ca_verify()
+    if isinstance(verify, str):
+        return ssl.create_default_context(cafile=verify)
+    if verify:
+        return ssl.create_default_context()
+    return ssl._create_unverified_context()
+
+
 def _get(url: str, apikey: str) -> Any:
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {apikey}"})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=30, context=_ssl_context()) as r:
         return json.loads(r.read())
 
 

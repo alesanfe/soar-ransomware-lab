@@ -82,27 +82,63 @@ def cortex_headers(use_basic=False):
 def cortex_request(method, path, json_data=None, retries=3, delay=3, timeout=60):
     url = f"{CORTEX_URL}/api/{path}"
     use_basic = False
-    for attempt in range(1, retries + 1):
+    attempt = 0
+    while attempt < retries:
+        attempt += 1
         headers = cortex_headers(use_basic=use_basic)
         if json_data is not None:
             headers[HEADER_CONTENT_TYPE] = CONTENT_TYPE_JSON
         try:
             resp = requests.request(method, url, headers=headers, json=json_data, timeout=timeout)
-            if resp.status_code == 401 and CORTEX_API_KEY and not use_basic:
-                logger.warning(
-                    f"  Cortex Bearer auth failed for /api/{path}; falling back to basic auth."
-                )
-                use_basic = True
-                continue
-            if resp.status_code in (200, 201, 204, 409):
-                return resp
-            # 4xx/5xx other than 409 should not block make up; return the response
-            return resp
         except Exception as e:
             logger.warning(f"  Cortex {method} /api/{path} attempt {attempt} failed: {e}")
             if attempt < retries:
                 time.sleep(delay)
+            continue
+        if resp.status_code == 401 and CORTEX_API_KEY and not use_basic:
+            logger.warning(
+                f"  Cortex Bearer auth failed for /api/{path}; falling back to basic auth."
+            )
+            use_basic = True
+            # The bearer->basic fallback must not consume a retry: callers
+            # pass retries=1 expecting the basic-auth attempt to still run.
+            attempt -= 1
+            continue
+        if resp.status_code in (200, 201, 204, 409):
+            return resp
+        # 4xx/5xx other than 409 should not block make up; return the response
+        return resp
     return None
+
+
+def org_analyzers():
+    """Return the analyzers enabled for the lab organisation.
+
+    ``GET /api/analyzer`` (Bearer) only lists the API-key org's subset —
+    analyzers installed by ``cortex_setup.py`` under the Shuffle org are
+    invisible there, so DUP detection and the config-repair pass must use
+    the org-scoped endpoint (basic auth + ``X-Organisation``), the same
+    view ``e2e_preflight.check_analyzer_service_params`` validates.
+    """
+    org = _env.get("SHUFFLE_ORG_ID") or os.environ.get("SHUFFLE_ORG_ID", "")
+    headers = {
+        HEADER_AUTHORIZATION: f"{AUTH_BASIC_PREFIX} {CORTEX_BASIC_AUTH}",
+        HEADER_ACCEPT: CONTENT_TYPE_JSON,
+    }
+    if org:
+        headers["X-Organisation"] = org
+    try:
+        resp = requests.get(
+            f"{CORTEX_URL}/api/organization/analyzer?range=0-500",
+            headers=headers,
+            verify=ca_verify(),
+            timeout=30,
+        )
+        if resp.ok and isinstance(resp.json(), list):
+            return resp.json()
+    except Exception as e:
+        logger.warning(f"  org analyzer query failed: {e}")
+    return []
 
 
 def misp_request(method, path, json_data=None, retries=10, delay=5, timeout=30):
@@ -142,14 +178,20 @@ print("=" * 60)
 r = cortex_request("GET", "analyzerdefinition")
 definitions = r.json() if r and r.ok else []
 
-# Load currently installed analyzers to avoid duplicate/conflicting POSTs
-r_installed = cortex_request("GET", "analyzer")
+# Load currently installed analyzers to avoid duplicate/conflicting POSTs.
+# Prefer the org-scoped list — /api/analyzer (Bearer) only returns the
+# API-key org's subset and misses analyzers already enabled for the lab org.
+_org_list = org_analyzers()
+if _org_list:
+    installed_source = _org_list
+else:
+    r_installed = cortex_request("GET", "analyzer")
+    installed_source = r_installed.json() if r_installed and r_installed.ok else []
 installed_map = {}
-if r_installed and r_installed.ok:
-    for a in r_installed.json():
-        installed_map[
-            a.get("workerDefinitionId") or a.get("analyzerDefinitionId") or a.get("name")
-        ] = a
+for a in installed_source:
+    installed_map[
+        a.get("workerDefinitionId") or a.get("analyzerDefinitionId") or a.get("name")
+    ] = a
 
 # Avoid analyzers that require external API keys or credentials
 CREDENTIAL_NAMES = {"api_key", "key", "username", "password", "token", "secret"}
@@ -160,6 +202,31 @@ GLOBAL_ITEMS = ("max_tlp", "max_pap", "proxy_http", "proxy_https", "auto_extract
 # because they declare non-credential required config — e.g. FileInfo_8_0's
 # `manalyze_enable` boolean toggle. These get installed with their declared
 # defaultValue for each required item.
+# Multi-flavor analyzers share one docker image across service variants;
+# the worker requires ``configuration.service`` to pick the flavor and
+# fails every job with "Service parameter is missing" when absent. The
+# analyzerdefinition API strips the image's static ``config`` block, so
+# ``a.get("config")`` is always empty — the selectors below were verified
+# against each image's ``<Name>/<Name>.json`` (unversioned definition
+# names; installed instances carry a ``_X_Y`` version suffix).
+SERVICE_CONFIG = {
+    "Mnemonic_pDNS_Public": "public",
+    "Mnemonic_pDNS_Closed": "closed",
+    "Hashdd_Status": "status",
+    "Hashdd_Detail": "detail",
+    "DShield_lookup": "query",
+    "GoogleDNS_resolve": "get",
+    "ValidateObservable": "validateObservable",
+}
+
+
+def _service_for(name):
+    for base, svc in SERVICE_CONFIG.items():
+        if name == base or name.startswith(base + "_"):
+            return svc
+    return None
+
+
 FORCE_INSTALL_IDS = {"FileInfo_8_0"}
 
 
@@ -241,6 +308,13 @@ for a in useful:
             "check_tlp": False,
             "check_pap": False,
             "auto_extract_artifacts": False,
+            # NOTE: ``service`` is deliberately NOT sent here — Cortex
+            # validates configuration keys against the worker's declared
+            # configItems at install time and rejects unknown keys with
+            # HTTP 500 ``Unknown attribute worker.config: "service"``.
+            # Multi-flavor selectors are applied by the PATCH repair pass
+            # below, which Cortex accepts for already-installed analyzers.
+            **a.get("config", {}),
             **a.get("_extra_config", {}),
         },
     }
@@ -260,8 +334,68 @@ for a in useful:
     else:
         logger.error(f"  [ERR] {aid} HTTP {ri.status_code}: {ri.text[:80]}")
 
-r2 = cortex_request("GET", "analyzer")
-installed_list = r2.json() if r2 and r2.ok else []
+# Repair pass: analyzers installed before the `config` merge above run
+# without their `service` selector and fail every job with
+# "Service parameter is missing". PATCH the missing keys onto the live
+# instance — idempotent and non-fatal if Cortex rejects the update.
+# Iterate the org-scoped list: /api/analyzer misses lab-org analyzers
+# installed by cortex_setup.py (the exact set preflight validates).
+def_map = {
+    d.get("id") or d.get("workerDefinitionId"): d for d in definitions
+}
+installed_list = org_analyzers() or installed_source
+for inst in installed_list:
+    defn = def_map.get(
+        inst.get("workerDefinitionId") or inst.get("analyzerDefinitionId")
+    )
+    static = dict((defn or {}).get("config") or {})
+    svc = _service_for(inst.get("name", ""))
+    if svc and "service" not in static:
+        static["service"] = svc
+    if not static:
+        continue
+    current = inst.get("configuration", {})
+    # `current.get(k) is None` treats explicit-null entries (Cortex stores
+    # unset optional params as null, e.g. "service": null) as missing —
+    # a plain `k not in current` check would skip the repair entirely.
+    missing = {
+        k: v for k, v in static.items() if current.get(k) is None
+    }
+    if not missing:
+        continue
+    # PATCH must carry the org context — Bearer /api/analyzer only sees the
+    # API-key org's subset, so org-analyzer ids would 404 or patch the
+    # wrong tenant without X-Organisation + basic auth.
+    org = _env.get("SHUFFLE_ORG_ID") or os.environ.get("SHUFFLE_ORG_ID", "")
+    patch_headers = {
+        HEADER_AUTHORIZATION: f"{AUTH_BASIC_PREFIX} {CORTEX_BASIC_AUTH}",
+        HEADER_CONTENT_TYPE: CONTENT_TYPE_JSON,
+        HEADER_ACCEPT: CONTENT_TYPE_JSON,
+    }
+    if org:
+        patch_headers["X-Organisation"] = org
+    try:
+        rp = requests.patch(
+            f"{CORTEX_URL}/api/analyzer/{inst['id']}",
+            headers=patch_headers,
+            json={"configuration": {**current, **missing}},
+            verify=ca_verify(),
+            timeout=30,
+        )
+    except Exception as e:
+        logger.warning(f"  [WARN] {inst.get('name','?')} PATCH failed: {e}")
+        continue
+    if rp.ok:
+        logger.info(
+            f"  [FIX] {inst.get('name','?')} patched config: +{sorted(missing)}"
+        )
+    else:
+        logger.warning(
+            f"  [WARN] {inst.get('name','?')} missing config {sorted(missing)}; "
+            f"PATCH failed (HTTP {rp.status_code if rp else 'none'}) — "
+            "re-enable the analyzer in Cortex"
+        )
+
 logger.info(f"\nAnalyzers installed: {len(installed_list)}")
 for a in installed_list[:8]:
     logger.info(f"  {a.get('name', '?'):35} datatypes: {a.get('dataTypeList', [])}")

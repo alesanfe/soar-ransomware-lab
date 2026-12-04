@@ -9,6 +9,7 @@ text via :mod:`script_loader` so they live as real ``.py`` files in
 from __future__ import annotations
 
 import base64
+import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any
@@ -21,7 +22,6 @@ logger = logging.getLogger(__name__)
 
 # ── Action IDs (stable identifiers Shuffle depends on) ────────────────────────
 ACT_NORMALIZE = "act_normalize_inputs"
-ACT_BUILD_CASE_JSON = "act_build_case_json"  # legacy id, node fused into normalize_inputs
 ACT_THEHIVE = "act_thehive_create_case"
 ACT_THEHIVE_TASK = "act_thehive_add_task"
 ACT_VERIFY_TASK = "act_verify_task"
@@ -63,7 +63,6 @@ ACT_MARK_FP = "act_mark_false_positive"
 ACT_UPDATE_INPROGRESS = "act_update_inprogress"
 ACT_NOTIFY_CRITICAL = "act_notify_critical"
 ACT_NOTIFY_INFO = "act_notify_info"
-ACT_BUILD_HIVE_SUMMARY = "act_build_hive_summary"  # legacy id — node fused into calc_mttr
 ACT_ENRICH_CASE = "act_enrich_case"
 
 TRIGGER_NODE = "webhook_trigger"
@@ -119,6 +118,26 @@ def _tenzir_headers() -> str:
     return hdr
 
 
+def _tenzir_headers_json() -> str:
+    """Same headers as a JSON object for guarded service nodes.
+
+    D4: the token is a ``secret:`` reference resolved at runtime — the
+    workflow JSON no longer carries raw credentials.
+    """
+    hdrs = {"Content-Type": "application/json"}
+    if config.TENZIR_TOKEN:
+        hdrs["X-Tenzir-Token"] = "secret:tenzir_token"
+    return json.dumps(hdrs)
+
+
+def _redis_headers_json() -> str:
+    """Cache API headers as JSON — service token only when provisioned."""
+    hdrs = {"Content-Type": "application/json"}
+    if config.CACHE_SERVICE_TOKEN:
+        hdrs["X-Service-Token"] = "secret:cache_service_token"
+    return json.dumps(hdrs)
+
+
 def _cortex_basic_auth() -> str:
     """Build the Cortex Basic auth header value from the latest .env.full."""
     from .credentials import fetch_password_from_env
@@ -129,7 +148,6 @@ def _cortex_basic_auth() -> str:
 
 
 def cortex_guarded_action(
-    cortex_basic: str,
     app_id_shuffle_tools: str,
     aid: str,
     label: str,
@@ -154,7 +172,7 @@ def cortex_guarded_action(
             "__ANALYZER_URL__",
             f"{config.CORTEX_INT}/api/analyzer/{analyzer_id}/run",
         )
-        .replace("__AUTH__", cortex_basic)
+        .replace("__SECRETS_TOKEN__", config.SECRETS_SERVICE_TOKEN)
         .replace("__DTYPE__", dtype)
         .replace("__FIELD_TOKEN__", field_token)
     )
@@ -172,7 +190,6 @@ def _cortex_guarded(
 ) -> dict[str, Any]:
     """Thin wrapper passing the WorkflowContext through to cortex_guarded_action."""
     return cortex_guarded_action(
-        ctx.cortex_basic,
         ctx.app_id_shuffle_tools,
         aid,
         label,
@@ -181,6 +198,68 @@ def _cortex_guarded(
         dtype,
         position,
     )
+
+
+def _thehive_guarded(
+    ctx: WorkflowContext,
+    aid: str,
+    label: str,
+    method: str,
+    api_path: str,
+    body_json: str,
+    position: dict[str, Any],
+) -> dict[str, Any]:
+    """Build a guarded TheHive node (execute_python + thehive_call_guarded).
+
+    Native http nodes fire `//api/v1/case//task`-style calls whenever the
+    parent ``$thehive_create_case.message.body._id`` resolves empty
+    (rejected alert, failed create) — Shuffle 2.2.1 branch conditions can't
+    gate them (they never evaluate true), so the guard lives inside the
+    node script: empty case_id or unresolved ``$`` refs in the body skip
+    the call entirely (TC-18 bursts produced 400/403/404 spam + Retry
+    stack traces before this).
+    """
+    code = (
+        script_loader.load_script("thehive_call_guarded")
+        .replace("__NODE_LABEL__", label)
+        .replace("__THEHIVE_INT__", config.THEHIVE_INT)
+        .replace("__API_PATH__", api_path)
+        .replace("__METHOD__", method)
+        .replace("__SECRETS_TOKEN__", config.SECRETS_SERVICE_TOKEN)
+        .replace("__BODY_JSON__", body_json)
+    )
+    return execute_python_action(aid, label, code, position, ctx.app_id_shuffle_tools)
+
+
+def _service_guarded(
+    ctx: WorkflowContext,
+    aid: str,
+    label: str,
+    method: str,
+    service_url: str,
+    headers_json: str,
+    body_json: str,
+    position: dict[str, Any],
+) -> dict[str, Any]:
+    """Build a guarded external-service node (execute_python + service_call_guarded).
+
+    D2 short-circuit: the embedded script first reads
+    ``$normalize_inputs.message.ok`` — on a rejected alert that reference
+    never resolves (normalize raised) so the node emits a clean
+    ``{"status":"skipped"}`` SUCCESS result instead of either erroring on
+    unresolved ``$`` refs or, worse, firing the call with exec-level fields
+    that were never validated (BURST-* rejections still indexed docs).
+    """
+    code = (
+        script_loader.load_script("service_call_guarded")
+        .replace("__NODE_LABEL__", label)
+        .replace("__SERVICE_URL__", service_url)
+        .replace("__METHOD__", method)
+        .replace("__HEADERS_JSON__", headers_json)
+        .replace("__SECRETS_TOKEN__", config.SECRETS_SERVICE_TOKEN)
+        .replace("__BODY_JSON__", body_json)
+    )
+    return execute_python_action(aid, label, code, position, ctx.app_id_shuffle_tools)
 
 
 def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
@@ -193,11 +272,9 @@ def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
             ACT_NORMALIZE,
             "normalize_inputs",
             load("normalize_inputs")
-            .replace("__ALERT_SIGNING_KEY__", config.ALERT_SIGNING_KEY)
             .replace("__ALERT_KEY_ID__", config.ALERT_SIGNING_KEY_ID)
-            .replace("__CALLBACK_TOKEN__", config.CALLBACK_SERVICE_TOKEN)
-            .replace("__CALLBACK_HMAC_KEY__", config.CALLBACK_HMAC_KEY)
-            .replace("__CALLBACK_KEY_ID__", config.CALLBACK_HMAC_KEY_ID),
+            .replace("__CALLBACK_KEY_ID__", config.CALLBACK_HMAC_KEY_ID)
+            .replace("__SECRETS_TOKEN__", config.SECRETS_SERVICE_TOKEN),
             pos(250, 0),
             ctx.app_id_shuffle_tools,
         ),
@@ -212,7 +289,7 @@ def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
             "thehive_create_case",
             load("dedup_or_create_case")
             .replace("__THEHIVE_INT__", config.THEHIVE_INT)
-            .replace("__THEHIVE_KEY__", ctx.thehive_key),
+            .replace("__SECRETS_TOKEN__", config.SECRETS_SERVICE_TOKEN),
             pos(300, 0),
             ctx.app_id_shuffle_tools,
         ),
@@ -224,86 +301,44 @@ def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
             pos(300, -200),
             ctx.app_id_shuffle_tools,
         ),
-        # ── Node 3. TheHive: add hash observable ─────────────────────────────
-        action(
+        # ── Node 3. TheHive: add hash observable (guarded) ───────────────────
+        # Was a native http POST — fired `/case//observable` (403) whenever
+        # the parent case_id was empty. Guarded script skips instead.
+        _thehive_guarded(
+            ctx,
             ACT_THEHIVE_OBS_HASH,
             "thehive_obs_hash",
-            "http",
-            "1.4.0",
             "POST",
-            [
-                param(
-                    "url",
-                    f"{config.THEHIVE_INT}/api/v1/case/$thehive_create_case.message.body._id/observable",
-                ),
-                param(
-                    "headers",
-                    f"Content-Type: application/json\nAuthorization: Bearer {ctx.thehive_key}",
-                ),
-                param(
-                    "body",
-                    '{"dataType":"hash","data":"$exec.hash",'
-                    '"message":"Process hash from ransomware alert",'
-                    '"tlp":2,"ioc":true,"tags":["ransomware","hash"]}',
-                ),
-                param("timeout", "120"),
-            ],
+            "/api/v1/case/{CID}/observable",
+            '{"dataType":"hash","data":"$exec.hash",'
+            '"message":"Process hash from ransomware alert",'
+            '"tlp":2,"ioc":true,"tags":["ransomware","hash"]}',
             pos(300, -150),
-            app_id=ctx.app_id_http,
         ),
-        # ── Node 4. TheHive: add IP observable ───────────────────────────────
-        action(
+        # ── Node 4. TheHive: add IP observable (guarded) ─────────────────────
+        _thehive_guarded(
+            ctx,
             ACT_THEHIVE_OBS_IP,
             "thehive_obs_ip",
-            "http",
-            "1.4.0",
             "POST",
-            [
-                param(
-                    "url",
-                    f"{config.THEHIVE_INT}/api/v1/case/$thehive_create_case.message.body._id/observable",
-                ),
-                param(
-                    "headers",
-                    f"Content-Type: application/json\nAuthorization: Bearer {ctx.thehive_key}",
-                ),
-                param(
-                    "body",
-                    '{"dataType":"ip","data":"$exec.src_ip",'
-                    '"message":"Source IP from ransomware alert",'
-                    '"tlp":2,"ioc":true,"tags":["ransomware","ip"]}',
-                ),
-                param("timeout", "120"),
-            ],
+            "/api/v1/case/{CID}/observable",
+            '{"dataType":"ip","data":"$exec.src_ip",'
+            '"message":"Source IP from ransomware alert",'
+            '"tlp":2,"ioc":true,"tags":["ransomware","ip"]}',
             pos(300, 150),
-            app_id=ctx.app_id_http,
         ),
-        # ── Node 2. TheHive: add investigation task ──────────────────────────
-        action(
+        # ── Node 2. TheHive: add investigation task (guarded) ────────────────
+        _thehive_guarded(
+            ctx,
             ACT_THEHIVE_TASK,
             "thehive_add_task",
-            "http",
-            "1.4.0",
             "POST",
-            [
-                param(
-                    "url", f"{config.THEHIVE_INT}/api/v1/case/$thehive_create_case.message.body._id/task"
-                ),
-                param(
-                    "headers",
-                    f"Content-Type: application/json\nAuthorization: Bearer {ctx.thehive_key}",
-                ),
-                param(
-                    "body",
-                    '{"title":"$calc_task_title.message",'
-                    '"description":"Analyze hash and IP with Cortex and MISP.'
-                    ' Contain and preserve evidence.",'
-                    '"status":"Waiting","order":0,"flag":false}',
-                ),
-                param("timeout", "120"),
-            ],
+            "/api/v1/case/{CID}/task",
+            '{"title":"$calc_task_title.message",'
+            '"description":"Analyze hash and IP with Cortex and MISP.'
+            ' Contain and preserve evidence.",'
+            '"status":"Waiting","order":0,"flag":false}',
             pos(300, -250),
-            app_id=ctx.app_id_http,
         ),
         # ── Node 5. Cortex: hash job (guarded — skips on empty hash) ────────
         _cortex_guarded(
@@ -391,54 +426,39 @@ def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
             pos(990, 0),
             ctx.app_id_shuffle_tools,
         ),
-        # ── Node 7. MISP: create event ───────────────────────────────────────
-        action(
+        # ── Node 7. MISP: create event (guarded) ─────────────────────────────
+        # Was a native http POST with $exec fields — a rejected alert still
+        # minted a MISP event. Now gated on normalize.ok; empty observables
+        # are pruned out of the Attribute list before posting.
+        _service_guarded(
+            ctx,
             ACT_MISP_CREATE,
             "misp_create",
-            "http",
-            "1.4.0",
             "POST",
-            [
-                param("url", f"{config.MISP_INT}/events"),
-                param(
-                    "headers",
-                    "Content-Type: application/json\nAccept: application/json\nAuthorization: "
-                    + ctx.misp_key,
-                ),
-                param(
-                    "body",
-                    '{"info": "SOAR alert $exec.alert_id",'
-                    ' "threat_level_id": 3, "analysis": 0, "distribution": 0, '
-                    '"Attribute": [{"type": "sha256", "value": "$exec.hash",'
-                    ' "to_ids": true}, {"type": "ip-dst",'
-                    ' "value": "$exec.src_ip", "to_ids": true}]}',
-                ),
-                param("verify", "true"),
-                param("timeout", "180"),
-            ],
+            f"{config.MISP_INT}/events",
+            '{"Content-Type":"application/json","Accept":"application/json",'
+            '"Authorization":"secret:misp_api_key"}',
+            '{"info": "SOAR alert $normalize_inputs.message.alert_id",'
+            ' "threat_level_id": 3, "analysis": 0, "distribution": 0, '
+            '"Attribute": [{"type": "sha256", "value":'
+            ' "$normalize_inputs.message.hash", "to_ids": true},'
+            ' {"type": "ip-dst", "value":'
+            ' "$normalize_inputs.message.src_ip", "to_ids": true}]}',
             pos(940, 200),
-            app_id=ctx.app_id_http,
         ),
-        # ── Node 7a. MISP: search hash ───────────────────────────────────────
-        action(
+        # ── Node 7a. MISP: search hash (guarded) ─────────────────────────────
+        _service_guarded(
+            ctx,
             ACT_MISP,
             "misp_search",
-            "http",
-            "1.4.0",
             "POST",
-            [
-                param("url", f"{config.MISP_INT}/attributes/restSearch"),
-                param("headers", "Content-Type: application/json\nAuthorization: " + ctx.misp_key),
-                param(
-                    "body",
-                    '{"returnFormat": "json", "value": "$exec.hash",'
-                    ' "type": ["md5", "sha1", "sha256"], "limit": 10}',
-                ),
-                param("verify", "true"),
-                param("timeout", "180"),
-            ],
+            f"{config.MISP_INT}/attributes/restSearch",
+            '{"Content-Type":"application/json",'
+            '"Authorization":"secret:misp_api_key"}',
+            '{"returnFormat": "json",'
+            ' "value": "$normalize_inputs.message.hash",'
+            ' "type": ["md5", "sha1", "sha256"], "limit": 10}',
             pos(950, 200),
-            app_id=ctx.app_id_http,
         ),
         # ── Node 7b. verify_misp ─────────────────────────────────────────────
         execute_python_action(
@@ -456,27 +476,19 @@ def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
             pos(1190, -100),
             ctx.app_id_shuffle_tools,
         ),
-        # ── Node 8. ES: index alert ──────────────────────────────────────────
-        action(
+        # ── Node 8. ES: index alert (guarded) ────────────────────────────────
+        # Was a native http POST with $exec.alert_id — rejected alerts still
+        # indexed soar-alerts docs. Now gated on normalize.ok and doc id
+        # comes from the validated normalized alert_id (idempotent).
+        _service_guarded(
+            ctx,
             ACT_ES,
             "es_index",
-            "http",
-            "1.4.0",
             "POST",
-            [
-                param("url", f"{config.ES_INT}/soar-alerts/_doc/$exec.alert_id"),
-                param(
-                    "headers",
-                    f"Content-Type: application/json\nAuthorization: Basic {ctx.es_basic}",
-                ),
-                param("body", "$build_es_json.message"),
-                # Internal lab PKI — the worker trust store lacks the lab CA
-                # (same convention as the MISP http actions below).
-                param("verify", "true"),
-                param("timeout", "180"),
-            ],
+            f"{config.ES_INT}/soar-alerts/_doc/{{AID}}",
+            '{"Content-Type":"application/json","Authorization":"Basic secret:elasticsearch_basic"}',
+            "$build_es_json.message",
             pos(1200, -100),
-            app_id=ctx.app_id_http,
         ),
         # ── Node 8b. verify_es ───────────────────────────────────────────────
         execute_python_action(
@@ -518,35 +530,23 @@ def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
             pos(1400, 0),
             ctx.app_id_shuffle_tools,
         ),
-        # ── Node 31. TheHive: enrich case ────────────────────────────────────
+        # ── Node 31. TheHive: enrich case (guarded PATCH) ────────────────────
         # build_hive_summary is fused into calc_mttr (2026-11-07) — the node
         # emits {"mttr_seconds", "summary"}; summary arrives JSON-escaped so
         # it can be embedded inside this JSON body safely.
-        action(
+        _thehive_guarded(
+            ctx,
             ACT_ENRICH_CASE,
             "enrich_case",
-            "http",
-            "1.4.0",
             "PATCH",
-            [
-                param("url", f"{config.THEHIVE_INT}/api/v1/case/$thehive_create_case.message.body._id"),
-                param(
-                    "headers",
-                    f"Content-Type: application/json\nAuthorization: Bearer {ctx.thehive_key}",
-                ),
-                param(
-                    "body",
-                    '{"description": "$calc_mttr.message.summary",'
-                    ' "tags": ["ransomware", "soar-lab", "analyzed",'
-                    ' "tenzir", "network-watcher", "redis", "loki",'
-                    ' "mttr-calculated",'
-                    ' "alert_id:$normalize_inputs.message.alert_id",'
-                    ' "trace_id:$normalize_inputs.message.trace_id"]}',
-                ),
-                param("timeout", "120"),
-            ],
+            "/api/v1/case/{CID}",
+            '{"description": "$calc_mttr.message.summary",'
+            ' "tags": ["ransomware", "soar-lab", "analyzed",'
+            ' "tenzir", "network-watcher", "redis", "loki",'
+            ' "mttr-calculated",'
+            ' "alert_id:$normalize_inputs.message.alert_id",'
+            ' "trace_id:$normalize_inputs.message.trace_id"]}',
             pos(1800, 0),
-            app_id=ctx.app_id_http,
         ),
         # ── Node 11b. build_metrics_json ─────────────────────────────────────
         execute_python_action(
@@ -556,139 +556,88 @@ def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
             pos(1650, 0),
             ctx.app_id_shuffle_tools,
         ),
-        # ── Node 11. ES: index metrics ───────────────────────────────────────
-        # Use alert_id as document ID for idempotency (prevents duplicates on retries)
-        action(
+        # ── Node 11. ES: index metrics (guarded) ─────────────────────────────
+        # alert_id as document ID for idempotency (prevents duplicates on
+        # retries). Guarded: rejected alerts must not pollute soar-metrics.
+        _service_guarded(
+            ctx,
             ACT_INDEX_METRICS,
             "es_index_metrics",
-            "http",
-            "1.4.0",
             "POST",
-            [
-                param("url", f"{config.ES_INT}/soar-metrics/_doc/$exec.alert_id"),
-                param(
-                    "headers",
-                    f"Content-Type: application/json\nAuthorization: Basic {ctx.es_basic}",
-                ),
-                param("body", "$build_metrics_json.message"),
-                param("verify", "true"),
-                param("timeout", "180"),
-            ],
+            f"{config.ES_INT}/soar-metrics/_doc/{{AID}}",
+            '{"Content-Type":"application/json","Authorization":"Basic secret:elasticsearch_basic"}',
+            "$build_metrics_json.message",
             pos(1600, 0),
-            app_id=ctx.app_id_http,
         ),
-        # ── Node 18. Tenzir: create pipeline ─────────────────────────────────
-        action(
+        # ── Node 18. Tenzir: create pipeline (guarded) ───────────────────────
+        # Was a native http POST — a rejected alert still created a pipeline
+        # and left spawned app containers behind (Created orphans root cause).
+        _service_guarded(
+            ctx,
             ACT_TENZIR_ANALYZE,
             "tenzir_analyze",
-            "http",
-            "1.4.0",
             "POST",
-            [
-                param("url", f"{config.TENZIR_URL}/api/v0/pipeline/create"),
-                param("headers", _tenzir_headers()),
-                param(
-                    "body",
-                    '{"definition": "export | where hostname == \\"$exec.hostname\\" or '
-                    'src_ip == \\"$exec.src_ip\\" | head 100 | serve \\"$exec.alert_id\\"", '
-                    '"name": "tenzir-$exec.alert_id", "hidden": true, "ttl": "30s", '
-                    '"autostart": {"created": true}}',
-                ),
-                param("verify", "true"),
-                param("timeout", "30"),
-            ],
+            f"{config.TENZIR_URL}/api/v0/pipeline/create",
+            _tenzir_headers_json(),
+            '{"definition": "export | where hostname == '
+            '\\"$normalize_inputs.message.hostname\\" or '
+            'src_ip == \\"$normalize_inputs.message.src_ip\\" | head 100 | '
+            'serve \\"$normalize_inputs.message.alert_id\\"", '
+            '"name": "tenzir-$normalize_inputs.message.alert_id", '
+            '"hidden": true, "ttl": "30s", "autostart": {"created": true}}',
             pos(1600, -200),
-            app_id=ctx.app_id_http,
         ),
-        # ── Node 18b. Tenzir: fetch served results ───────────────────────────
-        action(
+        # ── Node 18b. Tenzir: fetch served results (guarded) ──────────────────
+        _service_guarded(
+            ctx,
             ACT_TENZIR_SERVE,
             "tenzir_serve",
-            "http",
-            "1.4.0",
             "POST",
-            [
-                param("url", f"{config.TENZIR_URL}/api/v0/serve"),
-                param("headers", _tenzir_headers()),
-                param(
-                    "body",
-                    '{"serve_id": "$exec.alert_id", "continuation_token": null, '
-                    '"timeout": "3s", "max_events": 100}',
-                ),
-                param("verify", "true"),
-                param("timeout", "30"),
-            ],
+            f"{config.TENZIR_URL}/api/v0/serve",
+            _tenzir_headers_json(),
+            '{"serve_id": "$normalize_inputs.message.alert_id", '
+            '"continuation_token": null, "timeout": "3s", "max_events": 100}',
             pos(1600, -150),
-            app_id=ctx.app_id_http,
         ),
-        # ── Node 19. Network Watcher ─────────────────────────────────────────
-        action(
+        # ── Node 19. Network Watcher (guarded) ───────────────────────────────
+        _service_guarded(
+            ctx,
             ACT_NETWORK_WATCH,
             "network_watch",
-            "http",
-            "1.4.0",
             "GET",
-            [
-                param(
-                    "url",
-                    "http://network-watcher:8080/api/connections?ip=$normalize_inputs.message.src_ip_enc&limit=50",
-                ),
-                param("headers", "Content-Type: application/json"),
-                param("verify", "true"),
-                param("timeout", "180"),
-            ],
+            "http://network-watcher:8080/api/connections"
+            "?ip=$normalize_inputs.message.src_ip_enc&limit=50",
+            '{"Content-Type": "application/json"}',
+            "",
             pos(1600, -100),
-            app_id=ctx.app_id_http,
         ),
-        # ── Node 20. Redis: cache IoCs ───────────────────────────────────────
-        action(
+        # ── Node 20. Redis: cache IoCs (guarded) ─────────────────────────────
+        _service_guarded(
+            ctx,
             ACT_REDIS_CACHE,
             "redis_cache",
-            "http",
-            "1.4.0",
             "POST",
-            [
-                param("url", f"{config.API_URL}/api/v1/cache/ioc"),
-                param(
-                    "headers",
-                    "Content-Type: application/json"
-                    + (
-                        f"\nX-Service-Token: {config.CACHE_SERVICE_TOKEN}"
-                        if config.CACHE_SERVICE_TOKEN
-                        else ""
-                    ),
-                ),
-                param(
-                    "body",
-                    '{"key": "ioc:$exec.hash", "value": "$exec.alert_id", "ttl_seconds": 3600}',
-                ),
-                param("verify", "true"),
-                param("timeout", "180"),
-            ],
+            f"{config.API_URL}/api/v1/cache/ioc",
+            _redis_headers_json(),
+            '{"key": "ioc:$normalize_inputs.message.hash", '
+            '"value": "$normalize_inputs.message.alert_id", "ttl_seconds": 3600}',
             pos(1600, 100),
-            app_id=ctx.app_id_http,
         ),
-        # ── Node 21. Loki: search logs ───────────────────────────────────────
-        action(
+        # ── Node 21. Loki: search logs (guarded) ─────────────────────────────
+        _service_guarded(
+            ctx,
             ACT_LOKI_SEARCH,
             "loki_search",
-            "http",
-            "1.4.0",
             "GET",
-            [
-                param(
-                    "url",
-                    f"{config.LOKI_URL}/loki/api/v1/query_range"
-                    "?query=%7Bjob%3D~%22.%2B%22%7D%20%7C~%20%22$exec.hostname%7C$exec.src_ip%22"
-                    "&limit=100"
-                    f"&start={ctx.loki_start_ns}&end={ctx.loki_end_ns}",
-                ),
-                param("headers", "Content-Type: application/json"),
-                param("verify", "true"),
-                param("timeout", "180"),
-            ],
+            f"{config.LOKI_URL}/loki/api/v1/query_range"
+            "?query=%7Bjob%3D~%22.%2B%22%7D%20%7C~%20%22"
+            "$normalize_inputs.message.hostname%7C"
+            "$normalize_inputs.message.src_ip%22"
+            "&limit=100"
+            f"&start={ctx.loki_start_ns}&end={ctx.loki_end_ns}",
+            '{"Content-Type": "application/json"}',
+            "",
             pos(1600, 200),
-            app_id=ctx.app_id_http,
         ),
         # ── Node 22. verify_tenzir ───────────────────────────────────────────
         execute_python_action(
@@ -734,7 +683,7 @@ def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
         execute_python_action(
             ACT_CONTAINMENT,
             "containment",
-            load("containment").replace("__SERVICE_TOKEN__", config.CONTAINMENT_SERVICE_TOKEN),
+            load("containment").replace("__SECRETS_TOKEN__", config.SECRETS_SERVICE_TOKEN),
             pos(1500, -200),
             ctx.app_id_shuffle_tools,
         ),
@@ -746,7 +695,7 @@ def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
             "update_inprogress",
             load("update_inprogress")
             .replace("__THEHIVE_INT__", config.THEHIVE_INT)
-            .replace("__THEHIVE_KEY__", ctx.thehive_key),
+            .replace("__SECRETS_TOKEN__", config.SECRETS_SERVICE_TOKEN),
             pos(1550, -200),
             ctx.app_id_shuffle_tools,
         ),
@@ -766,7 +715,7 @@ def build_actions(ctx: WorkflowContext) -> list[dict[str, Any]]:
             "mark_false_positive",
             load("mark_false_positive")
             .replace("__THEHIVE_INT__", config.THEHIVE_INT)
-            .replace("__THEHIVE_KEY__", ctx.thehive_key),
+            .replace("__SECRETS_TOKEN__", config.SECRETS_SERVICE_TOKEN),
             pos(1500, 200),
             ctx.app_id_shuffle_tools,
         ),

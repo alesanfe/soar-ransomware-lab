@@ -32,6 +32,8 @@ REPORT_MAPPING = {
     "e2e": "e2e",
 }
 
+_ASSET_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
+
 INTRO_CONTENT = """---
 id: reports-intro
 title: Reports
@@ -47,11 +49,11 @@ This section contains automatically generated quality reports from the CI/CD pip
 
 | Report | Description | Source |
 |--------|-------------|--------|
-| [Quality](quality/quality-summary) | Code quality metrics (radon, bandit) | `make quality` |
-| [Test Review](test-review/test_review_report) | 7-dimension test review | `make test-review` |
-| [Holistic Review](holistic/holistic_review_report) | Holistic Radar | `make holistic-review` |
-| [Mutation Testing](mutmut/mutation_report) | Mutation testing results | `make mutation` |
-| [E2E Tests](e2e/) | End-to-end test results | `make test-e2e` |
+| [Quality](quality/quality-summary.md) | Code quality metrics (radon, bandit) | `make quality` |
+| [Test Review](test-review/test_review_report.md) | 7-dimension test review | `make test-review` |
+| [Holistic Review](holistic/holistic_review_report.md) | Holistic Radar | `make holistic-review` |
+| [Mutation Testing](mutmut/mutation_report.md) | Mutation testing results | `make mutation` |
+| [E2E Tests](e2e/e2e_report.md) | End-to-end test results | `make test-e2e` |
 
 ## Generation
 
@@ -95,6 +97,17 @@ def sync_reports() -> int:
             target_file = target_subdir_path / json_file.name
             shutil.copy2(json_file, target_file)
             print(f"  COPIED: {source_subdir}/{json_file.name}")
+            copied += 1
+
+        # Copy image assets (e.g. e2e/charts/*.png) preserving layout —
+        # report markdown references them relatively (./charts/x.png).
+        for asset in source_dir.rglob("*"):
+            if asset.is_dir() or asset.suffix.lower() not in _ASSET_EXTS:
+                continue
+            rel = asset.relative_to(source_dir)
+            dest = target_subdir_path / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(asset, dest)
             copied += 1
 
     # Create _category_.json for reports and subdirectories

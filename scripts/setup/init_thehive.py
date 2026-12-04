@@ -19,6 +19,7 @@ Usage:
 """
 
 import base64
+import http.cookiejar
 import json
 import logging
 import os
@@ -31,6 +32,7 @@ import urllib.request
 
 from soar_lab.common.constants import (
     AUTH_BASIC_PREFIX,
+    AUTH_BEARER_PREFIX,
     CONTENT_TYPE_JSON,
     HEADER_AUTHORIZATION,
     HEADER_CONTENT_TYPE,
@@ -255,6 +257,131 @@ def renew_api_key(user_id: str, auth_user: str, auth_pass: str) -> str | None:
     return None
 
 
+def sync_shuffle_workflow_key(old_key: str, new_key: str) -> None:
+    """Re-embed a renewed key in the live Shuffle workflow.
+
+    The workflow stores ``Authorization: Bearer <key>`` literals inside the
+    OpenSearch ``workflow`` index. A rotation leaves them stale (HTTP 401 on
+    every TheHive node until the workflow is regenerated). Patch the document
+    in place — regeneration would also rotate the Shuffle API key.
+    """
+    if not old_key or old_key == new_key:
+        return
+    try:
+        es_url = os.environ.get("SHUFFLE_OPENSEARCH_URL", "https://opensearch:9200").rstrip("/")
+        es_user = os.environ.get("OPENSEARCH_USERNAME", "admin")
+        es_pass = os.environ.get("OPENSEARCH_PASSWORD", "")
+        if not es_pass:
+            return
+        wf_id = ""
+        for p in (
+            "/app/reports/validation/results/webhook_info.json",
+            "reports/validation/results/webhook_info.json",
+        ):
+            try:
+                with open(p) as fh:
+                    wf_id = json.load(fh).get("workflow_id", "")
+            except OSError:
+                continue
+            if wf_id:
+                break
+        if not wf_id:
+            logger.info("  No live workflow id found — skipping workflow key sync.")
+            return
+        creds = base64.b64encode(f"{es_user}:{es_pass}".encode()).decode()
+        headers = {
+            HEADER_CONTENT_TYPE: CONTENT_TYPE_JSON,
+            HEADER_AUTHORIZATION: f"Basic {creds}",
+        }
+
+        def _req(method: str, path: str, body=None):
+            req = urllib.request.Request(
+                f"{es_url}{path}", data=body, headers=headers, method=method
+            )
+            with urllib.request.urlopen(req, timeout=15, context=_SSL_CTX) as r:  # nosec B310
+                return json.loads(r.read().decode())
+
+        doc = _req("GET", f"/workflow-000001/_doc/{wf_id}")
+        src = json.dumps(doc["_source"])
+        if old_key not in src:
+            logger.info("  Old key not embedded in workflow — already in sync.")
+        else:
+            patched = src.replace(old_key, new_key)
+            _req(
+                "PUT",
+                f"/workflow-000001/_doc/{wf_id}",
+                json.dumps(json.loads(patched)).encode(),
+            )
+            logger.info(
+                "  Synced renewed key into Shuffle workflow %s (%d headers).",
+                wf_id[:8],
+                src.count(old_key),
+            )
+        _refresh_shuffle_workflow_cache(wf_id, old_key, new_key)
+    except Exception as exc:  # never fail init over workflow sync
+        logger.warning("  Workflow key sync failed (non-fatal): %s", exc)
+
+
+def _refresh_shuffle_workflow_cache(wf_id: str, old_key: str, new_key: str) -> None:
+    """Reload the workflow inside the Shuffle backend after a key sync.
+
+    The backend serves executions from an in-memory/memcached copy of the
+    workflow — a direct OpenSearch write leaves it dispatching the stale
+    document (HTTP 401 on every TheHive node). A GET→patch→POST round-trip
+    through ``/api/v1/workflows/{id}`` rewrites the cached copy.
+    """
+    backend = os.environ.get("SHUFFLE_BACKEND_URL") or os.environ.get(
+        "SHUFFLE_URL", "https://shuffle-backend:5443"
+    )
+    backend = backend.rstrip("/")
+    # Admin login — the response carries a session cookie that authorizes
+    # subsequent workflow calls (Bearer SHUFFLE_APIKEY may have rotated,
+    # and generateapikey would rotate the org key further).
+    user = os.environ.get("SHUFFLE_USER") or os.environ.get(
+        "SHUFFLE_DEFAULT_USERNAME", "admin"
+    )
+    password = os.environ.get("SHUFFLE_PASS") or os.environ.get(
+        "SHUFFLE_DEFAULT_PASSWORD", ""
+    )
+    if not password:
+        logger.warning("  No Shuffle credentials — backend cache not refreshed.")
+        return
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(jar),
+        urllib.request.HTTPSHandler(context=_SSL_CTX),
+    )
+    try:
+        req = urllib.request.Request(
+            f"{backend}/api/v1/users/login",
+            data=json.dumps({"username": user, "password": password}).encode(),
+            headers={HEADER_CONTENT_TYPE: CONTENT_TYPE_JSON},
+            method="POST",
+        )
+        opener.open(req, timeout=30)
+    except Exception as exc:
+        logger.warning("  Shuffle login for cache refresh failed: %s", exc)
+        return
+    headers = {HEADER_CONTENT_TYPE: CONTENT_TYPE_JSON}
+
+    def _req(method: str, path: str, body=None):
+        req = urllib.request.Request(
+            f"{backend}{path}", data=body, headers=headers, method=method
+        )
+        with opener.open(req, timeout=30) as r:
+            return json.loads(r.read().decode())
+
+    wf = _req("GET", f"/api/v1/workflows/{wf_id}")
+    body = json.dumps(wf)
+    if old_key in body:
+        wf = json.loads(body.replace(old_key, new_key))
+        _req("PUT", f"/api/v1/workflows/{wf_id}", json.dumps(wf).encode())
+        logger.info("  Refreshed Shuffle backend workflow cache for %s.", wf_id[:8])
+    elif new_key in body:
+        _req("PUT", f"/api/v1/workflows/{wf_id}", json.dumps(wf).encode())
+        logger.info("  Rewrote cached workflow %s through backend API.", wf_id[:8])
+
+
 def update_env_file(api_key: str) -> None:
     if not api_key or not os.path.exists(ENV_FILE):
         return
@@ -356,7 +483,17 @@ def main() -> None:
 
     # 4) API key for the org user — this is what THEHIVE_API_KEY must hold
     #    (the platform-admin key cannot create cases). Renewing rotates the
-    #    key, so only do it when no valid key is configured.
+    #    key, so only do it when no valid key is configured. The env file is
+    #    the source of truth: containers may carry a stale baked
+    #    THEHIVE_API_KEY that would wrongly trigger a renewal rotation and
+    #    invalidate the key embedded in the live Shuffle workflow.
+    try:
+        from dotenv import load_dotenv
+
+        if os.path.exists(ENV_FILE):
+            load_dotenv(ENV_FILE, override=True)
+    except ImportError:
+        pass
     existing_key = os.environ.get("THEHIVE_API_KEY", "")
     if existing_key and not force_reset:
         # Bearer probe — thehive_request only does Basic; do it directly.
@@ -391,19 +528,22 @@ def main() -> None:
         if not api_key:
             logger.error("ERROR: TheHive API key generation failed.")
             sys.exit(1)
-        # Persist where the host can sync it back to .env.full — no env
-        # file is writable from inside this container.
-        for out in (
-            "/app/runtime/results/thehive_api_key.txt",
-            "runtime/results/thehive_api_key.txt",
-        ):
-            try:
-                with open(out, "w") as fh:
-                    fh.write(api_key)
-                logger.info("  Key written to %s", out)
-                break
-            except OSError:
-                continue
+        sync_shuffle_workflow_key(existing_key, api_key)
+    # Persist the live key where the host can sync it back to .env.full —
+    # no env file is writable from inside this container. Written on BOTH
+    # paths (renewed and already-valid): the file is the sync artifact and
+    # must always reflect the key init ended up with (TC-40 idempotency).
+    for out in (
+        "/app/runtime/results/thehive_api_key.txt",
+        "runtime/results/thehive_api_key.txt",
+    ):
+        try:
+            with open(out, "w") as fh:
+                fh.write(api_key)
+            logger.info("  Key written to %s", out)
+            break
+        except OSError:
+            continue
     update_env_file(api_key)
 
     # 5) Cortex connector key

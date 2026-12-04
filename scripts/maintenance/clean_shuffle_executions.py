@@ -14,7 +14,11 @@ This script performs a three-step cleanup:
 2.  **API abort** — call ``DELETE /api/v1/executions/<id>`` for every
     execution still marked ``EXECUTING`` across all workflows.
 3.  **Worker removal** — ``docker rm -f`` every ``worker-*`` and
-    ``Shuffle-Tools_*`` container so Orborus starts from a clean slate.
+    ``Shuffle-Tools_*`` container so Orborus starts from a clean slate,
+    plus any Shuffle app container stuck in ``created`` state (workers
+    ``docker create`` the app container before resolving node variables;
+    if resolution fails the node aborts without deleting it and the
+    Orborus sweeper does not match its naming pattern).
 
 The script is safe to run at any time (idempotent) and is designed to
 be invoked before ``make test-e2e`` to guarantee a clean Shuffle state.
@@ -262,6 +266,60 @@ def _remove_workers() -> int:
                 removed += 1
             except Exception:
                 pass
+
+    removed += _remove_orphaned_app_containers()
+    return removed
+
+
+def _remove_orphaned_app_containers() -> int:
+    """Remove Shuffle app containers stuck in ``created`` state.
+
+    Shuffle workers run ``docker create`` before resolving node variables;
+    if variable resolution fails the worker aborts the node without
+    deleting the container it just created.  Orborus's hourly sweeper only
+    matches ``worker-*``/``warmapp-*`` names, so these app containers
+    (``<app>_<ver>_act_<node>_<exec_id>``) leak forever.
+
+    A container lingering in ``created`` state is definitionally an
+    aborted spawn — compose services never remain there — so any of them
+    is safe to remove.
+
+    Returns the number of containers removed.
+    """
+    removed = 0
+    try:
+        result = subprocess.run(
+            [
+                "docker",
+                "ps",
+                "-a",
+                "--filter",
+                "status=created",
+                "--format",
+                "{{.Names}}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        names = result.stdout.splitlines()
+    except Exception as exc:
+        logger.warning(f"  WARN: cannot list created containers: {exc}")
+        return 0
+
+    for name in names:
+        name = name.strip()
+        if not name:
+            continue
+        try:
+            subprocess.run(
+                ["docker", "rm", name],
+                capture_output=True,
+                timeout=15,
+            )
+            removed += 1
+        except Exception:
+            pass
 
     return removed
 

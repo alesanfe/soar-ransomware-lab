@@ -45,12 +45,25 @@ else:
             )
         )
         raise SystemExit(0)
+    # D4: TheHive key resolved at runtime — workflow carries no raw key.
+    th_key = ""
+    _sec_tok = "__SECRETS_TOKEN__"
+    if not _sec_tok.startswith("__"):
+        try:
+            sreq = urllib.request.Request(
+                "http://api:8000/api/v1/secrets/thehive_api_key",
+                headers={"X-Service-Token": _sec_tok},
+            )
+            with urllib.request.urlopen(sreq, timeout=10) as sresp:
+                th_key = json.loads(sresp.read()).get("value", "")
+        except Exception:
+            th_key = ""
     url = "__THEHIVE_INT__/api/v1/case/" + case_id
     body = json.dumps({"status": "InProgress"}).encode()
     req = urllib.request.Request(
         url,
         data=body,
-        headers={"Content-Type": "application/json", "Authorization": "Bearer __THEHIVE_KEY__"},
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {th_key}"},
         method="PATCH",
     )
     try:
