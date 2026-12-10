@@ -669,7 +669,7 @@ class TestSendAlertRound4:
             tmp_path,
             {"webhook_url": "http://internal:1", "webhook_url_host": "http://host:2"},
         )
-        monkeypatch.setattr(Path, "exists", lambda self: "/.dockerenv" in str(self) or str(self).endswith("webhook_info.json"))
+        monkeypatch.setattr(Path, "exists", lambda self: self.as_posix() == "/.dockerenv" or str(self).endswith("webhook_info.json"))
         import soar_lab.infrastructure.messaging.send_alert as sa
 
         monkeypatch.setattr(sa, "WEBHOOK_INFO_PATHS", [])
@@ -685,7 +685,7 @@ class TestSendAlertRound4:
         monkeypatch.setattr(
             Path,
             "exists",
-            lambda self: False if str(self) == "/.dockerenv" else real_exists(self),
+            lambda self: False if self.as_posix() == "/.dockerenv" else real_exists(self),
         )
         import soar_lab.infrastructure.messaging.send_alert as sa
 

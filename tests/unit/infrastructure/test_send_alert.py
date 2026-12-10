@@ -105,7 +105,7 @@ class TestDefaultWebhookUrl:
         def fake(self):
             # Only the REAL /.dockerenv triggers the container branch —
             # a mutated path must fall back to real existence.
-            return str(self) == "/.dockerenv" or real_exists(self)
+            return self.as_posix() == "/.dockerenv" or real_exists(self)
 
         monkeypatch.setattr(Path, "exists", fake)
         assert sa._default_webhook_url(tmp_path) == "http://internal/h"

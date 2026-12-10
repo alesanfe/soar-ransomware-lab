@@ -99,7 +99,8 @@ class TestSimulateAlertsCoverage:
     optional alert fields, send_alert exception path, and main()."""
 
     def test_inside_container_true(self):
-        assert sim._inside_container() is True  # tests run inside Docker
+        with patch.object(sim.Path, "exists", return_value=True):
+            assert sim._inside_container() is True
 
     def test_inside_container_false(self):
         with patch.object(sim.Path, "exists", return_value=False):

@@ -93,9 +93,10 @@ class TestSupplyChain:
             bom.components.add(
                 Component(name=name.strip(), version=ver.strip(), type=ComponentType.LIBRARY)
             )
-        from cyclonedx.output.json import JsonV1Dot6
+        from cyclonedx.output.json import BY_SCHEMA_VERSION
+        from cyclonedx.schema import SchemaVersion
 
-        doc = json.loads(JsonV1Dot6(bom).output_as_string())
+        doc = json.loads(BY_SCHEMA_VERSION[SchemaVersion.V1_4](bom).output_as_string())
         assert doc["bomFormat"] == "CycloneDX"
         assert len(doc["components"]) == len(pkgs)
         for c in doc["components"]:

@@ -57,8 +57,11 @@ def ca_verify(*, default: bool = True) -> bool | str:
     for path in (
         Path("/app/certs/ca-bundle.crt"),
         Path("/app/certs/ca.crt"),
-        repo_ca,
     ):
         if path.exists():
-            return str(path)
+            # Container mount points — semantically posix even when the check
+            # runs on a Windows host (str() would inject backslashes there).
+            return path.as_posix()
+    if repo_ca.exists():
+        return str(repo_ca)
     return default

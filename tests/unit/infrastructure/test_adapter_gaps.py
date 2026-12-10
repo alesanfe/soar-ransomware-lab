@@ -198,7 +198,9 @@ class TestFileLogReader:
     def test_read_bounded_tail(self, tmp_path):
         r = self._reader(tmp_path)
         f = tmp_path / "big.log"
-        f.write_text("header\n" + "x" * 5000 + "\nlast\n")
+        # Bytes, not text: the tail path reads raw binary — text mode would
+        # translate to \r\n on Windows and make the fixture platform-dependent.
+        f.write_bytes(b"header\n" + b"x" * 5000 + b"\nlast\n")
         out = r.read_log_file(str(f), max_bytes=100)
         assert out.endswith("last\n") and "header" not in out
 

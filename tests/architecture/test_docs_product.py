@@ -136,7 +136,11 @@ def test_sync_emits_zero_broken_internal_links(tmp_path):
     site, _m = _sync_into(tmp_path)
     broken = []
     for f in site.rglob("*.md"):
-        for m in re.finditer(r"\]\(([^)#]+\.md)\)", _read(f)):
+        # Strip fenced blocks and inline code spans first — a renderer never
+        # turns those into links, so examples inside them are not links either.
+        body = re.sub(r"```.*?```", "", _read(f), flags=re.DOTALL)
+        body = re.sub(r"`[^`]*`", "", body)
+        for m in re.finditer(r"\]\(([^)#]+\.md)\)", body):
             link = m.group(1)
             if link.startswith(("http://", "https://", "mailto:")):
                 continue
@@ -162,8 +166,10 @@ def test_deploy_workflow_syncs_corpus_before_build():
 
 
 def test_excluded_subtrees_stay_unpublished(tmp_path):
-    """Intentional exclusions: thesis (academic TFM, not ops docs), api (raw
-    spec dir), assets (attachments) — none may leak into the site build."""
+    """Intentional exclusions: thesis (academic TFM, not ops docs) and assets
+    (attachments) — neither may leak into the site build. ``api`` IS published
+    on purpose: it holds real ops docs (auth/contracts/integrations/endpoints),
+    not raw spec fragments — the passthrough only mirrors non-markdown assets."""
     site, _m = _sync_into(tmp_path)
     rels = {p.relative_to(site).parts[0] for p in site.rglob("*.md")}
-    assert not rels & {"thesis", "api", "assets"}, "excluded subtree leaked into site"
+    assert not rels & {"thesis", "assets"}, "excluded subtree leaked into site"

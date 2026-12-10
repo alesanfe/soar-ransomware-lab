@@ -11,7 +11,8 @@ import time
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Path as ApiPath, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Path as ApiPath
 from pydantic import BaseModel, Field
 
 from soar_lab.config.logging import get_logger

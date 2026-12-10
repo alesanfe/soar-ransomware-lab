@@ -139,6 +139,9 @@ class TestTlsConfigContract:
                 paths_seen.append(self._p)
                 return str(self._p) == "/app/certs/ca-bundle.crt"
 
+            def as_posix(self):
+                return str(self._p).replace("\\", "/")
+
             def __str__(self):
                 return str(self._p)
 
@@ -165,6 +168,9 @@ class TestTlsConfigContract:
 
             def exists(self):
                 return False
+
+            def as_posix(self):
+                return str(self._p).replace("\\", "/")
 
             def __str__(self):
                 return str(self._p)

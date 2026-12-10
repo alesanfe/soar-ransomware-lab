@@ -9,6 +9,8 @@ import tarfile
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import sys
+
 import pytest
 
 from soar_lab.common.exceptions import BackupError
@@ -130,6 +132,12 @@ class TestTarBackupDriver:
         result = _mount_points("/app")
         assert result == {"/app/infra", "/app/docs"}
 
+    @pytest.mark.skipif(
+        sys.platform == "win32",
+        reason="simulates a read-only bind mount with chmod(0o555) — Windows "
+        "does not enforce unix mode bits on directory content creation, so "
+        "the skip-on-OSError path cannot trigger there",
+    )
     def test_extract_skips_mountpoint_entries(self, tmp_path, monkeypatch):
         """Members landing inside a read-only bind mount are skipped —
         the mounted view already mirrors the archive; writes would fail

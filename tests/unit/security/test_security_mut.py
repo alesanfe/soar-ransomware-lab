@@ -228,7 +228,7 @@ class TestCaVerifyResolution:
         from pathlib import Path
 
         monkeypatch.setattr(
-            Path, "exists", lambda p: str(p) in existing
+            Path, "exists", lambda p: p.as_posix() in {type(p)(e).as_posix() for e in existing}
         )
 
     def test_bundle_wins_when_present(self, monkeypatch):

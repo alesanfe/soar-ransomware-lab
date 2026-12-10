@@ -6,6 +6,7 @@ The service layer only knows about BackupDriver.create/extract, not about tar fl
 
 import hashlib
 import os
+import posixpath
 import shutil
 import tarfile
 from pathlib import Path, PurePosixPath
@@ -41,7 +42,9 @@ def _mount_points(dest_dir: str) -> set[str]:
                     continue
                 mp = parts[1]
                 if mp != dest and mp.startswith(dest + "/"):
-                    points.add(os.path.normpath(mp))
+                    # /proc/mounts paths are posix by nature — os.path.normpath would
+                    # inject backslashes on a Windows host.
+                    points.add(posixpath.normpath(mp))
     except OSError:
         return set()
     return points
@@ -96,6 +99,31 @@ def _sha256_of(path: str) -> str:
     return digest.hexdigest()
 
 
+
+_force_local_supported: bool | None = None
+
+
+def _gnu_tar_flags() -> list[str]:
+    """GNU-only flags (``--force-local``) — bsdtar neither needs nor accepts them."""
+    global _force_local_supported
+    if _force_local_supported is None:
+        import subprocess
+
+        try:
+            out = subprocess.run(
+                ["tar", "--version"], capture_output=True, text=True, timeout=10
+            )
+            _force_local_supported = "GNU tar" in (out.stdout + out.stderr)
+        except Exception:
+            _force_local_supported = False
+    return ["--force-local"] if _force_local_supported else []
+
+
+def _gnu_warning_flag() -> list[str]:
+    """``--warning=no-file-changed`` — tambien GNU-only (bsdtar lo rechaza)."""
+    _gnu_tar_flags()  # asegura probe resuelto
+    return ["--warning=no-file-changed"] if _force_local_supported else []
+
 class TarBackupDriver:
     """Adapter that encapsulates tar backup operations."""
 
@@ -105,7 +133,7 @@ class TarBackupDriver:
     def create(self, source_dir: str, dest_path: str) -> None:
         """Create a tar.gz backup archive."""
         result = self._runner.run(
-            ["tar", "-czf", dest_path, "--force-local", "--warning=no-file-changed"]
+            ["tar", "-czf", dest_path] + _gnu_tar_flags() + _gnu_warning_flag()
             + _EXCLUDES
             + ["."],
             cwd=source_dir,
@@ -132,7 +160,7 @@ class TarBackupDriver:
         Raises ``BackupError`` on a corrupt archive or checksum mismatch.
         """
         result = self._runner.run(
-            ["tar", "-tzvf", archive_path, "--force-local"],
+            ["tar", "-tzvf", archive_path] + _gnu_tar_flags(),
             raise_on_error=False,
         )
         if result.returncode != 0:

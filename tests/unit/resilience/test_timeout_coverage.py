@@ -51,10 +51,10 @@ class TestExecuteWithTimeout:
 class TestSignalHelpers:
     def test_handler_raises_timeout(self):
         with pytest.raises(TimeoutError, match="timed out"):
-            _timeout_signal_handler(signal.SIGALRM, None)
+            _timeout_signal_handler(getattr(signal, "SIGALRM", signal.SIGABRT), None)
 
     def test_resolve_signum(self):
-        assert _resolve_signum() in (getattr(signal, "SIGBREAK", None), signal.SIGALRM)
+        assert _resolve_signum() in (getattr(signal, "SIGBREAK", None), getattr(signal, "SIGALRM", None))
 
     def test_context_without_signum_noop(self):
         ctx = _TimeoutContext(1.0)
