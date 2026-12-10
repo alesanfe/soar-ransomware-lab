@@ -1,0 +1,65 @@
+title: Generic Ransomware Note File Creation
+id: 7f3a9c1e-4d2b-4e8f-9a5c-1b8d6e2f3a41
+status: experimental
+description: |
+    Detects the creation of files whose names combine typical ransom-note
+    keywords (decrypt, recover, restore, ransom, unlock, encrypted, instruction)
+    with document formats abused by ransomware notes (txt, hta, html, url)
+    in user-writable locations. Ransomware families consistently drop a note
+    during or after encryption; the note filename is one of the most stable
+    artifacts across families (README_FOR_DECRYPT.txt, HOW_TO_RESTORE_FILES.html,
+    DECRYPT_INSTRUCTIONS.hta, RECOVER-FILES.txt, ...).
+    Complements family-specific note rules and hunting rules focused on
+    cmd.exe/desktop creation by covering all processes and user-writable paths.
+references:
+    - https://attack.mitre.org/techniques/T1486/
+    - https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1486/T1486.md
+author: Alejandro Santiago Félix
+date: 2026-12-10
+tags:
+    - attack.impact
+    - attack.t1486
+logsource:
+    product: windows
+    category: file_event
+detection:
+    selection_keyword:
+        TargetFilename|contains:
+            - 'decrypt'
+            - 'decryption'
+            - 'recover'
+            - 'ransom'
+            - 'restore'
+            - 'unlock'
+            - 'encrypted'
+            - 'instruction'
+    selection_ext:
+        TargetFilename|endswith:
+            - '.txt'
+            - '.hta'
+            - '.html'
+            - '.htm'
+            - '.url'
+    selection_location:
+        TargetFilename|contains:
+            - '\Users\'
+            - '\ProgramData\'
+            - '\Public\'
+    filter_installers:
+        # installers/updaters unpacked to temp occasionally create files like
+        # 'recovery.txt' as part of their payload documentation
+        Image|endswith:
+            - '\msiexec.exe'
+            - '\setup.exe'
+            - '\installer.exe'
+    filter_browsers:
+        # browser download caches write partial download artifacts in user dirs
+        Image|endswith:
+            - '\chrome.exe'
+            - '\msedge.exe'
+            - '\firefox.exe'
+    condition: all of selection_* and not 1 of filter_*
+falsepositives:
+    - User-created documentation files containing these keywords (rare in practice outside security teams)
+    - Legitimate backup/recovery software dropping restore instructions — filter or tune per environment
+level: high

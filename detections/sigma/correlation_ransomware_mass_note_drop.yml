@@ -1,0 +1,32 @@
+title: Ransomware Mass Note Drop Across Directories
+id: 2c8e4f5a-9b3d-4a1e-8c6f-5d7b9e1a3f52
+status: experimental
+description: |
+    Correlation rule (Sigma correlations spec): fires when the atomic rule
+    'Generic Ransomware Note File Creation' matches 5+ events from the same
+    process image within 2 minutes. Ransomware drops its note into every
+    encrypted directory tree; a burst of note creations by one process is
+    near-conclusive in-progress encryption and warrants immediate containment,
+    which is exactly the trigger consumed by the SOAR playbook of this lab.
+    Requires a backend with Sigma correlation support (e.g. pySigma correlation
+    pipelines, or native SIEM aggregation translating this document).
+references:
+    - https://attack.mitre.org/techniques/T1486/
+    - https://sigmahq.io/docs/meta/correlations/
+author: Alejandro Santiago Félix
+date: 2026-12-10
+tags:
+    - attack.impact
+    - attack.t1486
+correlation:
+    type: event_count
+    rules:
+        - 7f3a9c1e-4d2b-4e8f-9a5c-1b8d6e2f3a41
+    group-by:
+        - Image
+    timespan: 2m
+    condition:
+        gte: 5
+falsepositives:
+    - Mass software deployment tools creating documentation — tune threshold per environment
+level: critical
